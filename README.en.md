@@ -14,23 +14,23 @@ and no library of its own.
 **Requirements:** macOS 14 (Sonoma) or later, Intel or Apple silicon.
 
 The app is available in English and German. It follows the language of your Mac; you can also switch it under
-**Foto-Sichtung → Language**. The screenshots below show the German interface.
+**Foto-Sichtung → Language**.
 
-![Start page “Free Up Space” with tiles for large videos, duplicate photos, burst shots and screenshots](bilder/platz-schaffen.png)
+![Start page “Free Up Space” with tiles for large videos, duplicate photos, burst shots and screenshots](bilder/en/platz-schaffen.png)
 
 ## What it looks like
 
 **Duplicate photos:** the original and the copy side by side, you decide what stays.
 
-![Original and copy of a photo side by side](bilder/doppelte-fotos.png)
+![Original and copy of a photo side by side](bilder/en/doppelte-fotos.png)
 
 **Burst shots:** view photos taken in quick succession at full size and mark the best ones.
 
-![A series of seven photos of a heron in flight](bilder/serienaufnahmen.png)
+![A series of seven photos of a heron in flight](bilder/en/serienaufnahmen.png)
 
 **All photos:** browse, give stars, keep or reject.
 
-![Photos in a grid with stars and action bar](bilder/alle-fotos.png)
+![Photos in a grid with stars and action bar](bilder/en/alle-fotos.png)
 
 ## Installing
 
