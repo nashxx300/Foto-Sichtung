@@ -22,6 +22,9 @@ struct FotoSichtungApp: App {
         }
         .windowToolbarStyle(.unified(showsTitle: true))
         .commands {
+            CommandGroup(after: .appSettings) {
+                SprachMenue()
+            }
             CommandGroup(replacing: .help) {
                 HelpMenuButton()
             }
@@ -155,10 +158,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return .terminateLater
         }
         let alert = NSAlert()
-        alert.messageText = "Es wird gerade eine Session kopiert."
-        alert.informativeText = "Wenn du jetzt beendest, wird das Kopieren abgebrochen. Die ursprüngliche Session bleibt unverändert, es bleibt keine halbe Kopie zurück."
-        alert.addButton(withTitle: "Weiter kopieren")
-        alert.addButton(withTitle: "Abbrechen und beenden")
+        alert.messageText = String(localized: "Es wird gerade eine Session kopiert.")
+        alert.informativeText = String(localized: "Wenn du jetzt beendest, wird das Kopieren abgebrochen. Die ursprüngliche Session bleibt unverändert, es bleibt keine halbe Kopie zurück.")
+        alert.addButton(withTitle: String(localized: "Weiter kopieren"))
+        alert.addButton(withTitle: String(localized: "Abbrechen und beenden"))
         guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
         Task {
             await copy.cancelAndWait()

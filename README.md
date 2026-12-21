@@ -5,11 +5,16 @@
   </picture>
 </h1>
 
+<p align="center"><a href="README.en.md">English</a> · <b>Deutsch</b></p>
+
 Eine kleine Mac-App zum Durchsehen und Aufräumen großer Fotosammlungen: doppelte Fotos, Serienaufnahmen, große Videos und
 Bildschirmfotos finden, bewerten und aussortieren. Die App arbeitet direkt mit deinen Ordnern, es gibt keinen Import und
 keine eigene Bibliothek.
 
 **Voraussetzung:** macOS 14 (Sonoma) oder neuer, Intel oder Apple-Chip.
+
+Die App gibt es auf Deutsch und Englisch. Sie richtet sich nach der Sprache deines Mac, umstellen kannst du sie auch unter
+**Foto-Sichtung → Sprache**.
 
 ![Startseite „Platz schaffen“ mit Kacheln für große Videos, doppelte Fotos, Serienaufnahmen und Bildschirmfotos](bilder/platz-schaffen.png)
 
@@ -102,6 +107,7 @@ Nötig sind die Xcode-Befehlszeilenwerkzeuge (`xcode-select --install`).
 swift test                     # Tests, arbeiten nur mit Dummy-Dateien
 ./build_app.sh                 # Foto-Sichtung.app für diesen Mac
 ./build_app.sh --weitergeben   # für andere Macs, mit exiftool, als Weitergeben/Foto-Sichtung.zip
+./sprachen_pruefen.sh          # prüft, ob jeder Text übersetzt ist
 ```
 
 > **Wichtig: exiftool.** `./build_app.sh` ohne Zusatz baut die App **ohne** exiftool. Dann muss exiftool auf dem Mac
@@ -110,6 +116,9 @@ swift test                     # Tests, arbeiten nur mit Dummy-Dateien
 > Die App sucht es unter `/usr/local/bin` und `/opt/homebrew/bin`.
 >
 > `./build_app.sh --weitergeben` lädt exiftool selbst (mit Prüfsumme) und baut es ein, wie in der App aus den Releases.
+
+**Übersetzungen:** Der deutsche Text im Code ist zugleich der Schlüssel. Die englischen Texte stehen in
+`Sprachen/en.lproj/Localizable.strings`.
 
 ## Lizenz
 

@@ -12,9 +12,9 @@ enum PipelineStep: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .moveOneStar: "1★ in Session-Trash verschieben"
-        case .collectTrash: "Trash sichten (sammeln)"
-        case .deleteOneStar: "1★ aus Sichtung löschen"
+        case .moveOneStar: String(localized: "1★ in Session-Trash verschieben")
+        case .collectTrash: String(localized: "Trash sichten (sammeln)")
+        case .deleteOneStar: String(localized: "1★ aus Sichtung löschen")
         }
     }
 
@@ -29,11 +29,11 @@ enum PipelineStep: String, CaseIterable, Identifiable {
     var info: String {
         switch self {
         case .moveOneStar:
-            "Verschiebt alle 1★-Sets aus Capture/Selects/Output im Archiv in den Trash-Ordner ihrer eigenen Session. Vorher alle Fotoprogramme schließen, die das Archiv geöffnet haben."
+            String(localized: "Verschiebt alle 1★-Sets aus Capture/Selects/Output im Archiv in den Trash-Ordner ihrer eigenen Session. Vorher alle Fotoprogramme schließen, die das Archiv geöffnet haben.")
         case .collectTrash:
-            "Kopiert alle Trash-Ordner des Archivs nach _Trash_Sichtung (Originale bleiben). Danach _Trash_Sichtung hier in der App öffnen und bewerten."
+            String(localized: "Kopiert alle Trash-Ordner des Archivs nach _Trash_Sichtung (Originale bleiben). Danach _Trash_Sichtung hier in der App öffnen und bewerten.")
         case .deleteOneStar:
-            "Verschiebt alle 1★-Sets aus _Trash_Sichtung in den macOS-Papierkorb."
+            String(localized: "Verschiebt alle 1★-Sets aus _Trash_Sichtung in den macOS-Papierkorb.")
         }
     }
 
@@ -41,9 +41,9 @@ enum PipelineStep: String, CaseIterable, Identifiable {
 
     var applyLabel: String {
         switch self {
-        case .moveOneStar: "Jetzt verschieben"
-        case .collectTrash: "Start"
-        case .deleteOneStar: "Jetzt löschen"
+        case .moveOneStar: String(localized: "Jetzt verschieben")
+        case .collectTrash: String(localized: "Start")
+        case .deleteOneStar: String(localized: "Jetzt löschen")
         }
     }
 
@@ -101,7 +101,7 @@ struct PipelineSheet: View {
 
             if step == .moveOneStar, lib.rootIsInArchive, let text = lib.excludedText {
                 HintRow(systemImage: "exclamationmark.triangle", tint: .orange,
-                        text: "\(text). Das gilt hier nicht: Dieser Schritt nimmt auch die abgewählten Ordner mit.")
+                        text: String(localized: "\(text). Das gilt hier nicht: Dieser Schritt nimmt auch die abgewählten Ordner mit."))
             }
 
             // Ausgabe der Skripte als Karte
@@ -114,9 +114,9 @@ struct PipelineSheet: View {
                         ProgressView().controlSize(.small)
                         Text("läuft …").font(.caption).foregroundStyle(.secondary)
                     } else if dryRunOK {
-                        TagCapsule(text: "Trockenlauf ok", systemImage: "checkmark", tint: .green)
+                        TagCapsule(text: String(localized: "Trockenlauf ok"), systemImage: "checkmark", tint: .green)
                     } else if step.hasDryRun && output.isEmpty {
-                        TagCapsule(text: "Zuerst Trockenlauf", systemImage: "eye", tint: .secondary)
+                        TagCapsule(text: String(localized: "Zuerst Trockenlauf"), systemImage: "eye", tint: .secondary)
                     }
                 }
                 .padding(.horizontal, Theme.s3)
@@ -125,7 +125,7 @@ struct PipelineSheet: View {
                 Divider()
 
                 ScrollView {
-                    Text(output.isEmpty ? "Noch nicht ausgeführt." : output)
+                    Text(output.isEmpty ? String(localized: "Noch nicht ausgeführt.") : output)
                         .font(.system(.caption, design: .monospaced))
                         .foregroundStyle(output.isEmpty ? .secondary : .primary)
                         .textSelection(.enabled)
@@ -181,7 +181,7 @@ struct PipelineSheet: View {
 
     private func run(apply: Bool) {
         guard let script = step.scriptURL else {
-            output = "Skript \(step.rawValue).sh nicht gefunden."
+            output = String(localized: "Skript \(step.rawValue).sh nicht gefunden.")
             return
         }
         var arguments = [script.path]
@@ -192,7 +192,7 @@ struct PipelineSheet: View {
         dryRunOK = false
         Task {
             let r = await Task.detached { Shell.run("/bin/bash", args) }.value
-            output = r.output.isEmpty ? (r.ok ? "Fertig." : "Fehler ohne Ausgabe.") : r.output
+            output = r.output.isEmpty ? (r.ok ? String(localized: "Fertig.") : String(localized: "Fehler ohne Ausgabe.")) : r.output
             running = false
             dryRunOK = !apply && r.ok
             if apply || step == .collectTrash { lib.rescan() }

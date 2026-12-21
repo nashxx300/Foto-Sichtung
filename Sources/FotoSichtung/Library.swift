@@ -13,11 +13,10 @@ actor RatingWriter {
 }
 
 public enum ViewMode: String, CaseIterable, Identifiable, Sendable {
-    case grid = "Raster"
-    case pairs = "Nebeneinander"
+    case grid, pairs
 
     public var id: String { rawValue }
-    public var label: String { rawValue }
+    public var label: String { self == .grid ? String(localized: "Raster") : String(localized: "Nebeneinander") }
     public var icon: String {
         switch self {
         case .grid: return "square.grid.3x3"
@@ -318,7 +317,7 @@ final class Library {
             let dirStd = dir.standardizedFileURL.path
             let name: String
             if dirStd == rootStd {
-                name = "\(Self.folderName(root)) (Hauptordner)"
+                name = String(localized: "\(Self.folderName(root)) (Hauptordner)")
             } else if dirStd.hasPrefix(rootStd + "/") {
                 name = dirStd.dropFirst(rootStd.count + 1).split(separator: "/").map { Self.folderName(String($0)) }.joined(separator: "/")
             } else {

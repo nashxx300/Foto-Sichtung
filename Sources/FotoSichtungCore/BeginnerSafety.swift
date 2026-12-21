@@ -58,9 +58,9 @@ public enum PhotosLibrary {
 public enum MediaCount {
     public static func text(photos: Int, videos: Int) -> String {
         switch (photos, videos) {
-        case (_, 0): photos == 1 ? "1 Foto" : "\(photos) Fotos"
-        case (0, _): videos == 1 ? "1 Video" : "\(videos) Videos"
-        default: "\(photos + videos) Fotos und Videos"
+        case (_, 0): photos == 1 ? String(localized: "1 Foto") : String(localized: "\(photos) Fotos")
+        case (0, _): videos == 1 ? String(localized: "1 Video") : String(localized: "\(videos) Videos")
+        default: String(localized: "\(photos + videos) Fotos und Videos")
         }
     }
 

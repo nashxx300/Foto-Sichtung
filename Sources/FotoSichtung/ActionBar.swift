@@ -48,38 +48,38 @@ struct ActionBar: View {
     @ViewBuilder
     private func info(_ t: ActionTargets, _ proposal: Proposal?) -> some View {
         if t.count > 1 {
-            row(icon: "checkmark.circle.fill", tint: .accentColor, title: "\(t.count) ausgewählt",
-                detail: "\(formatBytes(t.bytes)) · Die Knöpfe gelten für alle ausgewählten.")
+            row(icon: "checkmark.circle.fill", tint: .accentColor, title: String(localized: "\(t.count) ausgewählt"),
+                detail: String(localized: "\(formatBytes(t.bytes)) · Die Knöpfe gelten für alle ausgewählten."))
         } else if t.count == 1, let s = lib.cursorSet {
             if let p = proposal {
                 row(icon: p.kind == .duplicate ? "doc.on.doc.fill" : "sparkles", tint: Theme.proposal,
-                    title: title(p), extra: lib.openProposalsCount > 0 ? "noch \(lib.openProposalsCount) zu prüfen" : nil,
+                    title: title(p), extra: lib.openProposalsCount > 0 ? String(localized: "noch \(lib.openProposalsCount) zu prüfen") : nil,
                     detail: detail(p, s))
                     .help("\(p.why), \(p.foundBy)")
             } else if let g = lib.comparisonGroup(for: s), g.original == s.primary.path {
-                row(icon: "checkmark.shield.fill", tint: Theme.original, title: "Original",
-                    detail: g.proposals.count == 1 ? "Davon gibt es 1 Kopie." : "Davon gibt es \(g.proposals.count) Kopien.")
+                row(icon: "checkmark.shield.fill", tint: Theme.original, title: String(localized: "Original"),
+                    detail: g.proposals.count == 1 ? String(localized: "Davon gibt es 1 Kopie.") : String(localized: "Davon gibt es \(g.proposals.count) Kopien."))
             } else {
                 row(icon: s.isVideo ? "film" : s.isLivePhoto ? "livephoto" : "photo", tint: .secondary, title: s.displayName,
-                    detail: "\(formatBytes(s.totalSize)) · im Ordner „\(s.dir.lastPathComponent)“")
+                    detail: String(localized: "\(formatBytes(s.totalSize)) · im Ordner „\(s.dir.lastPathComponent)“"))
             }
         } else {
-            row(icon: "hand.point.up.left", tint: .secondary, title: "Nichts ausgewählt", detail: "Klicke auf ein Foto.")
+            row(icon: "hand.point.up.left", tint: .secondary, title: String(localized: "Nichts ausgewählt"), detail: String(localized: "Klicke auf ein Foto."))
         }
     }
 
     private func title(_ p: Proposal) -> String {
         switch p.kind {
-        case .duplicate: "Dieses Foto gibt es doppelt"
-        case .screenshot: "Das ist wohl ein Bildschirmfoto"
-        case .aiSuggestion: "Vorschlag der KI"
+        case .duplicate: String(localized: "Dieses Foto gibt es doppelt")
+        case .screenshot: String(localized: "Das ist wohl ein Bildschirmfoto")
+        case .aiSuggestion: String(localized: "Vorschlag der KI")
         }
     }
 
     private func detail(_ p: Proposal, _ s: PhotoSet) -> String {
         guard let o = p.original, !o.isEmpty else { return "\(p.reason) · \(p.foundByShort)" }
         let url = URL(fileURLWithPath: o)
-        return "Original: \(url.lastPathComponent) im Ordner „\(url.deletingLastPathComponent().lastPathComponent)“ · \(p.foundByShort)"
+        return String(localized: "Original: \(url.lastPathComponent) im Ordner „\(url.deletingLastPathComponent().lastPathComponent)“ · \(p.foundByShort)")
     }
 
     private func row(icon: String, tint: Color, title: String, extra: String? = nil, detail: String) -> some View {

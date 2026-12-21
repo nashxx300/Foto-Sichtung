@@ -15,7 +15,7 @@ public enum Erweiterungen {
     /// Session-Datei eines Programms, die beim Kopieren einer grünen Auswahl auf Wunsch mitkommt
     nonisolated(unsafe) public static var sessiondatei: Sessiondatei?
     /// Für Hinweise in der Oberfläche: „Markiere Fotos in … grün“
-    nonisolated(unsafe) public static var fotoprogramme = "deinem Fotoprogramm"
+    nonisolated(unsafe) public static var fotoprogramme = String(localized: "deinem Fotoprogramm")
 
     /// Alle Vorschau-Unterordner der Begleitordner (zählen nicht als Bearbeitung und werden nicht mitkopiert)
     static var vorschauordner: Set<String> { Set(begleitordner.flatMap(\.vorschauordner)) }

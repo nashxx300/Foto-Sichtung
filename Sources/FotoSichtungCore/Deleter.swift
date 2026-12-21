@@ -93,7 +93,7 @@ public enum Deleter {
                 result.removedFolder = folder
             } catch {
                 // Seit dem Dialog hat sich etwas geändert: lieber gar nichts verschieben
-                result.errors.append("Ordner „\(folder.lastPathComponent)“: \(error.localizedDescription)")
+                result.errors.append(String(localized: "Ordner „\(folder.lastPathComponent)“: \(error.localizedDescription)"))
                 return result
             }
         }
@@ -102,9 +102,7 @@ public enum Deleter {
             // erledigt - sonst würde eine Landscape-Variante mitverschoben, deren Bild noch existiert
             let missing = s.allFiles.filter { !fm.fileExists(atPath: $0.path) }
             guard missing.isEmpty else {
-                result.errors.append("\(s.displayName): nicht verschoben, Datei fehlt: "
-                                     + missing.map(\.lastPathComponent).joined(separator: ", ")
-                                     + " - bitte neu einlesen")
+                result.errors.append(String(localized: "\(s.displayName): nicht verschoben, Datei fehlt: \(missing.map(\.lastPathComponent).joined(separator: ", ")) - bitte neu einlesen"))
                 continue
             }
             do {
@@ -118,7 +116,7 @@ public enum Deleter {
                     }
                 case .sessionTrash:
                     guard let trash = sessionTrashDir(for: s.dir) else {
-                        throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "kein gültiger Session-Trash"])
+                        throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: String(localized: "kein gültiger Session-Trash")])
                     }
                     var moves = (s.images + s.sidecars).map { ($0, trash) }
                     // Dateien aus Begleitordnern behalten ihren Unterordner (<Begleitordner>/…)
@@ -131,7 +129,7 @@ public enum Deleter {
                     try moveSet(moves, base: trash)
                 }
                 if fm.fileExists(atPath: s.primary.path) {
-                    result.errors.append("\(s.displayName): Hauptbild liegt noch am Ursprung")
+                    result.errors.append(String(localized: "\(s.displayName): Hauptbild liegt noch am Ursprung"))
                 } else {
                     result.done.append(s)
                 }
@@ -145,7 +143,7 @@ public enum Deleter {
         for v in plan.variants where fm.fileExists(atPath: v.path) {
             let refs = references(of: v, variantsDir: v.deletingLastPathComponent())
             guard !refs.isEmpty, refs.isSubset(of: doneImages) else {
-                result.errors.append("\(v.lastPathComponent): behalten, Quellbild wurde nicht verschoben")
+                result.errors.append(String(localized: "\(v.lastPathComponent): behalten, Quellbild wurde nicht verschoben"))
                 continue
             }
             // Variante liegt auf derselben Freigabe wie ihre Bilder -> derselbe Ersatz-Papierkorb
@@ -172,11 +170,11 @@ public enum Deleter {
         let root = folder.resolvingSymlinksInPath().pathComponents
         let files = sets.flatMap(\.allFiles)
         guard !files.isEmpty, files.allSatisfy({ $0.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents.starts(with: root) }) else {
-            throw failure("nicht alle Fotos liegen in diesem Ordner")
+            throw failure(String(localized: "nicht alle Fotos liegen in diesem Ordner"))
         }
-        guard files.allSatisfy({ fm.fileExists(atPath: $0.path) }) else { throw failure("Dateien fehlen inzwischen - bitte neu vergleichen") }
+        guard files.allSatisfy({ fm.fileExists(atPath: $0.path) }) else { throw failure(String(localized: "Dateien fehlen inzwischen - bitte neu vergleichen")) }
         if let extra = FolderRemoval.leftovers(in: folder, besides: sets).first {
-            throw failure("inzwischen liegt dort noch etwas anderes (\(extra.lastPathComponent)) - nichts verschoben")
+            throw failure(String(localized: "inzwischen liegt dort noch etwas anderes (\(extra.lastPathComponent)) - nichts verschoben"))
         }
         if let trash {
             try moveSet([(folder, try mirroredDir(for: folder, in: trash))], base: trash)
@@ -199,14 +197,14 @@ public enum Deleter {
     /// innerhalb von `base` liegen, und `base` selbst darf kein Symlink sein.
     static func moveSet(_ moves: [(file: URL, dir: URL)], base: URL) throws {
         let fm = FileManager.default
-        if isSymlink(base) { throw failure("\(base.path) ist ein Symlink - abgelehnt") }
+        if isSymlink(base) { throw failure(String(localized: "\(base.path) ist ein Symlink - abgelehnt")) }
         try fm.createDirectory(at: base, withIntermediateDirectories: true)
-        if isSymlink(base) { throw failure("\(base.path) ist ein Symlink - abgelehnt") }
+        if isSymlink(base) { throw failure(String(localized: "\(base.path) ist ein Symlink - abgelehnt")) }
         let baseComps = base.resolvingSymlinksInPath().standardizedFileURL.pathComponents
         for dir in Set(moves.map { $0.dir.standardizedFileURL }) {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
             guard dir.resolvingSymlinksInPath().standardizedFileURL.pathComponents.starts(with: baseComps) else {
-                throw failure("\(dir.path) liegt (über einen Symlink) außerhalb von \(base.path) - abgelehnt")
+                throw failure(String(localized: "\(dir.path) liegt (über einen Symlink) außerhalb von \(base.path) - abgelehnt"))
             }
         }
         let prefix = collisionPrefix(for: moves.map { $0.dir.appendingPathComponent($0.file.lastPathComponent) },
@@ -249,7 +247,7 @@ public enum Deleter {
         let volume = trash.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents
         let parent = item.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents
         guard parent.starts(with: volume) else {
-            throw failure("liegt nicht auf der Freigabe von \(trash.path)")
+            throw failure(String(localized: "liegt nicht auf der Freigabe von \(trash.path)"))
         }
         return parent.dropFirst(volume.count).reduce(trash) { $0.appendingPathComponent($1) }
     }

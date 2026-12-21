@@ -6,7 +6,7 @@ extension Library {
     // MARK: - Grüne Auswahl
 
     /// Verständlicher Name für die Ordner der grünen Auswahl
-    static func folderName(_ name: String) -> String { name == FileKinds.greenSelectionName ? "Grüne Auswahl" : name }
+    static func folderName(_ name: String) -> String { name == FileKinds.greenSelectionName ? String(localized: "Grüne Auswahl") : name }
     static func folderName(_ url: URL) -> String { folderName(url.lastPathComponent) }
 
     var rootIsGreenSelection: Bool { root.map(FileKinds.isInGreenSelection) ?? false }

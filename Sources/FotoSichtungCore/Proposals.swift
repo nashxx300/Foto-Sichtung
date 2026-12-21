@@ -34,6 +34,9 @@ public struct Proposal: Identifiable, Hashable, Sendable {
     /// enthalten) wird bewusst nicht ausgewertet, damit er keinen beliebigen Pfad einschleusen kann.
     public var originalPath: String? { original }
 
+    // `reason` ist Teil des Dateiformats (vorschlaege.json) und bleibt immer deutsch: `role`, `isVersion` und `kind`
+    // lesen daraus. Nie übersetzen - für die Oberfläche gibt es `why`, `detail` und `versionRole`.
+
     /// Rolle der Kopie: Klammer am Ende des Grunds ("TIFF-Bearbeitung"), sonst "Duplikat"
     public var role: String? {
         let r = NSRange(reason.startIndex..., in: reason)
@@ -55,34 +58,42 @@ public struct Proposal: Identifiable, Hashable, Sendable {
     public var why: String {
         if let original {
             let name = URL(fileURLWithPath: original).lastPathComponent
-            if reason.hasPrefix("Version") { return "Andere Version derselben Aufnahme wie \(name)" + (role.map { " (\($0))" } ?? "") }
-            return source == .app ? "Kopie von \(name): Name, Größe und Inhalt passen zusammen" : "Kopie von \(name)"
+            if reason.hasPrefix("Version") { 
+                return role.map { String(localized: "Andere Version derselben Aufnahme wie \(name) (\($0))") } ?? String(localized: "Andere Version derselben Aufnahme wie \(name)")
+            }
+            return source == .app ? String(localized: "Kopie von \(name): Name, Größe und Inhalt passen zusammen") : String(localized: "Kopie von \(name)")
         }
-        return kind == .screenshot ? "Als Bildschirmfoto erkannt" : reason
+        return kind == .screenshot ? String(localized: "Als Bildschirmfoto erkannt") : reason
     }
+
+    /// Ausführlicher Grund für Tooltips. Der Grund der KI bleibt, wie er in der Datei steht.
+    public var detail: String { source == .app ? why : reason }
+
+    /// Rolle für die Oberfläche, nil bei einer einfachen Kopie
+    public var versionRole: String? { role.flatMap { $0 == "Duplikat" ? nil : $0 } }
 
     /// Wer es gefunden hat und wann
     public var foundBy: String {
         switch source {
-        case .app: "von der App beim Öffnen des Ordners gefunden"
-        case .saved(let date?): "von der KI-Suche am \(Self.dayFormatter.string(from: date)) gefunden"
-        case .saved(nil): "von einer früheren KI-Suche gefunden"
+        case .app: String(localized: "von der App beim Öffnen des Ordners gefunden")
+        case .saved(let date?): String(localized: "von der KI-Suche am \(Self.dayFormatter.string(from: date)) gefunden")
+        case .saved(nil): String(localized: "von einer früheren KI-Suche gefunden")
         }
     }
 
     /// Kurzform für die schmale Seitenleiste
     public var foundByShort: String {
         switch source {
-        case .app: "von der App gefunden"
-        case .saved(let date?): "KI-Suche, \(Self.dayFormatter.string(from: date))"
-        case .saved(nil): "frühere KI-Suche"
+        case .app: String(localized: "von der App gefunden")
+        case .saved(let date?): String(localized: "KI-Suche, \(Self.dayFormatter.string(from: date))")
+        case .saved(nil): String(localized: "frühere KI-Suche")
         }
     }
 
     public static let dayFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "de_DE")
-        f.dateFormat = "d. MMMM yyyy"
+        f.locale = AppLanguage.locale
+        f.dateStyle = .long
         return f
     }()
 
@@ -126,7 +137,7 @@ public enum Proposals {
         let data = try Data(contentsOf: file)
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = json["vorschlaege"] as? [[String: Any]] else {
-            throw ToolError("\(file.lastPathComponent) hat ein unbekanntes Format.")
+            throw ToolError(String(localized: "\(file.lastPathComponent) hat ein unbekanntes Format."))
         }
         var result: [String: Proposal] = [:]
         for e in list {
@@ -260,11 +271,11 @@ public enum Proposals {
         guard p.stars == 1 else { return nil }
         let hasVideo = set.images.contains { FileKinds.isVideo($0.pathExtension) }
         let hasPhoto = set.images.contains { FileKinds.isImage($0.pathExtension) }
-        if hasVideo && hasPhoto { return "Live-Photo (Foto + Video in einem Set)" }
+        if hasVideo && hasPhoto { return String(localized: "Live-Photo (Foto + Video in einem Set)") }
         let raws = ([p.path] + set.images.map(\.path)).filter(isOriginalRaw)
         // Vorschlag in einer Gruppe (hat `original`), der kein byte-gleiches Duplikat ist = Version
         if !raws.isEmpty && (isVersionOriginal || p.isVersion) {
-            return "Original-RAW einer Versionsgruppe"
+            return String(localized: "Original-RAW einer Versionsgruppe")
         }
         return nil
     }
@@ -275,7 +286,7 @@ public enum Proposals {
         let data = try Data(contentsOf: file)
         guard var json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = json["vorschlaege"] as? [[String: Any]] else {
-            throw ToolError("\(file.lastPathComponent) hat ein unbekanntes Format.")
+            throw ToolError(String(localized: "\(file.lastPathComponent) hat ein unbekanntes Format."))
         }
         let keys = Set(paths.map(key))
         json["vorschlaege"] = list.filter { e in !((e["path"] as? String).map { keys.contains(key($0)) } ?? false) }
@@ -299,7 +310,7 @@ public enum Proposals {
         let data = try Data(contentsOf: file)
         guard var json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = json["vorschlaege"] as? [[String: Any]] else {
-            throw ToolError("\(file.lastPathComponent) hat ein unbekanntes Format.")
+            throw ToolError(String(localized: "\(file.lastPathComponent) hat ein unbekanntes Format."))
         }
         let present = Set(list.compactMap { ($0["path"] as? String).map(key) })
         json["vorschlaege"] = list + entries.filter { e in
@@ -319,7 +330,7 @@ public enum Proposals {
         let data = try Data(contentsOf: file)
         guard var json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let list = json["vorschlaege"] as? [[String: Any]] else {
-            throw ToolError("\(file.lastPathComponent) hat ein unbekanntes Format.")
+            throw ToolError(String(localized: "\(file.lastPathComponent) hat ein unbekanntes Format."))
         }
         let oldKey = key(originalPath)
         let newKey = key(newOriginalPath)

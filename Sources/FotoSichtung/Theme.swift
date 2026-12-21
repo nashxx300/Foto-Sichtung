@@ -71,7 +71,7 @@ struct GreenMark: View {
     let color: ColorMarks
     var size: CGFloat = 16
 
-    private var text: String { "Grün markiert" + (color.conflict.map { ". Nicht einheitlich: \($0)" } ?? "") }
+    private var text: String { color.conflict.map { String(localized: "Grün markiert. Nicht einheitlich: \($0)") } ?? String(localized: "Grün markiert") }
 
     var body: some View {
         if color.isGreen {
@@ -90,8 +90,8 @@ struct GreenMark: View {
 
 /// Tastenkürzel als kleine Taste gezeichnet
 struct KeyCap: View {
-    let key: String
-    var label: String? = nil
+    let key: LocalizedStringKey
+    var label: LocalizedStringKey? = nil
 
     var body: some View {
         HStack(spacing: 4) {

@@ -121,7 +121,7 @@ public enum MediaMetadataReader {
 
     private static let displayDateFormatter: DateFormatter = {
         let df = DateFormatter()
-        df.locale = Locale(identifier: "de_DE")
+        df.locale = AppLanguage.locale
         df.dateStyle = .medium
         df.timeStyle = .medium
         return df
@@ -146,19 +146,19 @@ public enum MediaMetadataReader {
 
             let kindDesc: String
             if isPrim {
-                kindDesc = isVid ? "Primäres Video" : (FileKinds.isRaw(ext) ? "RAW-Original" : "Primäres Foto")
+                kindDesc = isVid ? String(localized: "Primäres Video") : (FileKinds.isRaw(ext) ? String(localized: "RAW-Original") : String(localized: "Primäres Foto"))
             } else if FileKinds.isXMP(ext) {
-                kindDesc = "XMP-Metadaten / Bewertung"
+                kindDesc = String(localized: "XMP-Metadaten / Bewertung")
             } else if let folder = Erweiterungen.begleitordner.first(where: { $0.endungen.contains(ext.lowercased()) }) {
                 kindDesc = folder.beschreibung
             } else if isVid {
-                kindDesc = "Live-Photo Begleitvideo"
+                kindDesc = String(localized: "Live-Photo Begleitvideo")
             } else if FileKinds.isRaw(ext) {
-                kindDesc = "RAW-Originaldatei"
+                kindDesc = String(localized: "RAW-Originaldatei")
             } else if FileKinds.isImage(ext) {
-                kindDesc = "JPEG / Bild-Begleitdatei"
+                kindDesc = String(localized: "JPEG / Bild-Begleitdatei")
             } else {
-                kindDesc = "Begleitdatei (.\(ext))"
+                kindDesc = String(localized: "Begleitdatei (.\(ext))")
             }
 
             items.append(SetFileItem(
@@ -495,9 +495,9 @@ public enum MediaMetadataReader {
         }
         if let kb, kb > 0 {
             if parts.isEmpty {
-                parts.append("\(kb) mm (KB)")
+                parts.append(String(localized: "\(kb) mm (KB)"))
             } else if Double(kb) != actual {
-                parts.append("(KB: \(kb) mm)")
+                parts.append(String(localized: "(KB: \(kb) mm)"))
             }
         }
         return parts.joined(separator: " ")
@@ -505,39 +505,39 @@ public enum MediaMetadataReader {
 
     public static func formatExposureProgram(_ code: Int) -> String {
         switch code {
-        case 1: return "Manuell (M)"
-        case 2: return "Programmautomatik (P)"
-        case 3: return "Zeitautomatik (A/Av)"
-        case 4: return "Blendenautomatik (S/Tv)"
-        case 5: return "Kreativprogramm (Tiefenschärfe)"
-        case 6: return "Aktion (schnelle Verschlusszeit)"
-        case 7: return "Porträt-Modus"
-        case 8: return "Landschafts-Modus"
-        default: return "Standard (\(code))"
+        case 1: return String(localized: "Manuell (M)")
+        case 2: return String(localized: "Programmautomatik (P)")
+        case 3: return String(localized: "Zeitautomatik (A/Av)")
+        case 4: return String(localized: "Blendenautomatik (S/Tv)")
+        case 5: return String(localized: "Kreativprogramm (Tiefenschärfe)")
+        case 6: return String(localized: "Aktion (schnelle Verschlusszeit)")
+        case 7: return String(localized: "Porträt-Modus")
+        case 8: return String(localized: "Landschafts-Modus")
+        default: return String(localized: "Standard (\(code))")
         }
     }
 
     public static func formatMeteringMode(_ code: Int) -> String {
         switch code {
-        case 1: return "Durchschnitt"
-        case 2: return "Mittenbetont"
-        case 3: return "Spot"
-        case 4: return "Mehrfach-Spot"
-        case 5: return "Mehrfeld / Matrix"
-        case 6: return "Teilintegral"
-        default: return "Standard (\(code))"
+        case 1: return String(localized: "Durchschnitt")
+        case 2: return String(localized: "Mittenbetont")
+        case 3: return String(localized: "Spot")
+        case 4: return String(localized: "Mehrfach-Spot")
+        case 5: return String(localized: "Mehrfeld / Matrix")
+        case 6: return String(localized: "Teilintegral")
+        default: return String(localized: "Standard (\(code))")
         }
     }
 
     public static func formatFlash(_ code: Int) -> String {
-        (code & 1) != 0 ? "Ausgelöst" : "Nicht ausgelöst"
+        (code & 1) != 0 ? String(localized: "Ausgelöst") : String(localized: "Nicht ausgelöst")
     }
 
     public static func formatWhiteBalance(_ code: Int) -> String {
         switch code {
-        case 0: return "Automatisch"
-        case 1: return "Manuell"
-        default: return "Standard (\(code))"
+        case 0: return String(localized: "Automatisch")
+        case 1: return String(localized: "Manuell")
+        default: return String(localized: "Standard (\(code))")
         }
     }
 

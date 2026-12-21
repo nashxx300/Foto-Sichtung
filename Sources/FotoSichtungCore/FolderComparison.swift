@@ -108,22 +108,22 @@ public struct FolderComparison: Sendable {
     /// ein Gegenstück, das sicher bleibt: nicht selbst aussortiert, nicht in einem Trash-Ordner und nicht die
     /// Sicherung bzw. das gesicherte Original. `onDisk` prüft zusätzlich, dass beide Dateien noch unverändert da sind.
     public func blocker(_ id: String, _ side: Side, onDisk: Bool = false) -> String? {
-        guard let s = sets[id] else { return "nicht mehr vorhanden" }
+        guard let s = sets[id] else { return String(localized: "nicht mehr vorhanden") }
         var why: String?
         for f in s.images {
-            guard let info = files[f.path], let key = info.key else { return "drüben nicht vorhanden" }
-            if onDisk, Stamp(f.path) != info.stamp { return "seit dem Vergleich geändert" }
+            guard let info = files[f.path], let key = info.key else { return String(localized: "drüben nicht vorhanden") }
+            if onDisk, Stamp(f.path) != info.stamp { return String(localized: "seit dem Vergleich geändert") }
             let candidates = (holders[side.other]?[key] ?? []).compactMap { sets[$0] }
-            guard !candidates.isEmpty else { return "drüben nicht vorhanden" }
+            guard !candidates.isEmpty else { return String(localized: "drüben nicht vorhanden") }
             let safe = candidates.contains { other in
-                if other.rating == 1 || other.rating == -1 { why = "drüben schon aussortiert"; return false }
-                if Self.isInTrash(other.primary) { why = "drüben nur in einem Trash-Ordner"; return false }
+                if other.rating == 1 || other.rating == -1 { why = String(localized: "drüben schon aussortiert"); return false }
+                if Self.isInTrash(other.primary) { why = String(localized: "drüben nur in einem Trash-Ordner"); return false }
                 // Die grüne Auswahl ist eine Arbeitskopie, auf die sich kein Original verlassen darf
-                if inGreenSelection(other, side.other), !inGreenSelection(s, side) { why = "drüben nur in einer grünen Auswahl"; return false }
-                if isBackupPair, isBackup(f, of: other.primary) { why = "drüben ist die Sicherung bzw. ihr Original"; return false }
+                if inGreenSelection(other, side.other), !inGreenSelection(s, side) { why = String(localized: "drüben nur in einer grünen Auswahl"); return false }
+                if isBackupPair, isBackup(f, of: other.primary) { why = String(localized: "drüben ist die Sicherung bzw. ihr Original"); return false }
                 guard onDisk else { return true }
                 let ok = other.images.contains { g in files[g.path].map { $0.key == key && Stamp(g.path) == $0.stamp } ?? false }
-                if !ok { why = "drüben inzwischen geändert oder weg" }
+                if !ok { why = String(localized: "drüben inzwischen geändert oder weg") }
                 return ok
             }
             if !safe { return why }
@@ -137,9 +137,9 @@ public struct FolderComparison: Sendable {
         if let why = blocker(id, side, onDisk: onDisk) { return why }
         guard let s = sets[id] else { return nil }
         // Diese Kopien sind gewollt - weg damit nur einzeln
-        if inGreenSelection(s, side) { return "gewollte Kopie (grüne Auswahl)" }
+        if inGreenSelection(s, side) { return String(localized: "gewollte Kopie (grüne Auswahl)") }
         if s.images.contains(where: { FileKinds.isVideo($0.pathExtension) }),
-           s.images.contains(where: { FileKinds.isImage($0.pathExtension) }) { return "Live-Foto" }
+           s.images.contains(where: { FileKinds.isImage($0.pathExtension) }) { return String(localized: "Live-Foto") }
         return extraWork[id]
     }
 
@@ -195,27 +195,27 @@ public struct FolderComparison: Sendable {
     public static func problem(left: URL, right: URL) -> String? {
         for u in [left, right] {
             if PhotosLibrary.contains(u) {
-                return "„\(u.lastPathComponent)“ gehört zur Fotos-App. Ihre Mediathek darf nur die Fotos-App selbst ändern."
+                return String(localized: "„\(u.lastPathComponent)“ gehört zur Fotos-App. Ihre Mediathek darf nur die Fotos-App selbst ändern.")
             }
             var isDir: ObjCBool = false
             guard FileManager.default.fileExists(atPath: u.path, isDirectory: &isDir), isDir.boolValue else {
-                return "„\(u.lastPathComponent)“ ist nicht erreichbar."
+                return String(localized: "„\(u.lastPathComponent)“ ist nicht erreichbar.")
             }
         }
         // Sonst wäre jedes Foto seine eigene „Kopie“
-        if sameOrInside(left, right), sameOrInside(right, left) { return "Das ist zweimal derselbe Ordner." }
-        if sameOrInside(left, right) { return "Der linke Ordner liegt im rechten. Bitte zwei getrennte Ordner wählen." }
-        if sameOrInside(right, left) { return "Der rechte Ordner liegt im linken. Bitte zwei getrennte Ordner wählen." }
+        if sameOrInside(left, right), sameOrInside(right, left) { return String(localized: "Das ist zweimal derselbe Ordner.") }
+        if sameOrInside(left, right) { return String(localized: "Der linke Ordner liegt im rechten. Bitte zwei getrennte Ordner wählen.") }
+        if sameOrInside(right, left) { return String(localized: "Der rechte Ordner liegt im linken. Bitte zwei getrennte Ordner wählen.") }
         return nil
     }
 
     public static func run(left: URL, right: URL, mirrors: [Mirror] = [],
                            progress: @escaping @Sendable (Progress) -> Void) async throws -> FolderComparison {
         if let p = problem(left: left, right: right) { throw ToolError(p) }
-        progress(Progress(text: "Lese „\(left.lastPathComponent)“ …"))
+        progress(Progress(text: String(localized: "Lese „\(left.lastPathComponent)“ …")))
         let l = Scanner.scan(root: left, recursive: true)
         try Task.checkCancellation()
-        progress(Progress(text: "Lese „\(right.lastPathComponent)“ …"))
+        progress(Progress(text: String(localized: "Lese „\(right.lastPathComponent)“ …")))
         let r = Scanner.scan(root: right, recursive: true)
         try Task.checkCancellation()
 
@@ -290,7 +290,7 @@ public struct FolderComparison: Sendable {
             CloudStorage.isPlaceholder(URL(fileURLWithPath: p)) ? nil : try? FileIdentity.quickHash(URL(fileURLWithPath: p))
         }) { p, hash, n in
             if let hash { quick[p] = hash } else { files[p]?.unchecked = true }
-            report("Vergleiche Inhalt …", 0.2 * Double(n) / Double(sameSize.count))
+            report(String(localized: "Vergleiche Inhalt …"), 0.2 * Double(n) / Double(sameSize.count))
         }
 
         // Bis 2 MiB hat der Schnell-Hash schon die ganze Datei gelesen
@@ -307,7 +307,7 @@ public struct FolderComparison: Sendable {
         }) { p, hash, n in
             if let hash { files[p]?.key = hash } else { files[p]?.unchecked = true }
             done += files[p]?.stamp.size ?? 0
-            report("Vergleiche Inhalt … \(n) von \(large.count) Dateien", 0.2 + 0.8 * Double(done) / Double(total))
+            report(String(localized: "Vergleiche Inhalt … \(n) von \(large.count) Dateien"), 0.2 + 0.8 * Double(done) / Double(total))
         }
         return files
     }
@@ -401,15 +401,16 @@ public struct FolderComparison: Sendable {
 
     // MARK: Mehr wert als das Gegenstück?
 
-    public static func extraWork(_ s: PhotoSet, comparedTo other: PhotoSet, inVariants: Set<String>) -> String? {
-        if let r = s.rating, r >= 2, r > (other.rating ?? 0) { return "hat mehr Sterne als das andere" }
-        if s.images.contains(where: { inVariants.contains($0.standardizedFileURL.path) }) { return "wird in Landscape Post verwendet" }
+    public static func extraWork(_ s: PhotoSet, comparedTo other: PhotoSet, inVariants: Set<String>,
+                                 missingEdits: String = String(localized: "hat Bearbeitungen, die drüben fehlen")) -> String? {
+        if let r = s.rating, r >= 2, r > (other.rating ?? 0) { return String(localized: "hat mehr Sterne als das andere") }
+        if s.images.contains(where: { inVariants.contains($0.standardizedFileURL.path) }) { return String(localized: "wird in Landscape Post verwendet") }
         let theirs = Dictionary(edits(other).map { (suffix($0, other), $0) }, uniquingKeysWith: { a, _ in a })
         for f in edits(s) {
-            guard let g = theirs[suffix(f, s)] else { return "hat Bearbeitungen, die drüben fehlen" }
+            guard let g = theirs[suffix(f, s)] else { return missingEdits }
             if FileManager.default.contentsEqual(atPath: f.path, andPath: g.path) { continue }
             func date(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantFuture }
-            if date(f) > date(g) || date(f) == .distantFuture { return "hat neuere Bearbeitungen als das andere" }
+            if date(f) > date(g) || date(f) == .distantFuture { return String(localized: "hat neuere Bearbeitungen als das andere") }
         }
         return nil
     }

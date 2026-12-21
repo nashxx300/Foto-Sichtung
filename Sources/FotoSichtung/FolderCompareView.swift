@@ -78,7 +78,7 @@ final class FolderCompareModel {
         versionOriginals = lib.versionOriginals
         let mirrors = Library.mirrors()
         let mine = generation
-        progress = .init(text: "Lese Ordner …")
+        progress = .init(text: String(localized: "Lese Ordner …"))
         task = Task {
             do {
                 let r = try await FolderComparison.run(left: left, right: right, mirrors: mirrors) { p in
@@ -96,7 +96,7 @@ final class FolderCompareModel {
                         await prepareRemoval(.left, lib: lib)
                     } else if removal[.left] == nil {
                         if !r.only(.left).isEmpty { tab = .left }
-                        notice = "Der Ordner bleibt: Nicht alles darin liegt auch in \(name(.right))."
+                        notice = String(localized: "Der Ordner bleibt: Nicht alles darin liegt auch in \(name(.right)).")
                     }
                 }
             } catch {
@@ -144,22 +144,22 @@ final class FolderCompareModel {
     }
 
     private func bulkBlocker(_ r: FolderComparison, _ s: PhotoSet, _ side: Side) -> String? {
-        versionOriginals.contains(s.primary.path) ? "Original-RAW einer Versionsgruppe" : r.bulkBlocker(s.id, side)
+        versionOriginals.contains(s.primary.path) ? String(localized: "Original-RAW einer Versionsgruppe") : r.bulkBlocker(s.id, side)
     }
 
     private func removalProblem(_ r: FolderComparison, _ side: Side) -> String? {
         if let p = FolderRemoval.problem(r.root(side), protected: Library.protectedFolders()) { return p }
         var why = r.removalBlockers(side)
         let raws = r.all(side).filter { versionOriginals.contains($0.primary.path) }.count
-        if raws > 0 { why["Original-RAW einer Versionsgruppe"] = raws }
+        if raws > 0 { why[String(localized: "Original-RAW einer Versionsgruppe")] = raws }
         guard !why.isEmpty else { return nil }
-        return "Einzeln prüfen: " + why.sorted { $0.key < $1.key }.map { "\($0.value)× \($0.key)" }.joined(separator: ", ") + "."
+        return String(localized: "Einzeln prüfen: \(why.sorted { $0.key < $1.key }.map { "\($0.value)× \($0.key)" }.joined(separator: ", ")).")
     }
 
     /// Löschdialog für den ganzen Ordner einer Seite - direkt davor noch einmal von der Platte geprüft
     func prepareRemoval(_ side: Side, lib: Library) async {
         guard working == nil, let snapshot = result, snapshot.isContained(side), !snapshot.isBackupPair else { return }
-        working = "Prüfe noch einmal …"
+        working = String(localized: "Prüfe noch einmal …")
         defer { working = nil }
         await lib.ratingsWritten()
         let (fresh, safe) = await Task.detached { () -> (FolderComparison, Bool) in
@@ -170,7 +170,7 @@ final class FolderCompareModel {
         guard lib.folderCompare === self else { return }
         result = fresh
         guard safe, removal[side]?.blocked == nil else {
-            notice = "Der Ordner bleibt: Seit dem Vergleich hat sich etwas geändert. Bitte neu vergleichen."
+            notice = String(localized: "Der Ordner bleibt: Seit dem Vergleich hat sich etwas geändert. Bitte neu vergleichen.")
             return
         }
         await lib.prepareDelete(folder: fresh.root(side), sets: fresh.all(side))
@@ -182,7 +182,7 @@ final class FolderCompareModel {
 
     func reject(_ ids: [String], _ side: Side, bulk: Bool = false, lib: Library) async {
         guard working == nil, let snapshot = result, !ids.isEmpty else { return }
-        working = "Prüfe noch einmal …"
+        working = String(localized: "Prüfe noch einmal …")
         defer { working = nil }
         // Direkt vor dem Aussortieren: liegen beide Dateien noch unverändert da, und ist das Gegenstück nicht
         // inzwischen (z.B. in einem anderen Fotoprogramm) selbst aussortiert worden?
@@ -195,35 +195,36 @@ final class FolderCompareModel {
             ids.filter { (bulk ? checked.bulkBlocker($0, side, onDisk: true) : checked.blocker($0, side, onDisk: true)) == nil }
         }.value
         var changed: [PhotoSet] = []
-        await lib.groupedAsync("Aussortiert") {
+        await lib.groupedAsync(String(localized: "Aussortiert")) {
             for (n, id) in ok.enumerated() {
                 // Inzwischen einen anderen Ordner geöffnet: nicht im Verborgenen weiterschreiben
                 guard lib.folderCompare === self, let s = checked.sets[id] else { continue }
-                working = "Sortiere aus … \(n + 1) von \(ok.count)"
+                working = String(localized: "Sortiere aus … \(n + 1) von \(ok.count)")
                 if let updated = await lib.setRating(1, for: s, chosenRoots: [snapshot.leftRoot, snapshot.rightRoot]) { changed.append(updated) }
             }
         }
         var r = checked
         for s in changed { r.update(s) }
         result = r
-        notice = "\(MediaCount.text(changed)) \(side == .left ? "links" : "rechts") aussortiert, noch nicht gelöscht."
-            + (changed.count < ids.count ? " \(ids.count - changed.count) übersprungen, weil sich seit dem Vergleich etwas geändert hat." : "")
+        notice = (side == .left ? String(localized: "\(MediaCount.text(changed)) links aussortiert, noch nicht gelöscht.")
+                  : String(localized: "\(MediaCount.text(changed)) rechts aussortiert, noch nicht gelöscht."))
+            + (changed.count < ids.count ? " " + String(localized: "\(ids.count - changed.count) übersprungen, weil sich seit dem Vergleich etwas geändert hat.") : "")
     }
 
     func keep(_ id: String, lib: Library) async {
         guard working == nil, let r = result, let s = r.sets[id] else { return }
-        working = "Speichere …"
+        working = String(localized: "Speichere …")
         defer { working = nil }
         if let updated = await lib.setRating(0, for: s, chosenRoots: [r.leftRoot, r.rightRoot]) {
             result?.update(updated)
-            notice = "\(s.displayName) bleibt."
+            notice = String(localized: "\(s.displayName) bleibt.")
         }
     }
 
     /// Löschdialog für die hier aussortierten Fotos, deren Gegenstück nachweislich noch da ist
     func prepareDelete(lib: Library) async {
         guard working == nil, let snapshot = result else { return }
-        working = "Prüfe noch einmal …"
+        working = String(localized: "Prüfe noch einmal …")
         defer { working = nil }
         let wanted = rejected.ids
         let (fresh, sets) = await Task.detached { () -> (FolderComparison, [PhotoSet]) in
@@ -233,7 +234,7 @@ final class FolderCompareModel {
         }.value
         result = fresh
         guard !sets.isEmpty else {
-            notice = "Nichts zu löschen: Seit dem Vergleich hat sich etwas geändert. Bitte neu vergleichen."
+            notice = String(localized: "Nichts zu löschen: Seit dem Vergleich hat sich etwas geändert. Bitte neu vergleichen.")
             return
         }
         await lib.prepareDelete(sets: sets)
@@ -258,31 +259,32 @@ final class FolderCompareModel {
 
     func name(_ side: Side) -> String {
         guard let left, let right, left.lastPathComponent != right.lastPathComponent else {
-            return side == .left ? "dem linken Ordner" : "dem rechten Ordner"
+            return side == .left ? String(localized: "dem linken Ordner") : String(localized: "dem rechten Ordner")
         }
-        return "„\((side == .left ? left : right).lastPathComponent)“"
+        return String(localized: "„\((side == .left ? left : right).lastPathComponent)“")
     }
 
     var headline: (title: String, detail: String, good: Bool) {
         guard let r = result else { return ("", "", false) }
         let l = r.all(.left), rr = r.all(.right)
         let open = r.unchecked(.left).count + r.unchecked(.right).count
-        if l.isEmpty && rr.isEmpty { return ("In beiden Ordnern sind keine Fotos oder Videos.", "", false) }
+        if l.isEmpty && rr.isEmpty { return (String(localized: "In beiden Ordnern sind keine Fotos oder Videos."), "", false) }
         for side in Side.allCases where r.all(side).isEmpty {
-            return ("In \(name(side)) sind keine Fotos oder Videos.", "Auf der anderen Seite: \(MediaCount.text(r.all(side.other))).", false)
+            return (String(localized: "In \(name(side)) sind keine Fotos oder Videos."), String(localized: "Auf der anderen Seite: \(MediaCount.text(r.all(side.other)))."), false)
         }
         if r.isContained(.left) && r.isContained(.right) {
-            return ("Beide Ordner enthalten dieselben Fotos und Videos.", "Es fehlt auf keiner Seite etwas. Eine Seite genügt.", true)
+            return (String(localized: "Beide Ordner enthalten dieselben Fotos und Videos."), String(localized: "Es fehlt auf keiner Seite etwas. Eine Seite genügt."), true)
         }
         for side in Side.allCases where r.isContained(side) {
-            return ("Alles aus \(name(side)) ist auch in \(name(side.other)) vorhanden.",
-                    "\(MediaCount.text(r.all(side))) geprüft, der Inhalt ist genau gleich. In \(name(side.other)) gibt es noch weitere.", true)
+            return (String(localized: "Alles aus \(name(side)) ist auch in \(name(side.other)) vorhanden."),
+                    String(localized: "\(MediaCount.text(r.all(side))) geprüft, der Inhalt ist genau gleich. In \(name(side.other)) gibt es noch weitere."), true)
         }
-        let detail = "Nur links: \(r.only(.left).count) · Nur rechts: \(r.only(.right).count)" + (open > 0 ? " · Nicht prüfbar: \(open)" : "")
+        let detail = String(localized: "Nur links: \(r.only(.left).count) · Nur rechts: \(r.only(.right).count)") + (open > 0 ? " · " + String(localized: "Nicht prüfbar: \(open)") : "")
         if r.rows.isEmpty {
-            return (open > 0 ? "Bisher kein gemeinsames Foto gefunden." : "Die beiden Ordner haben kein Foto gemeinsam.", detail, false)
+            return (open > 0 ? String(localized: "Bisher kein gemeinsames Foto gefunden.") : String(localized: "Die beiden Ordner haben kein Foto gemeinsam."), detail, false)
         }
-        return ("\(MediaCount.text(r.rows.compactMap { r.sets[$0.left] })) \(r.rows.count == 1 ? "ist" : "sind") in beiden Ordnern.", detail, false)
+        let shared = MediaCount.text(r.rows.compactMap { r.sets[$0.left] })
+        return (r.rows.count == 1 ? String(localized: "\(shared) ist in beiden Ordnern.") : String(localized: "\(shared) sind in beiden Ordnern."), detail, false)
     }
 }
 
@@ -324,21 +326,22 @@ struct FolderCompareView: View {
             }
             Button("Abbrechen", role: .cancel) {}
         } message: { side in
-            Text("Die gleichen Fotos \(side == .left ? "rechts" : "links") bleiben. Gelöscht wird noch nichts, rückgängig geht mit ⌘Z.\n\n"
-                 + "Ist einer der beiden Ordner deine Sicherung? Dann lass besser beide, wie sie sind." + skippedText(side))
+            Text((side == .left ? String(localized: "Die gleichen Fotos rechts bleiben. Gelöscht wird noch nichts, rückgängig geht mit ⌘Z.")
+                  : String(localized: "Die gleichen Fotos links bleiben. Gelöscht wird noch nichts, rückgängig geht mit ⌘Z.")) + "\n\n"
+                 + String(localized: "Ist einer der beiden Ordner deine Sicherung? Dann lass besser beide, wie sie sind.") + skippedText(side))
         }
     }
 
     private var confirmTitle: String {
         guard let side = confirm, let r = model.result else { return "" }
         let sets = (model.bulk[side]?.ids ?? []).compactMap { r.sets[$0] }
-        return "\(MediaCount.text(sets)) \(side == .left ? "links" : "rechts") aussortieren?"
+        return side == .left ? String(localized: "\(MediaCount.text(sets)) links aussortieren?") : String(localized: "\(MediaCount.text(sets)) rechts aussortieren?")
     }
 
     private func skippedText(_ side: FolderComparison.Side) -> String {
         let skipped = model.bulk[side]?.skipped ?? [:]
         guard !skipped.isEmpty else { return "" }
-        return "\n\nÜbersprungen werden: " + skipped.sorted { $0.key < $1.key }.map { "\($0.value)× \($0.key)" }.joined(separator: ", ") + "."
+        return "\n\n" + String(localized: "Übersprungen werden: \(skipped.sorted { $0.key < $1.key }.map { "\($0.value)× \($0.key)" }.joined(separator: ", ")).")
     }
 
     private var header: some View {
@@ -401,17 +404,17 @@ struct FolderCompareView: View {
 
             if r.isBackupPair {
                 HintRow(systemImage: "externaldrive.badge.checkmark", tint: .orange,
-                        text: "Ein Ordner ist die Sicherung des anderen. Gleiche Fotos sind hier gewollt, deshalb ist Aussortieren dafür gesperrt.")
+                        text: String(localized: "Ein Ordner ist die Sicherung des anderen. Gleiche Fotos sind hier gewollt, deshalb ist Aussortieren dafür gesperrt."))
             }
             let open = r.unchecked(.left) + r.unchecked(.right)
             if !open.isEmpty {
                 HintRow(systemImage: "questionmark.circle", tint: .orange,
-                        text: "\(MediaCount.text(open)) nicht prüfbar (nicht lesbar oder nur in der Cloud): "
+                        text: String(localized: "\(MediaCount.text(open)) nicht prüfbar (nicht lesbar oder nur in der Cloud):") + " "
                             + open.prefix(4).map(\.displayName).joined(separator: ", ") + (open.count > 4 ? " …" : ""))
             }
             if r.ignoredInTrash > 0 {
                 HintRow(systemImage: "trash", tint: .gray,
-                        text: "\(r.ignoredInTrash) in Trash-Ordnern nicht mitverglichen. Sie zählen nicht als vorhanden.")
+                        text: String(localized: "\(r.ignoredInTrash) in Trash-Ordnern nicht mitverglichen. Sie zählen nicht als vorhanden."))
             }
 
             Picker("Gruppe", selection: $model.tab) {
@@ -441,7 +444,7 @@ struct FolderCompareView: View {
             Spacer(minLength: 0)
             if removal.blocked == nil {
                 Button { Task { await model.prepareRemoval(side, lib: lib) } } label: {
-                    Label("\(side == .left ? "Linken" : "Rechten") Ordner löschen … (\(formatBytes(removal.bytes)))", systemImage: "trash")
+                    Label(side == .left ? "Linken Ordner löschen … (\(formatBytes(removal.bytes)))" : "Rechten Ordner löschen … (\(formatBytes(removal.bytes)))", systemImage: "trash")
                 }
                 .fixedSize()
                 .disabled(model.working != nil || lib.isBusy)
@@ -474,21 +477,31 @@ struct FolderCompareView: View {
         }
     }
 
+    private func bulkTitle(_ side: FolderComparison.Side, count n: Int, size: String) -> LocalizedStringKey {
+        switch (side, n) {
+        case (.left, 0): "Links nichts auszusortieren"
+        case (.right, 0): "Rechts nichts auszusortieren"
+        case (.left, 1): "1 links aussortieren … (\(size))"
+        case (.right, 1): "1 rechts aussortieren … (\(size))"
+        case (.left, _): "Alle \(n) links aussortieren … (\(size))"
+        case (.right, _): "Alle \(n) rechts aussortieren … (\(size))"
+        }
+    }
+
     private func bulkButton(_ side: FolderComparison.Side) -> some View {
         let b = model.bulk[side] ?? .init()
         return Button { confirm = side } label: {
-            Label(b.ids.isEmpty ? (side == .left ? "Links nichts auszusortieren" : "Rechts nichts auszusortieren")
-                  : "\(b.ids.count == 1 ? "1" : "Alle \(b.ids.count)") \(side == .left ? "links" : "rechts") aussortieren … (\(formatBytes(b.bytes)))", systemImage: "trash")
+            Label(bulkTitle(side, count: b.ids.count, size: formatBytes(b.bytes)), systemImage: "trash")
                 .frame(maxWidth: .infinity)
         }
         .disabled(b.ids.isEmpty || model.working != nil || lib.isBusy)
-        .help("Sortiert nur Fotos aus, die auf der anderen Seite genau gleich vorhanden sind und dort bleiben." + skippedText(side))
+        .help(String(localized: "Sortiert nur Fotos aus, die auf der anderen Seite genau gleich vorhanden sind und dort bleiben.") + skippedText(side))
     }
 
     @ViewBuilder private func onlyGrid(_ r: FolderComparison, _ side: FolderComparison.Side) -> some View {
         let sets = r.only(side)
         if sets.isEmpty {
-            ContentUnavailableView(r.all(side).isEmpty ? "Hier sind keine Fotos" : "Nichts gibt es nur \(side == .left ? "links" : "rechts")",
+            ContentUnavailableView(r.all(side).isEmpty ? "Hier sind keine Fotos" : side == .left ? "Nichts gibt es nur links" : "Nichts gibt es nur rechts",
                                    systemImage: "checkmark.circle")
         } else {
             Text("Diese Fotos fehlen auf der anderen Seite. Deshalb lassen sie sich hier nicht aussortieren.")
@@ -504,7 +517,7 @@ struct FolderCompareView: View {
                             Text("\(formatBytes(s.totalSize)) · \(relativeFolder(s, r.root(side)))")
                                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                             if !missing.isEmpty {
-                                TagCapsule(text: "drüben fehlt nur \(missing.map { $0.pathExtension.uppercased() }.joined(separator: ", "))", tint: .orange)
+                                TagCapsule(text: String(localized: "drüben fehlt nur \(missing.map { $0.pathExtension.uppercased() }.joined(separator: ", "))"), tint: .orange)
                             }
                         }
                         .help(s.primary.path)
@@ -549,7 +562,7 @@ struct FolderCompareView: View {
 
 private func relativeFolder(_ s: PhotoSet, _ root: URL) -> String {
     let rest = s.dir.standardizedFileURL.pathComponents.dropFirst(root.standardizedFileURL.pathComponents.count)
-    return rest.isEmpty ? "direkt im Ordner" : rest.joined(separator: "/")
+    return rest.isEmpty ? String(localized: "direkt im Ordner") : rest.joined(separator: "/")
 }
 
 @MainActor @ViewBuilder
@@ -572,8 +585,8 @@ private struct FolderCard: View {
                 .font(.system(size: 26)).foregroundStyle(Color.accentColor).frame(width: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(side == .left ? "Links" : "Rechts").font(.caption).foregroundStyle(.secondary)
-                Text(url?.lastPathComponent ?? "Noch kein Ordner").font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                Text(url?.path ?? "Wählen oder aus dem Finder hierher ziehen")
+                Text(url?.lastPathComponent ?? String(localized: "Noch kein Ordner")).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                Text(url?.path ?? String(localized: "Wählen oder aus dem Finder hierher ziehen"))
                     .font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
                 if let r = model.result {
                     let sets = r.all(side)
@@ -601,8 +614,8 @@ private struct FolderCard: View {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Vergleichen"
-        panel.message = side == .left ? "Ordner für die linke Seite" : "Ordner für die rechte Seite"
+        panel.prompt = String(localized: "Vergleichen")
+        panel.message = side == .left ? String(localized: "Ordner für die linke Seite") : String(localized: "Ordner für die rechte Seite")
         panel.directoryURL = model.url(side) ?? model.url(side.other)?.deletingLastPathComponent() ?? Library.pictures
         if panel.runModal() == .OK, let u = panel.url { model.choose(side, u, lib: lib) }
     }
@@ -631,7 +644,7 @@ private struct SideCell: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     HStack(spacing: 4) {
                         if isRejected {
-                            TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                            TagCapsule(text: String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, filled: true)
                         } else if let r = s.rating, r >= 2 {
                             Text(String(repeating: "★", count: r)).font(.caption).foregroundStyle(Color.yellow)
                         }

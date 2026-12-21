@@ -36,7 +36,7 @@ public struct ColorMarks: Hashable, Sendable {
     public var conflict: String? {
         let yes = statements.filter(\.gruen).map(\.quelle), no = statements.filter { !$0.gruen }.map(\.quelle)
         guard !yes.isEmpty, !no.isEmpty else { return nil }
-        return "Grün in \(yes.joined(separator: " und ")), nicht in \(no.joined(separator: " und "))"
+        return String(localized: "Grün in \(joinedWithAnd(yes)), nicht in \(joinedWithAnd(no))")
     }
 
     static func isGreen(label: String) -> Bool {

@@ -120,7 +120,7 @@ struct SeriesView: View {
                 VStack(spacing: Theme.s3) {
                     if model.cloudOnly > 0 {
                         HintRow(systemImage: "icloud", tint: .orange,
-                                text: "\(MediaCount.text(photos: model.cloudOnly, videos: 0)) liegen nur in der Cloud und wurden nicht geprüft.")
+                                text: String(localized: "\(MediaCount.text(photos: model.cloudOnly, videos: 0)) liegen nur in der Cloud und wurden nicht geprüft."))
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: Theme.s4)], alignment: .leading, spacing: Theme.s4) {
                         ForEach(model.sessions.filter { model.sessionID == nil || $0.id == model.sessionID }) { session in
@@ -155,7 +155,7 @@ struct SeriesView: View {
         }
         return HStack(spacing: Theme.s3) {
             if model.working { ProgressView().controlSize(.small) }
-            Text(model.notice ?? (model.openID == nil ? "\(open) offen von \(model.listed.count)" : "Hier wird nichts sofort gelöscht, nur aussortiert."))
+            Text(model.notice ?? (model.openID == nil ? String(localized: "\(open) offen von \(model.listed.count)") : String(localized: "Hier wird nichts sofort gelöscht, nur aussortiert.")))
                 .foregroundStyle(model.notice == nil ? .secondary : .primary).lineLimit(2)
             Spacer(minLength: Theme.s3)
             if model.openID != nil {
@@ -185,7 +185,7 @@ struct SeriesView: View {
 
 private func startText(_ s: BurstSeries) -> String {
     Date(timeIntervalSince1970: s.shots[0].time)
-        .formatted(Date.FormatStyle(date: .numeric, time: .standard, locale: Locale(identifier: "de_DE"), timeZone: TimeZone(identifier: "UTC")!))
+        .formatted(Date.FormatStyle(date: .numeric, time: .standard, locale: AppLanguage.locale, timeZone: TimeZone(identifier: "UTC")!))
 }
 
 /// Eine Serie als Fotostapel
@@ -227,15 +227,15 @@ private struct SeriesTile: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Serie mit \(series.shots.count) Fotos, \(startText(series)), \(done ? "erledigt" : "offen")")
+        .accessibilityLabel(done ? "Serie mit \(series.shots.count) Fotos, \(startText(series)), erledigt" : "Serie mit \(series.shots.count) Fotos, \(startText(series)), offen")
     }
 
     @ViewBuilder private func badge(done: Bool, left: Int) -> some View {
         if done {
-            TagCapsule(text: left == 0 ? "alle aussortiert" : left == series.shots.count ? "bleibt zusammen" : "\(left) behalten",
+            TagCapsule(text: left == 0 ? String(localized: "alle aussortiert") : left == series.shots.count ? String(localized: "bleibt zusammen") : String(localized: "\(left) behalten"),
                        systemImage: "checkmark", tint: Theme.original, filled: true)
         } else if model.lock(series) != nil {
-            TagCapsule(text: "Vielleicht ein Stapel", systemImage: "square.3.layers.3d", tint: .orange, filled: true)
+            TagCapsule(text: String(localized: "Vielleicht ein Stapel"), systemImage: "square.3.layers.3d", tint: .orange, filled: true)
         }
     }
 }
@@ -267,7 +267,7 @@ private struct SeriesDetail: View {
             if let why = model.lock(series), !done {
                 HStack {
                     HintRow(systemImage: "square.3.layers.3d", tint: .orange,
-                            text: "Vielleicht ein Stapel: \(why). Solche Fotos braucht man meist alle zusammen, deshalb ist das Aussortieren gesperrt.")
+                            text: String(localized: "Vielleicht ein Stapel: \(why). Solche Fotos braucht man meist alle zusammen, deshalb ist das Aussortieren gesperrt."))
                     Button("Kein Stapel") { model.unlock(series) }.help("Sperre für diese Serie aufheben")
                 }
             }
@@ -285,9 +285,9 @@ private struct SeriesDetail: View {
                 .overlay(alignment: .topLeading) {
                     HStack(spacing: 4) {
                         if kept.contains(shot.id) {
-                            TagCapsule(text: "Behalten", systemImage: "checkmark", tint: Theme.original, filled: true)
+                            TagCapsule(text: String(localized: "Behalten"), systemImage: "checkmark", tint: Theme.original, filled: true)
                         } else if model.isRejected(shot, lib: lib) {
-                            TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                            TagCapsule(text: String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, filled: true)
                         }
                         if let r = s.rating, r >= 2 { TagCapsule(text: String(repeating: "★", count: r), tint: .gray, filled: true) }
                         if let why = model.reasonToKeep(shot, lowest: model.lowestRating(series, lib: lib), lib: lib) { TagCapsule(text: why, tint: .gray, filled: true) }

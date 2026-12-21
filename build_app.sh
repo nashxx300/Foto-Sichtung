@@ -49,21 +49,24 @@ elif [ -d ../trash-review-tool ]; then
     done
 fi
 cp Icon/AppIcon.icns "$APP/Contents/Resources/"
+# Übersetzungen: Deutsch steht im Code, alles andere in Sprachen/<kürzel>.lproj
+cp -R Sprachen/*.lproj "$APP/Contents/Resources/"
 
+# CFBundleDevelopmentRegion „en“: Kennt die App die Sprache des Mac nicht, erscheint sie auf Englisch
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleDevelopmentRegion</key><string>de</string>
-	<key>CFBundleLocalizations</key><array><string>de</string></array>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>de</string><string>en</string></array>
 	<key>CFBundleName</key><string>Foto-Sichtung</string>
 	<key>CFBundleDisplayName</key><string>Foto-Sichtung</string>
 	<key>CFBundleIdentifier</key><string>local.foto-tools.fotosichtung</string>
 	<key>CFBundleExecutable</key><string>FotoSichtung</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.0.2</string>
+	<key>CFBundleShortVersionString</key><string>1.1.0</string>
 	<key>CFBundleVersion</key><string>BUILD_STAND</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.photography</string>

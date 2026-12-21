@@ -207,21 +207,21 @@ public struct BurstSeries: Identifiable, Hashable, Sendable {
     private static func reason(_ info: [ShotInfo], paths: [[String]], stacks: [Set<String>]) -> String? {
         for s in stacks {
             let used = paths.filter { $0.contains(where: s.contains) }.count
-            if used >= minShots, used * 2 >= paths.count { return "Landscape Post verwendet sie gemeinsam" }
+            if used >= minShots, used * 2 >= paths.count { return String(localized: "Landscape Post verwendet sie gemeinsam") }
         }
         if info.contains(where: { $0.exposureMode == 2 }) || Set(info.compactMap(\.bias).map { ($0 * 100).rounded() }).count > 1 {
-            return "sie sind verschieden belichtet"
+            return String(localized: "sie sind verschieden belichtet")
         }
         // Von Hand belichtet und trotzdem verschieden hell: eine Reihe, keine wechselnde Automatik
         if info.allSatisfy({ $0.exposureMode == 1 }) {
             let light = info.compactMap { i in i.exposure.flatMap { t in t > 0 ? log2(t) - 2 * log2(max(i.aperture ?? 1, 0.1)) : nil } }
-            if let lo = light.min(), let hi = light.max(), hi - lo >= 0.9 { return "sie sind verschieden belichtet" }
+            if let lo = light.min(), let hi = light.max(), hi - lo >= 0.9 { return String(localized: "sie sind verschieden belichtet") }
         }
-        if info.contains(where: { ($0.exposure ?? 0) >= 1 }) { return "sie sind lange belichtet" }
+        if info.contains(where: { ($0.exposure ?? 0) >= 1 }) { return String(localized: "sie sind lange belichtet") }
         let steps = zip(info.dropFirst(), info).map { $0.time - $1.time }.sorted()
         let middle = steps[steps.count / 2]
         if steps.count >= 7, middle >= 0.9, steps[0] > middle * 0.85, steps[steps.count - 1] < middle * 1.15 {
-            return "sie entstanden in gleichmäßigem Abstand, wie bei einem Zeitraffer"
+            return String(localized: "sie entstanden in gleichmäßigem Abstand, wie bei einem Zeitraffer")
         }
         return nil
     }
@@ -240,13 +240,13 @@ public struct BurstSeries: Identifiable, Hashable, Sendable {
     /// Hat jemand an dem Foto gearbeitet? Liest Begleitdateien - im Hintergrund aufrufen.
     /// `inVariants`: Bilder in Landscape-Post-Bearbeitungen
     public static func work(on s: PhotoSet, inVariants: Set<String>) -> String? {
-        if s.images.contains(where: { inVariants.contains($0.standardizedFileURL.path) }) { return "in Landscape Post bearbeitet" }
+        if s.images.contains(where: { inVariants.contains($0.standardizedFileURL.path) }) { return String(localized: "in Landscape Post bearbeitet") }
         let edited = FolderComparison.edits(s).contains { f in
             // Größe allein sagt bei XMP nichts: Landscape Post legt beim Import Voreinstellungen hinein
             guard FileKinds.isXMP(f.pathExtension) else { return true }
             return (try? Data(contentsOf: f))?.range(of: Data("/camera-raw-settings/".utf8)) != nil
         }
-        return edited ? "schon bearbeitet" : nil
+        return edited ? String(localized: "schon bearbeitet") : nil
     }
 
     /// Arbeit an allen Fotos der Serien (Set-Id -> Grund) und was Landscape Post gemeinsam verwendet

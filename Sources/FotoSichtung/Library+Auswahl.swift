@@ -63,7 +63,7 @@ extension Library {
 
     func selectAll() {
         guard viewMode == .grid else {
-            notice = "„Alle auswählen“ gibt es nur im Raster (⌘1)."
+            notice = String(localized: "„Alle auswählen“ gibt es nur im Raster (⌘1).")
             return
         }
         selection = Set(visible.map(\.id))
@@ -140,7 +140,7 @@ extension Library {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(set.primary.path, forType: .string)
-        notice = "Pfad kopiert: \(set.primary.lastPathComponent)"
+        notice = String(localized: "Pfad kopiert: \(set.primary.lastPathComponent)")
     }
 
     /// Snoopy-Erkennung für ein Set (Info-Fenster) - Screenshot-Prüfung und Vision-Texterkennung laufen

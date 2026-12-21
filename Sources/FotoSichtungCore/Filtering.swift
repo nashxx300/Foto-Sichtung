@@ -8,9 +8,9 @@ public enum RatingFilter: Hashable, Sendable {
 
     public var label: String {
         switch self {
-        case .all: "Alle"
-        case .unrated: "Unbewertet"
-        case .rejected: "Abgelehnt"
+        case .all: String(localized: "Alle")
+        case .unrated: String(localized: "Unbewertet")
+        case .rejected: String(localized: "Abgelehnt")
         case .stars(let n): String(repeating: "★", count: n)
         }
     }
@@ -27,15 +27,20 @@ public enum RatingFilter: Hashable, Sendable {
 
 /// Filter nach Art der Aufnahme (Fotos vs. Videos vs. Live-Fotos vs. Screenshots vs. Snoopy)
 public enum MediaKindFilter: String, CaseIterable, Identifiable, Sendable {
-    case all = "Alle Medien"
-    case photosOnly = "Nur Fotos"
-    case videosOnly = "Videos"
-    case livePhotosOnly = "Live-Fotos / Fotomodus 🎬"
-    case screenshotsOnly = "Screenshots"
-    case snoopyOnly = "Snoopy 🐶"
+    case all, photosOnly, videosOnly, livePhotosOnly, screenshotsOnly, snoopyOnly
 
     public var id: String { rawValue }
-    public var label: String { rawValue }
+
+    public var label: String {
+        switch self {
+        case .all: String(localized: "Alle Medien")
+        case .photosOnly: String(localized: "Nur Fotos")
+        case .videosOnly: String(localized: "Videos")
+        case .livePhotosOnly: String(localized: "Live-Fotos / Fotomodus 🎬")
+        case .screenshotsOnly: String(localized: "Screenshots")
+        case .snoopyOnly: String(localized: "Snoopy 🐶")
+        }
+    }
 }
 
 /// Alle Filter der Seitenleiste als reiner Wert. `matches(_:ignoringType:)` mit `ignoringType: true`
@@ -124,18 +129,18 @@ public enum SortField: String, CaseIterable, Identifiable, Sendable {
 
     public var label: String {
         switch self {
-        case .name: "Name"
-        case .size: "Größe"
-        case .date: "Datum (geändert)"
+        case .name: String(localized: "Name")
+        case .size: String(localized: "Größe")
+        case .date: String(localized: "Datum (geändert)")
         }
     }
 
     /// Kurzform für die Werkzeugleiste
     public var shortLabel: String {
         switch self {
-        case .name: "Name"
-        case .size: "Größe"
-        case .date: "Datum"
+        case .name: String(localized: "Name")
+        case .size: String(localized: "Größe")
+        case .date: String(localized: "Datum")
         }
     }
 }

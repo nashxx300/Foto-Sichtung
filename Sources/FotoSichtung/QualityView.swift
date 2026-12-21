@@ -84,7 +84,7 @@ final class QualityModel {
     /// Sortiert schlechtere Fassungen einer Gruppe aus, direkt davor noch einmal auf der Platte geprüft
     func reject(_ ids: [String], lib: Library) async {
         guard working == nil, let snapshot = result, !ids.isEmpty else { return }
-        working = "Prüfe noch einmal …"
+        working = String(localized: "Prüfe noch einmal …")
         defer { working = nil }
         let problems = await Task.detached { () -> [String: String] in
             var out: [String: String] = [:]
@@ -92,7 +92,7 @@ final class QualityModel {
             return out
         }.value
         var changed: [PhotoSet] = []
-        await lib.groupedAsync("Aussortiert") {
+        await lib.groupedAsync(String(localized: "Aussortiert")) {
             for id in ids where problems[id] == nil {
                 // Inzwischen geschlossen, oder das bessere Foto wurde gerade selbst aussortiert
                 sync(with: lib.sets)
@@ -102,30 +102,30 @@ final class QualityModel {
         }
         sync(with: lib.sets)
         let skipped = ids.count - changed.count
-        notice = (changed.isEmpty ? "Nichts aussortiert." : "\(MediaCount.text(changed)) aussortiert, noch nicht gelöscht.")
-            + (skipped > 0 ? " \(skipped) übersprungen: \(Set(problems.values).sorted().joined(separator: ", "))." : "")
+        notice = (changed.isEmpty ? String(localized: "Nichts aussortiert.") : String(localized: "\(MediaCount.text(changed)) aussortiert, noch nicht gelöscht."))
+            + (skipped > 0 ? " " + String(localized: "\(skipped) übersprungen: \(Set(problems.values).sorted().joined(separator: ", ")).") : "")
     }
 
     func keep(_ id: String, lib: Library) async {
         guard working == nil, let s = result?.sets[id] else { return }
-        working = "Speichere …"
+        working = String(localized: "Speichere …")
         defer { working = nil }
         if await lib.setRating(0, for: s) != nil {
             sync(with: lib.sets)
-            notice = "\(s.displayName) bleibt."
+            notice = String(localized: "\(s.displayName) bleibt.")
         }
     }
 
     /// Löschdialog für die hier aussortierten Fotos, deren bessere Fassung nachweislich noch da ist
     func prepareDelete(lib: Library) async {
         guard working == nil else { return }
-        working = "Prüfe noch einmal …"
+        working = String(localized: "Prüfe noch einmal …")
         defer { working = nil }
         sync(with: lib.sets)
         guard let snapshot = result else { return }
         let sets = await Task.detached { snapshot.rejected().filter { snapshot.blocker($0.id, onDisk: true) == nil } }.value
         guard !sets.isEmpty else {
-            notice = "Nichts zu löschen: Seit der Suche hat sich etwas geändert. Bitte neu suchen."
+            notice = String(localized: "Nichts zu löschen: Seit der Suche hat sich etwas geändert. Bitte neu suchen.")
             return
         }
         await lib.prepareDelete(sets: sets)
@@ -206,11 +206,13 @@ struct QualityView: View {
     @ViewBuilder private func hints(_ r: QualityGroups) -> some View {
         if r.cloudOnly > 0 {
             HintRow(systemImage: "icloud", tint: .orange,
-                    text: "\(MediaCount.text(photos: r.cloudOnly, videos: 0)) liegen nur in der Cloud und wurden nicht verglichen.")
+                    text: String(localized: "\(MediaCount.text(photos: r.cloudOnly, videos: 0)) liegen nur in der Cloud und wurden nicht verglichen."))
         }
         if r.sameName > 0 {
             HintRow(systemImage: "info.circle", tint: Theme.original,
-                    text: "\(r.sameName == 1 ? "1 Foto liegt" : "\(r.sameName) Fotos liegen") mehrfach mit gleichem Namen im selben Ordner, zum Beispiel als HEIC und JPG. Die App behandelt diese Dateien als ein Foto: Sie werden nur gemeinsam behalten oder aussortiert.")
+                    text: (r.sameName == 1 ? String(localized: "1 Foto liegt mehrfach mit gleichem Namen im selben Ordner, zum Beispiel als HEIC und JPG.")
+                               : String(localized: "\(r.sameName) Fotos liegen mehrfach mit gleichem Namen im selben Ordner, zum Beispiel als HEIC und JPG."))
+                            + " " + String(localized: "Die App behandelt diese Dateien als ein Foto: Sie werden nur gemeinsam behalten oder aussortiert."))
         }
     }
 
@@ -308,9 +310,9 @@ private struct VersionCell: View {
                     .help("Klicken: groß nebeneinander vergleichen")
                 HStack(spacing: 4) {
                     if isBest {
-                        TagCapsule(text: id == group.members.first ? "Beste Qualität, bleibt" : "Bleibt", systemImage: "checkmark.seal", tint: Theme.original, filled: true)
+                        TagCapsule(text: id == group.members.first ? String(localized: "Beste Qualität, bleibt") : String(localized: "Bleibt"), systemImage: "checkmark.seal", tint: Theme.original, filled: true)
                     } else if isRejected {
-                        TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                        TagCapsule(text: String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, filled: true)
                     }
                     if !isBest, let best { TagCapsule(text: result.difference(id, to: best)) }
                     if let r = s.rating, r >= 2 { Text(String(repeating: "★", count: r)).font(.caption).foregroundStyle(Color.yellow) }
@@ -359,7 +361,7 @@ private struct VersionCell: View {
     private func folder(_ s: PhotoSet) -> String {
         guard let root = lib.root else { return s.dir.lastPathComponent }
         let rest = s.dir.standardizedFileURL.pathComponents.dropFirst(root.standardizedFileURL.pathComponents.count)
-        return rest.isEmpty ? "direkt im Ordner" : rest.joined(separator: "/")
+        return rest.isEmpty ? String(localized: "direkt im Ordner") : rest.joined(separator: "/")
     }
 }
 
@@ -414,9 +416,9 @@ private struct QualityCloseUp: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             if isBest {
-                                TagCapsule(text: "Bleibt", systemImage: "checkmark.seal", tint: Theme.original, filled: true)
+                                TagCapsule(text: String(localized: "Bleibt"), systemImage: "checkmark.seal", tint: Theme.original, filled: true)
                             } else if isRejected {
-                                TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                                TagCapsule(text: String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, filled: true)
                             }
                             if !isBest { TagCapsule(text: result.difference(x, to: best)) }
                         }

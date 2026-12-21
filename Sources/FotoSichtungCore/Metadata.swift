@@ -108,23 +108,21 @@ public enum Metadata {
     /// Bestehende Sidecars: exiftool ändert nur das eine Feld, alle anderen Metadaten bleiben
     private static func update(_ files: [URL], rating: Int) throws {
         guard let exiftool = exiftoolPath else {
-            throw ToolError("exiftool fehlt, ohne es lassen sich Bewertungen in vorhandenen XMP-Dateien nicht ändern. "
-                            + "Installieren mit „brew install exiftool“ oder von exiftool.org (gesucht unter /usr/local/bin und /opt/homebrew/bin).")
+            throw ToolError(String(localized: "exiftool fehlt, ohne es lassen sich Bewertungen in vorhandenen XMP-Dateien nicht ändern. Installieren mit „brew install exiftool“ oder von exiftool.org (gesucht unter /usr/local/bin und /opt/homebrew/bin)."))
         }
         let r = Shell.run(exiftool, ["-m", "-q", "-overwrite_original", "-P", "-XMP-xmp:Rating=\(rating)"] + files.map(\.path))
-        guard r.ok else { throw ToolError("Bewertung konnte nicht gespeichert werden: \(r.output)") }
+        guard r.ok else { throw ToolError(String(localized: "Bewertung konnte nicht gespeichert werden: \(r.output)")) }
     }
 
     /// Sidecar, in die die Bewertung des Sets gehört
     private static func ratingTarget(for set: PhotoSet) throws -> (file: URL, exists: Bool) {
         guard FileManager.default.fileExists(atPath: set.primary.path) else {
-            throw ToolError("\(set.displayName) existiert nicht mehr.")
+            throw ToolError(String(localized: "\(set.displayName) existiert nicht mehr."))
         }
         let file = set.xmpSidecar ?? set.dir.appendingPathComponent(set.stem + ".xmp")
         guard FileManager.default.fileExists(atPath: file.path) else { return (file, false) }
         guard !belongsToOtherCase(file) else {
-            throw ToolError("„\(set.displayName)“ lässt sich nicht bewerten: Im selben Ordner liegt ein Foto, das bis auf "
-                            + "Groß- und Kleinschreibung gleich heißt. Bitte eines davon im Finder umbenennen.")
+            throw ToolError(String(localized: "„\(set.displayName)“ lässt sich nicht bewerten: Im selben Ordner liegt ein Foto, das bis auf Groß- und Kleinschreibung gleich heißt. Bitte eines davon im Finder umbenennen."))
         }
         return (file, true)
     }

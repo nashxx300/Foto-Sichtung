@@ -45,7 +45,7 @@ struct Sidebar: View {
 /// Abschnittsüberschrift zum Auf- und Zuklappen. Der Pfeil ist immer zu sehen (der von macOS erst beim Überfahren),
 /// und die ganze Überschrift lässt sich anklicken.
 private struct SectionToggle: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var open: Bool
 
     var body: some View {
@@ -162,11 +162,11 @@ private struct FolderHints: View {
 
     var body: some View {
         if let cloud = lib.rootCloud {
-            hint("icloud", .orange, "Liegt in \(cloud.name). Was du hier löschst, verschwindet auf allen deinen Geräten.")
+            hint("icloud", .orange, String(localized: "Liegt in \(cloud.name). Was du hier löschst, verschwindet auf allen deinen Geräten."))
         }
         if let library = lib.photosLibraries.first, !lib.sets.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
-                hint("photo.stack", .secondary, "Die Mediathek der Fotos-App wird hier nicht mit durchsucht.")
+                hint("photo.stack", .secondary, String(localized: "Die Mediathek der Fotos-App wird hier nicht mit durchsucht."))
                 Button("Fotos-App öffnen") { NSWorkspace.shared.open(library) }.buttonStyle(.link).font(.caption)
             }
         }
@@ -179,7 +179,7 @@ private struct FolderHints: View {
         }
         if lib.rootIsGreenSelection {
             VStack(alignment: .leading, spacing: 2) {
-                hint("flag.fill", Theme.green, "Das ist eine Kopie. Was du hier änderst, ändert das Original nicht.")
+                hint("flag.fill", Theme.green, String(localized: "Das ist eine Kopie. Was du hier änderst, ändert das Original nicht."))
                 if let source = lib.greenSourceSession {
                     Button("Ursprüngliche Session öffnen") { lib.open(source) }.buttonStyle(.link).font(.caption)
                 }
@@ -205,47 +205,47 @@ private struct TopicRows: View {
     var body: some View {
         let active = lib.activeTopic
         let counts = lib.topicCounts
-        SidebarRow("Platz schaffen", systemImage: "house", count: nil, selected: lib.showOverview,
-                   help: "Was im Ordner wie viel Platz belegt (⌘0)") { lib.page = .overview }
-        SidebarRow("Alle Fotos und Videos", systemImage: "square.grid.3x3", count: lib.sets.count,
+        SidebarRow(String(localized: "Platz schaffen"), systemImage: "house", count: nil, selected: lib.showOverview,
+                   help: String(localized: "Was im Ordner wie viel Platz belegt (⌘0)")) { lib.page = .overview }
+        SidebarRow(String(localized: "Alle Fotos und Videos"), systemImage: "square.grid.3x3", count: lib.sets.count,
                    selected: active == .everything) { lib.show(.everything) }
 
         if lib.duplicateSetsCount > 0 || active == .copies {
-            SidebarRow("Doppelte Fotos", systemImage: "doc.on.doc", tint: Theme.proposal, count: lib.duplicateProposalsCount,
+            SidebarRow(String(localized: "Doppelte Fotos"), systemImage: "doc.on.doc", tint: Theme.proposal, count: lib.duplicateProposalsCount,
                        selected: active == .copies,
-                       help: "Kopien und ihre Originale nebeneinander. Die Zahl zählt die Kopien.") { lib.show(.copies) }
+                       help: String(localized: "Kopien und ihre Originale nebeneinander. Die Zahl zählt die Kopien.")) { lib.show(.copies) }
         }
         // Sind alle Vorschläge Kopien, wäre das zweimal dasselbe
         if lib.proposals.count > lib.duplicateProposalsCount || active == .proposals {
-            SidebarRow("Alle Vorschläge", systemImage: "sparkles", tint: Theme.proposal, count: lib.proposals.count,
+            SidebarRow(String(localized: "Alle Vorschläge"), systemImage: "sparkles", tint: Theme.proposal, count: lib.proposals.count,
                        selected: active == .proposals,
-                       help: "Kopien und andere Vorschläge zum Aussortieren") { lib.show(.proposals) }
+                       help: String(localized: "Kopien und andere Vorschläge zum Aussortieren")) { lib.show(.proposals) }
         }
         if active == .copies || active == .proposals { proposalDetails }
 
         if counts.videos > 0 || active == .videos || active == .largeVideos {
-            SidebarRow("Videos", systemImage: "video", tint: Theme.video, count: counts.videos,
+            SidebarRow(String(localized: "Videos"), systemImage: "video", tint: Theme.video, count: counts.videos,
                        selected: active == .videos || active == .largeVideos,
-                       help: "Alle Videos, die größten zuerst") { lib.show(.videos) }
+                       help: String(localized: "Alle Videos, die größten zuerst")) { lib.show(.videos) }
         }
         if counts.screenshots > 0 || lib.isAnalyzingScreenshots || active == .screenshots {
-            SidebarRow("Bildschirmfotos", systemImage: "camera.viewfinder", tint: .teal,
+            SidebarRow(String(localized: "Bildschirmfotos"), systemImage: "camera.viewfinder", tint: .teal,
                        count: lib.isAnalyzingScreenshots ? nil : counts.screenshots,
                        selected: active == .screenshots, busy: lib.isAnalyzingScreenshots) { lib.show(.screenshots) }
         }
         if !lib.rootIsGreenSelection {
             if !lib.series.series.isEmpty {
-                SidebarRow("Serienaufnahmen", systemImage: "square.stack.3d.down.right", tint: Theme.series, count: lib.openSeries.series,
+                SidebarRow(String(localized: "Serienaufnahmen"), systemImage: "square.stack.3d.down.right", tint: Theme.series, count: lib.openSeries.series,
                            selected: lib.seriesOpen, busy: lib.series.progress != nil,
-                           help: "Fotos, die kurz hintereinander entstanden sind. Die Zahl zeigt offene Serien.") { lib.openSeriesView() }
+                           help: String(localized: "Fotos, die kurz hintereinander entstanden sind. Die Zahl zeigt offene Serien.")) { lib.openSeriesView() }
                     .disabled(lib.isScanning || lib.isBusy)
             }
             qualityRow
         }
         if lib.greenCount > 0 || active == .green {
-            SidebarRow("Grün markiert", systemImage: "flag", tint: Theme.green, count: lib.greenCount,
+            SidebarRow(String(localized: "Grün markiert"), systemImage: "flag", tint: Theme.green, count: lib.greenCount,
                        selected: active == .green, busy: lib.isCompletingColors,
-                       help: "Fotos, die in \(Erweiterungen.fotoprogramme) grün markiert sind") { lib.show(.green) }
+                       help: String(localized: "Fotos, die in \(Erweiterungen.fotoprogramme) grün markiert sind")) { lib.show(.green) }
             if active == .green, lib.greenSession != nil {
                 Button { lib.openSessionCopy() } label: {
                     Label("Grüne als Session kopieren …", systemImage: "square.on.square")
@@ -256,9 +256,9 @@ private struct TopicRows: View {
             }
         }
         if counts.rejected > 0 || active == .rejected {
-            SidebarRow("Aussortiert", systemImage: "trash", tint: Theme.reject, count: counts.rejected,
+            SidebarRow(String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, count: counts.rejected,
                        selected: active == .rejected,
-                       help: "Schon aussortiert, aber noch nicht gelöscht") { lib.show(.rejected) }
+                       help: String(localized: "Schon aussortiert, aber noch nicht gelöscht")) { lib.show(.rejected) }
         }
     }
 
@@ -291,10 +291,10 @@ private struct TopicRows: View {
         let searching = m?.progress != nil
         let hasGroups = m?.result.map { !$0.groups.isEmpty } ?? false
         if !(m?.result != nil && !hasGroups) {
-            SidebarRow("Gleiches Foto, andere Qualität", systemImage: "photo.on.rectangle", tint: Theme.original,
+            SidebarRow(String(localized: "Gleiches Foto, andere Qualität"), systemImage: "photo.on.rectangle", tint: Theme.original,
                        count: hasGroups ? m?.open.count : nil, selected: lib.qualityOpen, busy: searching,
-                       help: hasGroups ? "Verkleinerte oder stärker komprimierte Fassungen prüfen. Das beste Foto bleibt."
-                           : "Sucht verkleinerte oder stärker komprimierte Fassungen, zum Beispiel aus WhatsApp") {
+                       help: hasGroups ? String(localized: "Verkleinerte oder stärker komprimierte Fassungen prüfen. Das beste Foto bleibt.")
+                           : String(localized: "Sucht verkleinerte oder stärker komprimierte Fassungen, zum Beispiel aus WhatsApp")) {
                 if searching { return }
                 if hasGroups { lib.openQuality() }
                 // Auf dem Netzlaufwerk dauert die Suche lange - das erklärt die Kachel auf „Platz schaffen“
@@ -338,9 +338,9 @@ private struct SubfolderRows: View {
         let list = lib.folderList
         let nested = list.tree.nodes.contains { !$0.children.isEmpty }
         HStack(spacing: 0) {
-            FolderCheckbox(name: "Alle Ordner", share: lib.excludedSets.isEmpty ? .all : lib.sets.isEmpty ? .none : .some) { lib.includeAll($0) }
-            SidebarRow(title: "Alle Ordner", systemImage: nil, count: lib.sets.count, selected: current == .some(nil),
-                       help: "Alle Ordner mit Häkchen zeigen", action: { lib.showFolder(nil) }) {}
+            FolderCheckbox(name: String(localized: "Alle Ordner"), share: lib.excludedSets.isEmpty ? .all : lib.sets.isEmpty ? .none : .some) { lib.includeAll($0) }
+            SidebarRow(title: String(localized: "Alle Ordner"), systemImage: nil, count: lib.sets.count, selected: current == .some(nil),
+                       help: String(localized: "Alle Ordner mit Häkchen zeigen"), action: { lib.showFolder(nil) }) {}
         }
         if let root = lib.root, let own = list.byPath[root.standardizedFileURL.path] {
             row(own.id, top: own.id, name: own.displayName, folder: own, copies: own.duplicateCount, count: own.count, selected: current == .some(own.id))
@@ -383,16 +383,16 @@ private struct SubfolderRows: View {
                        off: Bool) -> some View {
         let url = folder?.url ?? URL(fileURLWithPath: path, isDirectory: true)
         let onlyCopies = folder?.onlyCopies == true
-        return SidebarRow(title: name, systemImage: nil, count: count, selected: selected, help: off ? "\(name) (abgewählt)" : name,
+        return SidebarRow(title: name, systemImage: nil, count: count, selected: selected, help: off ? String(localized: "\(name) (abgewählt)") : name,
                           action: {
-            if off { lib.notice = "„\(name)“ ist abgewählt. Setz das Häkchen davor, um den Ordner wieder mitzunehmen." } else { lib.showFolder(url) }
+            if off { lib.notice = String(localized: "„\(name)“ ist abgewählt. Setz das Häkchen davor, um den Ordner wieder mitzunehmen.") } else { lib.showFolder(url) }
         }) {
             if copies > 0 {
                 Button {
                     lib.selectedFolderURL = url
                     lib.show(.copies)
                 } label: {
-                    TagCapsule(text: onlyCopies ? "nur Kopien" : copies == 1 ? "1 Kopie" : "\(copies) Kopien", tint: Theme.proposal, filled: selected)
+                    TagCapsule(text: onlyCopies ? String(localized: "nur Kopien") : copies == 1 ? String(localized: "1 Kopie") : String(localized: "\(copies) Kopien"), tint: Theme.proposal, filled: selected)
                 }
                 .buttonStyle(.plain)
                 .help(onlyCopies ? "Jedes Foto in diesem Ordner gibt es auch woanders. Klick zeigt sie nebeneinander, Rechtsklick auf den Ordner kann ihn ganz löschen."
@@ -423,7 +423,7 @@ private struct PlaceRows: View {
     @Environment(Library.self) private var lib
 
     var body: some View {
-        place("Bilder", "photo", Library.pictures)
+        place(String(localized: "Bilder"), "photo", Library.pictures)
         let sessions = lib.pictureSessions
         if !sessions.isEmpty {
             Menu {
@@ -437,17 +437,17 @@ private struct PlaceRows: View {
             .padding(.leading, 6)
         }
         place("Downloads", "arrow.down.circle", Library.downloads)
-        place("Dokumente", "doc", Library.documents)
+        place(String(localized: "Dokumente"), "doc", Library.documents)
         if Library.hasArchive {
-            place("Archiv", "archivebox", Library.archive)
+            place(String(localized: "Archiv"), "archivebox", Library.archive)
             place("_Trash_Sichtung", "trash.square", Library.review)
         }
         greenSelections
-        SidebarRow("Anderer Ordner …", systemImage: "folder.badge.plus", help: "Einen beliebigen Ordner öffnen (⌘O)") {
+        SidebarRow(String(localized: "Anderer Ordner …"), systemImage: "folder.badge.plus", help: String(localized: "Einen beliebigen Ordner öffnen (⌘O)")) {
             lib.chooseFolder()
         }
-        SidebarRow("Zwei Ordner vergleichen …", systemImage: "arrow.left.arrow.right.square",
-                   help: "Zeigt, welche Fotos in beiden Ordnern sind und welche nur in einem (⌘3)") { lib.openFolderCompare() }
+        SidebarRow(String(localized: "Zwei Ordner vergleichen …"), systemImage: "arrow.left.arrow.right.square",
+                   help: String(localized: "Zeigt, welche Fotos in beiden Ordnern sind und welche nur in einem (⌘3)")) { lib.openFolderCompare() }
             .disabled(lib.isBusy)
     }
 
@@ -460,8 +460,8 @@ private struct PlaceRows: View {
     @ViewBuilder private var greenSelections: some View {
         if !lib.rootIsGreenSelection {
             if lib.greenSelections.count == 1 {
-                SidebarRow("Grüne Auswahl", systemImage: "flag", tint: Theme.green,
-                           help: "Öffnet die Kopie „\(lib.greenSelections[0].lastPathComponent)“") { lib.open(lib.greenSelections[0]) }
+                SidebarRow(String(localized: "Grüne Auswahl"), systemImage: "flag", tint: Theme.green,
+                           help: String(localized: "Öffnet die Kopie „\(lib.greenSelections[0].lastPathComponent)“")) { lib.open(lib.greenSelections[0]) }
             } else if !lib.greenSelections.isEmpty {
                 Menu {
                     ForEach(lib.greenSelections, id: \.self) { u in Button(u.lastPathComponent) { lib.open(u) } }
@@ -552,9 +552,9 @@ private struct FilterPanel: View {
             }
 
             if lib.isAnalyzingScreenshots {
-                progress("Bildschirmfotos erkennen … \(lib.screenshotProgress.done) von \(lib.screenshotProgress.total)")
+                progress(String(localized: "Bildschirmfotos erkennen … \(lib.screenshotProgress.done) von \(lib.screenshotProgress.total)"))
             }
-            if lib.isScanningSnoopy { progress("Snoopy-Suche läuft …") }
+            if lib.isScanningSnoopy { progress(String(localized: "Snoopy-Suche läuft …")) }
 
             Divider()
             HStack {
@@ -601,9 +601,9 @@ private struct FilterPanel: View {
     /// In der Oberfläche heißt 1★ „aussortiert“
     static func label(_ r: RatingFilter) -> String {
         switch r {
-        case .all: "Alle"
-        case .unrated: "Ohne Sterne"
-        case .stars(1): "Aussortiert (1 ★)"
+        case .all: String(localized: "Alle")
+        case .unrated: String(localized: "Ohne Sterne")
+        case .stars(1): String(localized: "Aussortiert (1 ★)")
         default: r.label
         }
     }

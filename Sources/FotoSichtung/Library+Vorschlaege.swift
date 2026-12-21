@@ -12,7 +12,7 @@ extension Library {
             noteRejected(checked.rejected)
         } catch {
             proposalsByPath = [:]
-            errorMessage = "KI-Vorschläge konnten nicht gelesen werden: \(error.localizedDescription)"
+            errorMessage = String(localized: "KI-Vorschläge konnten nicht gelesen werden: \(error.localizedDescription)")
         }
         mapProposals()
         if refilter { applyFilters() }
@@ -50,7 +50,7 @@ extension Library {
     /// Hinweis, wenn Vorschläge außerhalb der erlaubten Ordner ignoriert wurden (nur bei Änderung)
     func noteRejected(_ count: Int) {
         if count > 0 && count != rejectedProposalsCount {
-            notice = "\(count) KI-Vorschläge ignoriert: Pfad außerhalb der Ordner aus foto_roots.json bzw. des Archivs oder ungültig."
+            notice = String(localized: "\(count) KI-Vorschläge ignoriert: Pfad außerhalb der Ordner aus foto_roots.json bzw. des Archivs oder ungültig.")
         }
         rejectedProposalsCount = count
     }
@@ -166,7 +166,7 @@ extension Library {
             }.value
             guard root == startRoot, sessionCopy == nil else { return }
             guard complete else {
-                notice = "Nicht geändert: „\(newName)“ fehlt oder enthält nicht alles, was das bisherige Original hat (zum Beispiel das RAW)."
+                notice = String(localized: "Nicht geändert: „\(newName)“ fehlt oder enthält nicht alles, was das bisherige Original hat (zum Beispiel das RAW).")
                 return
             }
         }
@@ -178,7 +178,7 @@ extension Library {
                 try Proposals.changeOriginal(to: newOriginalPath, in: group.original, file: Self.proposalsFile)
                 reloadProposalsIfChanged()
             } catch {
-                errorMessage = "Original konnte nicht geändert werden: \(error.localizedDescription)"
+                errorMessage = String(localized: "Original konnte nicht geändert werden: \(error.localizedDescription)")
                 return
             }
         } else {
@@ -193,13 +193,13 @@ extension Library {
             applyFilters()
             guard groupsByID[newID] != nil else {
                 preferredOriginals = before
-                notice = "„\(newName)“ konnte nicht zum Original gemacht werden."
+                notice = String(localized: "„\(newName)“ konnte nicht zum Original gemacht werden.")
                 return
             }
         }
         if let i = comparisonQueue.firstIndex(of: groupID), !comparisonQueue.contains(newID) { comparisonQueue[i] = newID }
         comparisonID = newID
-        notice = "Original geändert: \(newName) bleibt."
+        notice = String(localized: "Original geändert: \(newName) bleibt.")
     }
 
     /// Ids, auf die Bewerten/Übernehmen wirkt: in der Großansicht der Cursor, sonst die Auswahl
@@ -255,7 +255,7 @@ extension Library {
         let fresh = await freshOriginals(Set(toCheck.compactMap { proposals[$0]?.original }))
         for (n, id) in toCheck.enumerated() {
             guard let copy = loaded(id), let p = proposals[id], let path = p.original else { continue }
-            notice = "Vergleiche den Inhalt … \(n + 1) von \(toCheck.count)"
+            notice = String(localized: "Vergleiche den Inhalt … \(n + 1) von \(toCheck.count)")
             let original = fresh[path].flatMap { $0 }.map(withCurrentRating)
             if let why = RejectGuard.blocker(copy: copy, original: original, bulk: true) { failed[id] = why; continue }
             guard let original else { continue }
@@ -263,7 +263,7 @@ extension Library {
                 let exact = await Task.detached(priority: .userInitiated) {
                     DuplicateDetector.isExactCopy(copy, of: original)
                 }.value
-                if !exact { failed[id] = "Inhalt nicht genau gleich"; continue }
+                if !exact { failed[id] = String(localized: "Inhalt nicht genau gleich"); continue }
             }
             verified[id] = Verified(path: path, original: original)
         }
@@ -276,10 +276,10 @@ extension Library {
         var skipped: [String: Int] = [:]
         var rejectedNow = Set<String>()
         var reliedOn = Set<String>()
-        grouped("Alle Vorschläge übernommen") {
+        grouped(String(localized: "Alle Vorschläge übernommen")) {
             for id in ids {
                 guard let p = proposals[id], let s = loaded(id) else { continue }
-                var why: String? = isWantedCopy(s) ? "gewollte Kopie (grüne Auswahl)" : nil
+                var why: String? = isWantedCopy(s) ? String(localized: "gewollte Kopie (grüne Auswahl)") : nil
                 var original: PhotoSet?
                 if why == nil, p.stars == 1, let path = p.original {
                     // Nur Geprüftes, und nur wenn das Original noch dasselbe ist
@@ -287,7 +287,7 @@ extension Library {
                         original = withCurrentRating(v.original)
                         why = RejectGuard.blocker(copy: s, original: original, rejectedNow: rejectedNow, reliedOn: reliedOn, bulk: true)
                     } else {
-                        why = failed[id] ?? "nicht geprüft"
+                        why = failed[id] ?? String(localized: "nicht geprüft")
                     }
                 }
                 if why == nil { why = Proposals.rule1bViolation(p, set: s, isVersionOriginal: isVersionOriginal(s)) }
@@ -304,10 +304,10 @@ extension Library {
             }
             dropProposals(accepted)
         }
-        var text = accepted.count == 1 ? "1 Vorschlag übernommen." : "\(accepted.count) Vorschläge übernommen."
+        var text = accepted.count == 1 ? String(localized: "1 Vorschlag übernommen.") : String(localized: "\(accepted.count) Vorschläge übernommen.")
         if !skipped.isEmpty {
             let parts = skipped.sorted { $0.key < $1.key }.map { "\($0.value)× \($0.key)" }
-            text += " Zur Sicherheit übersprungen, bitte einzeln prüfen: " + parts.joined(separator: ", ") + "."
+            text += " " + String(localized: "Zur Sicherheit übersprungen, bitte einzeln prüfen: \(parts.joined(separator: ", ")).")
         }
         notice = text
     }
@@ -348,7 +348,7 @@ extension Library {
         var reliedOn = Set<String>()
         for id in ids {
             guard let p = proposals[id], p.stars == 1, let path = p.original else { continue }
-            guard let s = loaded(id) else { problems[id] = "nicht mehr vorhanden"; continue }
+            guard let s = loaded(id) else { problems[id] = String(localized: "nicht mehr vorhanden"); continue }
             let original = fresh[path].flatMap { $0 }.map(withCurrentRating)
             if let why = RejectGuard.blocker(copy: s, original: original, rejectedNow: rejectedNow, reliedOn: reliedOn, bulk: bulk) {
                 problems[id] = why
@@ -376,20 +376,20 @@ extension Library {
         let ids = visible.map(\.id).filter { proposals[$0] != nil }
         guard !ids.isEmpty else { return }
         keep(ids)
-        notice = "\(label(ids)) behalten."
+        notice = String(localized: "\(label(ids)) behalten.")
     }
 
     /// „Behalten“: Vorschlag verwerfen und eine schon gesetzte 1★ entfernen - sonst würde ein Foto, das man
     /// ausdrücklich behalten will, beim nächsten Löschen doch mitgehen
     func keep(_ ids: [String]) {
         guard sessionCopy == nil else { return }
-        grouped("Behalten") {
+        grouped(String(localized: "Behalten")) {
             for id in ids where loaded(id)?.rating == 1 { write(0, to: id) }
             dropProposals(ids.filter { proposals[$0] != nil })
         }
     }
 
-    static let missingOriginalHint = "Nicht aussortiert: Das Original ist nicht zu finden oder selbst schon aussortiert. Das hier könnte das letzte Exemplar sein."
+    static let missingOriginalHint = String(localized: "Nicht aussortiert: Das Original ist nicht zu finden oder selbst schon aussortiert. Das hier könnte das letzte Exemplar sein.")
 
     /// Stand der Vorschläge im geöffneten Ordner, z.B. „3× KI-Suche, 3. November 2026“
     var proposalOrigins: [String] { cached("origins", contentVersion) { describeOrigins() } }
@@ -433,14 +433,14 @@ extension Library {
         // Vor dem Entfernen bestimmen - erledigte Gruppen verschwinden aus der Ansicht
         let nextPair = viewMode == .pairs ? advanceFrom.flatMap { pairNavigation.nextCopy(after: $0) } : nil
         let onlyRejects = ids.allSatisfy { proposals[$0]?.stars == 1 }
-        grouped(onlyRejects ? "Aussortiert" : "Vorschlag übernommen") {
+        grouped(onlyRejects ? String(localized: "Aussortiert") : String(localized: "Vorschlag übernommen")) {
             for id in ids {
                 if let p = proposals[id] { write(p.stars, to: id) }
             }
             dropProposals(ids)
         }
-        notice = "\(label(ids)) \(onlyRejects ? "aussortiert" : "bewertet"). Rückgängig mit ⌘Z."
-            + (ids.count < wanted.count ? " \(wanted.count - ids.count) übersprungen: Original fehlt, ist selbst aussortiert oder liegt nur im Trash." : "")
+        notice = (onlyRejects ? String(localized: "\(label(ids)) aussortiert. Rückgängig mit ⌘Z.") : String(localized: "\(label(ids)) bewertet. Rückgängig mit ⌘Z."))
+            + (ids.count < wanted.count ? " " + String(localized: "\(wanted.count - ids.count) übersprungen: Original fehlt, ist selbst aussortiert oder liegt nur im Trash.") : "")
         if viewMode == .pairs {
             if wasSingle, let nextPair { activate(nextPair) }
         } else if wasSingle {
@@ -463,7 +463,7 @@ extension Library {
         let targets = targetIDs
         let ids = targets.filter { proposals[$0] != nil || loaded($0)?.rating == 1 }
         guard !ids.isEmpty else {
-            if targets.count > 1 { notice = "Davon ist nichts aussortiert, alles bleibt." }
+            if targets.count > 1 { notice = String(localized: "Davon ist nichts aussortiert, alles bleibt.") }
             else if let id = targets.first {
                 if viewMode == .grid { move(1) } else if let next = pairNavigation.nextCopy(after: id) { activate(next) }
             }
@@ -474,7 +474,7 @@ extension Library {
         // Vor dem Entfernen bestimmen - erledigte Gruppen verschwinden aus der Ansicht
         let nextPair = viewMode == .pairs ? advanceFrom.flatMap { pairNavigation.nextCopy(after: $0) } : nil
         keep(ids)
-        notice = "\(label(ids)) behalten. Rückgängig mit ⌘Z."
+        notice = String(localized: "\(label(ids)) behalten. Rückgängig mit ⌘Z.")
         if viewMode == .pairs {
             if wasSingle, let nextPair { activate(nextPair) }
         } else if wasSingle {
@@ -494,7 +494,7 @@ extension Library {
         for id in ids { discardedProposalIDs.insert(id) }
         let paths = Set(ids.compactMap { proposals[$0]?.path }).union(extraPaths)
         guard !paths.isEmpty else { return }
-        var step = UndoStep(label: "Vorschlag erledigt")
+        var step = UndoStep(label: String(localized: "Vorschlag erledigt"))
         for id in ids { step.proposals[id] = proposals[id] }
         for k in paths.map(Proposals.key) { step.stored[k] = proposalsByPath[k] }
         step.entries = Proposals.entries(paths: paths, in: Self.proposalsFile)
@@ -502,7 +502,7 @@ extension Library {
         do {
             try Proposals.remove(paths: paths, from: Self.proposalsFile)
         } catch {
-            errorMessage = "vorschlaege.json konnte nicht aktualisiert werden: \(error.localizedDescription)"
+            errorMessage = String(localized: "vorschlaege.json konnte nicht aktualisiert werden: \(error.localizedDescription)")
         }
         for id in ids { proposals[id] = nil }
         for p in paths { proposalsByPath[Proposals.key(p)] = nil }

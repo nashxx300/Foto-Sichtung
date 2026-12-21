@@ -3,18 +3,24 @@ import FotoSichtungCore
 
 /// Hilfe-Fenster für alle, die die App zum ersten Mal benutzen (Menü Hilfe, ⌘?)
 enum HelpTopic: String, CaseIterable, Identifiable {
-    case start = "Erste Schritte"
-    case rate = "Bewerten"
-    case filter = "Filtern & Suchen"
-    case view = "Großansicht & Info"
-    case cleanup = "Aufräumen & Löschen"
-    case compare = "Duplikate vergleichen"
-    case green = "Grüne Auswahl"
-    case proposals = "KI-Vorschläge"
-    case keys = "Tastenkürzel"
-    case faq = "Häufige Fragen"
+    case start, rate, filter, view, cleanup, compare, green, proposals, keys, faq
 
     var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .start: "Erste Schritte"
+        case .rate: "Bewerten"
+        case .filter: "Filtern & Suchen"
+        case .view: "Großansicht & Info"
+        case .cleanup: "Aufräumen & Löschen"
+        case .compare: "Duplikate vergleichen"
+        case .green: "Grüne Auswahl"
+        case .proposals: "KI-Vorschläge"
+        case .keys: "Tastenkürzel"
+        case .faq: "Häufige Fragen"
+        }
+    }
 
     var icon: String {
         switch self {
@@ -50,7 +56,7 @@ struct HelpView: View {
     var body: some View {
         NavigationSplitView {
             List(HelpTopic.allCases.filter { $0 != .proposals || Library.hasQwen }, selection: $topic) { t in
-                Label { Text(t.rawValue) } icon: { Image(systemName: t.icon).foregroundStyle(t.tint) }
+                Label { Text(t.title) } icon: { Image(systemName: t.icon).foregroundStyle(t.tint) }
                     .tag(t)
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
@@ -64,7 +70,7 @@ struct HelpView: View {
                                 .foregroundStyle(topic.tint)
                                 .frame(width: 44, height: 44)
                                 .background(RoundedRectangle(cornerRadius: Theme.radiusM).fill(topic.tint.opacity(0.15)))
-                            Text(topic.rawValue).font(.largeTitle.bold())
+                            Text(topic.title).font(.largeTitle.bold())
                         }
                         content(for: topic)
                     }
@@ -238,22 +244,22 @@ struct HelpView: View {
 // MARK: - Bausteine
 
 private struct HelpText: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
     var body: some View {
-        Text(.init(text)).font(.body).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+        Text(text).font(.body).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
     }
 }
 
 private struct HelpBullets: View {
-    let items: [String]
-    init(_ items: [String]) { self.items = items }
+    let items: [LocalizedStringKey]
+    init(_ items: [LocalizedStringKey]) { self.items = items }
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.s2) {
-            ForEach(items, id: \.self) { item in
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: Theme.s2) {
                     Circle().fill(Color.secondary).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }
-                    Text(.init(item)).fixedSize(horizontal: false, vertical: true)
+                    Text(item).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -261,8 +267,8 @@ private struct HelpBullets: View {
 }
 
 private struct HelpSteps: View {
-    let steps: [(String, String, String)]
-    init(_ steps: [(String, String, String)]) { self.steps = steps }
+    let steps: [(String, LocalizedStringKey, LocalizedStringKey)]
+    init(_ steps: [(String, LocalizedStringKey, LocalizedStringKey)]) { self.steps = steps }
     var body: some View {
         VStack(spacing: Theme.s2) {
             ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
@@ -286,8 +292,8 @@ private struct HelpSteps: View {
 }
 
 private struct HelpKeys: View {
-    let rows: [(String, String)]
-    init(_ rows: [(String, String)]) { self.rows = rows }
+    let rows: [(LocalizedStringKey, LocalizedStringKey)]
+    init(_ rows: [(LocalizedStringKey, LocalizedStringKey)]) { self.rows = rows }
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
@@ -306,14 +312,14 @@ private struct HelpKeys: View {
 }
 
 private struct HelpNote: View {
-    let text: String
+    let text: LocalizedStringKey
     let icon: String
     let tint: Color
-    init(_ text: String, icon: String, tint: Color) { self.text = text; self.icon = icon; self.tint = tint }
+    init(_ text: LocalizedStringKey, icon: String, tint: Color) { self.text = text; self.icon = icon; self.tint = tint }
     var body: some View {
         HStack(alignment: .top, spacing: Theme.s3) {
             Image(systemName: icon).foregroundStyle(tint).font(.title3)
-            Text(.init(text)).fixedSize(horizontal: false, vertical: true)
+            Text(text).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .padding(Theme.s3)
@@ -322,9 +328,9 @@ private struct HelpNote: View {
 }
 
 private struct HelpFAQ: View {
-    let question: String
-    let answer: String
-    init(_ question: String, _ answer: String) { self.question = question; self.answer = answer }
+    let question: LocalizedStringKey
+    let answer: LocalizedStringKey
+    init(_ question: LocalizedStringKey, _ answer: LocalizedStringKey) { self.question = question; self.answer = answer }
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.s1) {
             Text(question).font(.headline).fixedSize(horizontal: false, vertical: true)

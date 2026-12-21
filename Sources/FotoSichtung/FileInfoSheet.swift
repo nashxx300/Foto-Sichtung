@@ -256,10 +256,10 @@ struct FileInfoSheet: View {
             TagCapsule(text: set.typeLabel, tint: Theme.typeColor(set.typeLabel))
 
             if set.isLivePhoto {
-                TagCapsule(text: "Live-Foto", systemImage: "livephoto", tint: .orange)
+                TagCapsule(text: String(localized: "Live-Foto"), systemImage: "livephoto", tint: .orange)
                     .background(Capsule().fill(Theme.live.opacity(0.18)))
             } else if set.isVideo {
-                TagCapsule(text: "Video", systemImage: "film", tint: Theme.video)
+                TagCapsule(text: String(localized: "Video"), systemImage: "film", tint: Theme.video)
             }
 
             if let proposal = lib.proposals[set.id] {
@@ -280,7 +280,7 @@ struct FileInfoSheet: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     if copiedPath {
-                        TagCapsule(text: "In Zwischenablage kopiert!", systemImage: "checkmark", tint: .green)
+                        TagCapsule(text: String(localized: "In Zwischenablage kopiert!"), systemImage: "checkmark", tint: .green)
                             .transition(.opacity)
                     }
                     Button {
@@ -332,9 +332,9 @@ struct FileInfoSheet: View {
                     .help(meta.directoryPath)
             }
             RowDivider()
-            InfoRow("Dateigröße", "\(formatBytes(meta.fileSize))  (\(meta.fileSize.formatted()) Bytes)")
+            InfoRow("Dateigröße", "\(formatBytes(meta.fileSize))  (\(String(localized: "\(meta.fileSize.formatted()) Bytes")))")
             RowDivider()
-            InfoRow("Gesamtgröße", "\(formatBytes(meta.totalSetSize))  (\(meta.filesInSet.count == 1 ? "1 Datei" : "\(meta.filesInSet.count) zusammengehörige Dateien"))")
+            InfoRow("Gesamtgröße", "\(formatBytes(meta.totalSetSize))  (\(meta.filesInSet.count == 1 ? String(localized: "1 Datei") : String(localized: "\(meta.filesInSet.count) zusammengehörige Dateien")))")
             if let mod = meta.modificationDate {
                 RowDivider()
                 InfoRow("Geändert", mod.formatted(date: .numeric, time: .standard))
@@ -482,7 +482,7 @@ struct FileInfoSheet: View {
         }
     }
 
-    private func exifTile(title: String, value: String, icon: String) -> some View {
+    private func exifTile(title: LocalizedStringKey, value: String, icon: String) -> some View {
         VStack(spacing: 3) {
             Image(systemName: icon)
                 .font(.caption)
@@ -512,7 +512,7 @@ struct FileInfoSheet: View {
                     InfoRow("Abmessungen") {
                         HStack(spacing: 4) {
                             if let mp = meta.megapixels {
-                                Text(String(format: "(%.1f Megapixel)", mp))
+                                Text("(\(String(format: "%.1f", mp)) Megapixel)")
                                     .foregroundStyle(.secondary)
                             }
                             Text("\(w) × \(h) Pixel")
@@ -520,7 +520,7 @@ struct FileInfoSheet: View {
                     }
                 }
                 if let dpi = meta.dpi {
-                    InfoRow("Auflösung", "\(Int(round(dpi))) DPI")
+                    InfoRow("Auflösung", "\(String(Int(round(dpi)))) DPI")
                 }
                 if let prof = meta.colorProfile {
                     InfoRow("Farbprofil", prof)
@@ -542,7 +542,7 @@ struct FileInfoSheet: View {
                     InfoRow("Videodauer") {
                         HStack(spacing: 6) {
                             if let sec = meta.videoDuration {
-                                Text(String(format: "(%.2f Sekunden)", sec)).foregroundStyle(.secondary)
+                                Text("(\(String(format: "%.2f", sec)) Sekunden)").foregroundStyle(.secondary)
                             }
                             Text(dur).bold()
                         }
@@ -558,7 +558,7 @@ struct FileInfoSheet: View {
                     InfoRow("Videocodec", codec)
                 }
                 if let audio = meta.audioChannels {
-                    InfoRow("Tonspuren", "\(audio) Kanal/Kanäle")
+                    InfoRow("Tonspuren", audio == 1 ? String(localized: "1 Kanal") : String(localized: "\(audio) Kanäle"))
                 }
             }
 
@@ -666,7 +666,7 @@ struct FileInfoSheet: View {
 
 /// Abschnitt als gruppierte Karte mit Überschrift darüber (wie in den Systemeinstellungen)
 private struct InfoSection<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var tint: Color = .accentColor
     @ViewBuilder let content: Content
@@ -694,10 +694,10 @@ private struct InfoSection<Content: View>: View {
 
 /// Bezeichnung links, Wert rechtsbündig und auswählbar (kopierbar)
 private struct InfoRow<Value: View>: View {
-    let label: String
+    let label: LocalizedStringKey
     let value: Value
 
-    init(_ label: String, @ViewBuilder value: () -> Value) {
+    init(_ label: LocalizedStringKey, @ViewBuilder value: () -> Value) {
         self.label = label
         self.value = value()
     }
@@ -718,7 +718,7 @@ private struct InfoRow<Value: View>: View {
 }
 
 extension InfoRow where Value == Text {
-    init(_ label: String, _ value: String) {
+    init(_ label: LocalizedStringKey, _ value: String) {
         self.init(label) { Text(value) }
     }
 }

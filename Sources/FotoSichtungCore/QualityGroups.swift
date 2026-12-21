@@ -58,17 +58,17 @@ public struct QualityGroups: Sendable {
     /// Warum `id` nicht aussortiert werden darf, sonst nil. `onDisk` prüft zusätzlich, dass beide Dateien seit der Suche
     /// unverändert sind und die bleibende nicht inzwischen (z.B. in einem anderen Fotoprogramm) selbst aussortiert wurde.
     public func blocker(_ id: String, onDisk: Bool = false) -> String? {
-        guard let s = sets[id], let g = group(of: id) else { return "nicht mehr vorhanden" }
-        guard let best = keeper(g) else { return "alle Fassungen sind aussortiert" }
-        if best.id == id { return "bleibt als beste Fassung" }
-        if s.images.contains(where: { FileKinds.isVideo($0.pathExtension) }) { return "Live-Foto: Das Video ginge mit verloren" }
+        guard let s = sets[id], let g = group(of: id) else { return String(localized: "nicht mehr vorhanden") }
+        guard let best = keeper(g) else { return String(localized: "alle Fassungen sind aussortiert") }
+        if best.id == id { return String(localized: "bleibt als beste Fassung") }
+        if s.images.contains(where: { FileKinds.isVideo($0.pathExtension) }) { return String(localized: "Live-Foto: Das Video ginge mit verloren") }
         if let why = info[id]?.otherFile { return why }
         // Seit der Suche ist eine Datei mit gleichem Namen dazugekommen
-        if let new = s.images.first(where: { info[id]?.files[$0.path] == nil }) { return "\(Self.ext(new))-Datei ist neu und nicht geprüft" }
+        if let new = s.images.first(where: { info[id]?.files[$0.path] == nil }) { return String(localized: "\(Self.ext(new))-Datei ist neu und nicht geprüft") }
         if let why = RejectGuard.blocker(copy: s, original: best) { return why }
         guard onDisk else { return nil }
         for f in s.images + [best.primary] {
-            guard let stamp = info[f == best.primary ? best.id : id]?.files[f.path], FolderComparison.Stamp(f.path) == stamp else { return "seit der Suche geändert" }
+            guard let stamp = info[f == best.primary ? best.id : id]?.files[f.path], FolderComparison.Stamp(f.path) == stamp else { return String(localized: "seit der Suche geändert") }
         }
         return RejectGuard.blocker(copy: s, original: FolderComparison.withFreshRating(best))
     }
@@ -87,18 +87,18 @@ public struct QualityGroups: Sendable {
     public func difference(_ id: String, to best: String) -> String {
         guard let a = info[id], let b = info[best], let s = sets[id], let t = sets[best] else { return "" }
         let percent = Int((Double(a.pixels) / Double(max(b.pixels, 1)) * 100).rounded())
-        if percent < 97 { return percent < 1 ? "viel kleiner" : "nur \(percent) % der Bildpunkte" }
-        if percent > 103 { return "mehr Bildpunkte" }
-        if Self.format(s) != Self.format(t) { return "anderes Format (\(Self.format(s)))" }
-        if a.bytes == b.bytes { return "gleiche Qualität" }
-        return a.bytes < b.bytes ? "stärker komprimiert" : "weniger komprimiert"
+        if percent < 97 { return percent < 1 ? String(localized: "viel kleiner") : String(localized: "nur \(percent) % der Bildpunkte") }
+        if percent > 103 { return String(localized: "mehr Bildpunkte") }
+        if Self.format(s) != Self.format(t) { return String(localized: "anderes Format (\(Self.format(s)))") }
+        if a.bytes == b.bytes { return String(localized: "gleiche Qualität") }
+        return a.bytes < b.bytes ? String(localized: "stärker komprimiert") : String(localized: "weniger komprimiert")
     }
 
     /// „2 Dateien: .jpeg und .jpg“, wenn mehrere Dateien mit diesem Namen gemeinsam aussortiert würden, sonst nil
     public func fileList(_ id: String) -> String? {
         guard let s = sets[id], s.images.count > 1 else { return nil }
         let all = s.images.map { "." + $0.pathExtension }
-        return "\(all.count) Dateien: " + all.dropLast().joined(separator: ", ") + " und " + all.last!
+        return String(localized: "\(all.count) Dateien: \(joinedWithAnd(all))")
     }
 
     private static func ext(_ u: URL) -> String { "." + u.pathExtension }
@@ -173,11 +173,11 @@ public struct QualityGroups: Sendable {
     /// Jede weitere Datei des Sets muss selbst dasselbe Foto wie `best` zeigen und darf nicht besser sein
     private static func problem(otherFilesOf x: Item, best: ImagePrint) -> String? {
         for u in x.set.images.dropFirst() where !FileKinds.isVideo(u.pathExtension) {
-            guard let p = x.others[u] else { return "Die \(ext(u))-Datei gleichen Namens ließ sich nicht prüfen" }
+            guard let p = x.others[u] else { return String(localized: "Die \(ext(u))-Datei gleichen Namens ließ sich nicht prüfen") }
             if p.isOtherShot(than: best) || !best.couldMatch(p) || !best.difference(to: p).isSamePhoto {
-                return "Die \(ext(u))-Datei gleichen Namens zeigt etwas anderes"
+                return String(localized: "Die \(ext(u))-Datei gleichen Namens zeigt etwas anderes")
             }
-            if Double(p.pixels) > Double(best.pixels) * 1.03 { return "Die \(ext(u))-Datei gleichen Namens hat mehr Bildpunkte" }
+            if Double(p.pixels) > Double(best.pixels) * 1.03 { return String(localized: "Die \(ext(u))-Datei gleichen Namens hat mehr Bildpunkte") }
         }
         return nil
     }
@@ -227,10 +227,11 @@ public struct QualityGroups: Sendable {
                 info[s.id] = Info(width: p.width, height: p.height, bytes: p.stamp.size, captureDate: p.captureDate, files: files,
                                   otherFile: i == m[0] ? nil : Self.problem(otherFilesOf: items[i], best: best.print))
                 guard i != m[0] else { continue }
-                if let why = FolderComparison.extraWork(s, comparedTo: best.set, inVariants: inVariants) {
-                    extra[s.id] = why.replacingOccurrences(of: "die drüben fehlen", with: "die dem besten Foto fehlen")
+                if let why = FolderComparison.extraWork(s, comparedTo: best.set, inVariants: inVariants,
+                                                             missingEdits: String(localized: "hat Bearbeitungen, die dem besten Foto fehlen")) {
+                    extra[s.id] = why
                 } else if p.captureDate != nil || items[i].others.values.contains(where: { $0.captureDate != nil }), best.print.captureDate == nil {
-                    extra[s.id] = "nur hier steht das Aufnahmedatum"
+                    extra[s.id] = String(localized: "nur hier steht das Aufnahmedatum")
                 }
             }
             groups.append(Group(members: m.map { items[$0].set.id }))

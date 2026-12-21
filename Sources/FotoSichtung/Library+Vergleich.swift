@@ -15,7 +15,7 @@ extension Library {
     /// Löschdialog nur, wenn der Inhalt dort nachweislich vollständig und sicher liegt. Sonst zeigt der Vergleich, was fehlt.
     func openFolderCompare(removing folder: ScannedFolder) {
         guard let right = FolderRemoval.counterpart(of: folder.url, originals: folder.originals) else {
-            notice = "Zu diesem Ordner wurden keine Originale gefunden."
+            notice = String(localized: "Zu diesem Ordner wurden keine Originale gefunden.")
             return
         }
         openFolderCompare(left: folder.url, right: right, removing: true)
@@ -98,14 +98,14 @@ extension Library {
             comparisonID = origKey
         } else if let s = cursorSet {
             // Ausgewähltes Set hat kein verknüpftes Original
-            notice = "Zu „\(s.displayName)“ ist keine Kopie bekannt, es gibt also nichts zu vergleichen."
+            notice = String(localized: "Zu „\(s.displayName)“ ist keine Kopie bekannt, es gibt also nichts zu vergleichen.")
         } else if let firstVisibleWithGroup = visible.first(where: { comparisonGroup(for: $0) != nil }),
                   let g = comparisonGroup(for: firstVisibleWithGroup) {
             // Nur aus den in der aktuellen Ansicht sichtbaren Fotos nehmen
             cursor = firstVisibleWithGroup.id
             comparisonID = g.id
         } else {
-            notice = "In dieser Ansicht gibt es keine doppelten Fotos zum Vergleichen."
+            notice = String(localized: "In dieser Ansicht gibt es keine doppelten Fotos zum Vergleichen.")
         }
     }
 

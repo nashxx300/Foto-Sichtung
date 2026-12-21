@@ -35,8 +35,8 @@ final class ImageZoom {
 
     /// „Eingepasst“ oder die Zoomstufe bezogen auf die Bildpixel
     var label: String {
-        guard isZoomed else { return "Eingepasst" }
-        guard pixelSize != nil else { return "\(Double(scale).formatted(.number.precision(.fractionLength(1))))-fach" }
+        guard isZoomed else { return String(localized: "Eingepasst") }
+        guard pixelSize != nil else { return String(localized: "\(Double(scale).formatted(.number.precision(.fractionLength(1))))-fach") }
         return "\(Int((scale / scaleFor100Percent * 100).rounded())) %"
     }
 
@@ -175,7 +175,7 @@ struct ZoomableImage: View {
                 if loadingHiRes {
                     ProgressView().controlSize(.mini).padding(6).help("Lade volle Auflösung …")
                 } else if onlyInCloud && zoom.isZoomed {
-                    TagCapsule(text: "Vorschau – Foto liegt nur in der Cloud", systemImage: "icloud", tint: .orange, filled: true).padding(6)
+                    TagCapsule(text: String(localized: "Vorschau – Foto liegt nur in der Cloud"), systemImage: "icloud", tint: .orange, filled: true).padding(6)
                 }
             }
             .onContinuousHover { phase in

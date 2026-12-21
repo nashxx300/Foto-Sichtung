@@ -43,19 +43,19 @@ public enum FolderRemoval {
     /// Warum dieser Ordner nicht als Ganzes gelöscht werden darf, sonst nil. `protected`: Orte wie „Bilder“ oder das
     /// Archiv - weder sie selbst noch ein Ordner, der sie enthält.
     public static func problem(_ folder: URL, protected: [URL]) -> String? {
-        if Deleter.isSymlink(folder) { return "Das ist nur ein Verweis auf einen anderen Ordner." }
-        if PhotosLibrary.contains(folder) { return "Der Ordner gehört zur Fotos-App." }
+        if Deleter.isSymlink(folder) { return String(localized: "Das ist nur ein Verweis auf einen anderen Ordner.") }
+        if PhotosLibrary.contains(folder) { return String(localized: "Der Ordner gehört zur Fotos-App.") }
         let real = folder.resolvingSymlinksInPath().standardizedFileURL.pathComponents
         if real.count < 3 || (try? folder.resourceValues(forKeys: [.isVolumeKey]))?.isVolume == true {
-            return "Das ist ein ganzes Laufwerk."
+            return String(localized: "Das ist ein ganzes Laufwerk.")
         }
         // Das Mac-Dateisystem unterscheidet Groß- und Kleinschreibung nicht
         let lower = real.map { $0.lowercased() }
         if protected.contains(where: {
             $0.resolvingSymlinksInPath().standardizedFileURL.pathComponents.map { $0.lowercased() }.starts(with: lower)
-        }) { return "„\(folder.lastPathComponent)“ ist ein fester Ort und bleibt." }
+        }) { return String(localized: "„\(folder.lastPathComponent)“ ist ein fester Ort und bleibt.") }
         if ["capture", "selects", "output", "trash", "variants"].contains(lower.last ?? "") {
-            return "„\(folder.lastPathComponent)“ gehört zu einer Session und wird dort gebraucht."
+            return String(localized: "„\(folder.lastPathComponent)“ gehört zu einer Session und wird dort gebraucht.")
         }
         return nil
     }

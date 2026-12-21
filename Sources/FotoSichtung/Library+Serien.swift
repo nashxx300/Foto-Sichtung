@@ -204,8 +204,8 @@ final class SeriesModel {
     func reasonToKeep(_ shot: BurstSeries.Shot, lowest: Int, lib: Library) -> String? {
         for id in shot.ids {
             guard let s = lib.loaded(id), !Self.isRejected(s) else { continue }
-            if BurstSeries.standsOut(s.rating, lowest: lowest) { return "mehr Sterne als andere" }
-            if s.isGreen { return "grün markiert" }
+            if BurstSeries.standsOut(s.rating, lowest: lowest) { return String(localized: "mehr Sterne als andere") }
+            if s.isGreen { return String(localized: "grün markiert") }
             if let w = work[id] { return w }
         }
         return nil
@@ -274,10 +274,10 @@ final class SeriesModel {
     /// Markierte behalten, alle anderen dieser Serie aussortieren
     func rejectRest(lib: Library) async {
         guard !working, let s = current, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning else { return }
-        guard lock(s) == nil else { notice = "Gesperrt: Das ist vielleicht ein Stapel. Mit „Kein Stapel“ gibst du die Serie frei."; return }
+        guard lock(s) == nil else { notice = String(localized: "Gesperrt: Das ist vielleicht ein Stapel. Mit „Kein Stapel“ gibst du die Serie frei."); return }
         let keep = kept(s, lib: lib)
-        guard !keep.isEmpty else { notice = "Markiere zuerst mit V, was bleiben soll."; return }
-        guard keep.count < s.shots.count else { notice = "Es sind alle markiert. Sollen alle bleiben, klicke auf „Zusammen behalten“."; return }
+        guard !keep.isEmpty else { notice = String(localized: "Markiere zuerst mit V, was bleiben soll."); return }
+        guard keep.count < s.shots.count else { notice = String(localized: "Es sind alle markiert. Sollen alle bleiben, klicke auf „Zusammen behalten“."); return }
         working = true
         defer { working = false }
         // Offene Bewertungen abwarten, dann direkt vor dem Aussortieren nachsehen, was wirklich auf der Platte steht
@@ -289,17 +289,17 @@ final class SeriesModel {
              Set(going.filter { (FolderComparison.withFreshRating($0).rating ?? 0) > max($0.rating ?? 0, 1) }.map(\.id)))
         }.value
         guard lib.seriesOpen, openID == s.id, !lib.isScanning else { return }
-        guard safe else { notice = "Nichts aussortiert: Die Fotos, die bleiben sollen, sind nicht mehr da. Bitte neu einlesen."; return }
+        guard safe else { notice = String(localized: "Nichts aussortiert: Die Fotos, die bleiben sollen, sind nicht mehr da. Bitte neu einlesen."); return }
         let rejected = going.filter { !starred.contains($0.id) && !Self.isRejected($0) }
-        lib.grouped("Serie aussortiert") {
+        lib.grouped(String(localized: "Serie aussortiert")) {
             for x in staying where Self.isRejected(x) { lib.write(0, to: x.id) }
             for x in rejected { lib.write(1, to: x.id) }
         }
         remember(staying.map(\.id))
         last = (s.id, keep)
         marks[s.id] = nil
-        notice = "\(MediaCount.text(rejected)) aussortiert, \(keep.count) behalten. Rückgängig mit ⌘Z."
-            + (starred.isEmpty ? "" : " \(starred.count) übersprungen, weil sie inzwischen mehr Sterne haben.")
+        notice = String(localized: "\(MediaCount.text(rejected)) aussortiert, \(keep.count) behalten. Rückgängig mit ⌘Z.")
+            + (starred.isEmpty ? "" : " " + String(localized: "\(starred.count) übersprungen, weil sie inzwischen mehr Sterne haben."))
         if starred.isEmpty { openNext(after: s, lib: lib) }
     }
 
@@ -309,7 +309,7 @@ final class SeriesModel {
         remember(survivors(s, lib: lib).flatMap(\.ids))
         marks[s.id] = nil
         last = nil
-        notice = "Serie mit \(s.shots.count) Fotos bleibt zusammen."
+        notice = String(localized: "Serie mit \(s.shots.count) Fotos bleibt zusammen.")
         openNext(after: s, lib: lib)
     }
 

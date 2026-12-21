@@ -238,7 +238,7 @@ struct PhotoGrid: View {
                 } else if lib.viewMode == .pairs {
                     Text("\(lib.visibleComparisonGroups.count) mit Kopien")
                 } else {
-                    Text((lib.visible.count == lib.sets.count ? lib.folderCountText : "\(lib.visible.count) von \(lib.folderCountText)") + " · \(formatBytes(lib.viewTotal.bytes))")
+                    Text((lib.visible.count == lib.sets.count ? lib.folderCountText : String(localized: "\(lib.visible.count) von \(lib.folderCountText)")) + " · \(formatBytes(lib.viewTotal.bytes))")
                         .monospacedDigit()
                 }
                 if lib.onlyProposals || lib.onlyDuplicates {
@@ -323,14 +323,14 @@ private struct FooterButtonStyle: ButtonStyle {
 
 /// Tooltip zur Set-Größe: primäre Bilddatei und das ganze Set
 func sizeHelp(_ set: PhotoSet) -> String {
-    "Bilddatei: \(formatBytes(set.primarySize)) · mit Begleitdateien: \(formatBytes(set.totalSize))"
+    String(localized: "Bilddatei: \(formatBytes(set.primarySize)) · mit Begleitdateien: \(formatBytes(set.totalSize))")
 }
 
 extension Proposal {
     /// Knopf zur Taste A: sagt, was passiert, statt „Übernehmen“
     var acceptTitle: String {
-        if stars != 1 { return "\(stars == 0 ? "Bewertung entfernen" : String(repeating: "★", count: stars)) (A)" }
-        return kind == .duplicate ? "Kopie aussortieren (A)" : "Aussortieren (A)"
+        if stars != 1 { return (stars == 0 ? String(localized: "Bewertung entfernen") : String(repeating: "★", count: stars)) + " (A)" }
+        return kind == .duplicate ? String(localized: "Kopie aussortieren (A)") : String(localized: "Aussortieren (A)")
     }
 }
 
@@ -340,17 +340,17 @@ struct ProposalBadge: View {
     var body: some View {
         switch proposal.kind {
         case .duplicate:
-            TagCapsule(text: "Kopie", systemImage: "doc.on.doc.fill",
+            TagCapsule(text: String(localized: "Kopie"), systemImage: "doc.on.doc.fill",
                        tint: Theme.proposal, filled: true)
-                .help(proposal.reason)
+                .help(proposal.detail)
         case .screenshot:
-            TagCapsule(text: "Screenshot", systemImage: "camera.viewfinder",
+            TagCapsule(text: String(localized: "Screenshot"), systemImage: "camera.viewfinder",
                        tint: .orange, filled: true)
-                .help(proposal.reason)
+                .help(proposal.detail)
         case .aiSuggestion:
-            TagCapsule(text: proposal.stars == 1 ? "KI: aussortieren" : "KI: \(proposal.stars == 0 ? "0" : String(repeating: "★", count: proposal.stars))",
+            TagCapsule(text: proposal.stars == 1 ? String(localized: "KI: aussortieren") : String(localized: "KI: \(proposal.stars == 0 ? "0" : String(repeating: "★", count: proposal.stars))"),
                        systemImage: "sparkles", tint: Theme.proposal, filled: true)
-                .help(proposal.reason)
+                .help(proposal.detail)
         }
     }
 }
@@ -402,7 +402,9 @@ struct PhotoCell: View {
                 }
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(isOrig ? Theme.original : Theme.proposal)
-                .help(isOrig ? "Davon gibt es \(group.proposals.count == 1 ? "1 Kopie" : "\(group.proposals.count) Kopien"). Das Original bleibt, wenn du die Kopien aussortierst." : "Kopie von \(group.original)")
+                .help(!isOrig ? "Kopie von \(group.original)"
+                      : group.proposals.count == 1 ? "Davon gibt es 1 Kopie. Das Original bleibt, wenn du die Kopie aussortierst."
+                      : "Davon gibt es \(group.proposals.count) Kopien. Das Original bleibt, wenn du die Kopien aussortierst.")
                 .padding(.horizontal, 2)
             }
             StarsView(rating: set.rating) { n in lib.rate(n, ids: [set.id]) }
@@ -480,7 +482,7 @@ struct PhotoCell: View {
                         TagCapsule(text: "+\(set.images.count - 1)", tint: .secondary, filled: true)
                     }
                     if isReject {
-                        TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                        TagCapsule(text: String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, filled: true)
                             .help("Aussortiert (1★) – wird beim nächsten „Aussortierte löschen …“ gelöscht")
                     }
                 }
@@ -518,7 +520,7 @@ struct PhotoCell: View {
             .overlay(alignment: .bottomTrailing) {
                 if set.isVideo {
                     let durStr = set.videoDuration.map { VideoDetector.formatDuration($0) }
-                    let label = showFileTypes ? (durStr.map { "\(set.typeLabel) · \($0)" } ?? set.typeLabel) : (durStr ?? "Video")
+                    let label = showFileTypes ? (durStr.map { "\(set.typeLabel) · \($0)" } ?? set.typeLabel) : (durStr ?? String(localized: "Video"))
                     MediaTag(systemImage: set.isLivePhoto ? "livephoto" : "play.fill",
                              text: label,
                              tint: set.isLivePhoto ? Theme.live : .white)
@@ -616,7 +618,7 @@ struct DuplicatePairRow: View {
                     .font(.headline)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                TagCapsule(text: group.proposals.count == 1 ? "1 Kopie" : "\(group.proposals.count) Kopien", systemImage: "doc.on.doc", tint: .secondary)
+                TagCapsule(text: group.proposals.count == 1 ? String(localized: "1 Kopie") : String(localized: "\(group.proposals.count) Kopien"), systemImage: "doc.on.doc", tint: .secondary)
                 Spacer()
             }
             // Groß vergleichen, Behalten und Aussortieren stehen in der Aktionsleiste (für die gewählte Karte)
@@ -674,17 +676,17 @@ struct DuplicateCard: View {
                 .overlay(alignment: .topLeading) {
                     HStack(spacing: 4) {
                         if isOriginal {
-                            TagCapsule(text: "Original", systemImage: "checkmark.shield.fill", tint: Theme.original, filled: true)
+                            TagCapsule(text: String(localized: "Original"), systemImage: "checkmark.shield.fill", tint: Theme.original, filled: true)
                                 .help("Bleibt, wenn du die Kopien aussortierst")
                         } else if let proposal, proposal.kind != .duplicate {
                             ProposalBadge(proposal: proposal)
                                 .background(.regularMaterial, in: Capsule())
                         } else {
-                            TagCapsule(text: "Kopie", systemImage: "doc.on.doc.fill", tint: Theme.proposal)
+                            TagCapsule(text: String(localized: "Kopie"), systemImage: "doc.on.doc.fill", tint: Theme.proposal)
                                 .background(.regularMaterial, in: Capsule())
                         }
                         if set?.rating == 1 {
-                            TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                            TagCapsule(text: String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, filled: true)
                                 .help("Aussortiert (1★) – wird beim nächsten „Aussortierte löschen …“ gelöscht")
                         }
                     }
@@ -759,7 +761,7 @@ struct DuplicateCard: View {
             if let id = lib.visibleID(for: path) {
                 lib.activate(id)
             } else {
-                lib.notice = "Dieses Foto liegt außerhalb der aktuellen Ansicht. Mit Doppelklick siehst du es im großen Vergleich und kannst es dort bearbeiten."
+                lib.notice = String(localized: "Dieses Foto liegt außerhalb der aktuellen Ansicht. Mit Doppelklick siehst du es im großen Vergleich und kannst es dort bearbeiten.")
             }
             takeFocus()
         }
@@ -888,60 +890,58 @@ struct DeleteSheet: View {
 
             // Kennzahlen
             HStack(spacing: Theme.s2) {
-                MetricTile(value: "\(plan.sets.count)", label: "Fotos und Videos", tint: Theme.reject)
-                MetricTile(value: "\(plan.fileCount)", label: "Dateien insgesamt")
-                MetricTile(value: formatBytes(plan.bytes), label: "Größe")
+                MetricTile(value: "\(plan.sets.count)", label: String(localized: "Fotos und Videos"), tint: Theme.reject)
+                MetricTile(value: "\(plan.fileCount)", label: String(localized: "Dateien insgesamt"))
+                MetricTile(value: formatBytes(plan.bytes), label: String(localized: "Größe"))
             }
 
             // Hinweise
             if let folder = plan.folder {
                 if plan.removesFolder {
                     HintRow(systemImage: "checkmark.seal.fill", tint: .green,
-                            text: "Alles darin liegt genau gleich auch im verglichenen Ordner und bleibt dort. Der Ordner kommt als Ganzes in den Papierkorb.")
+                            text: String(localized: "Alles darin liegt genau gleich auch im verglichenen Ordner und bleibt dort. Der Ordner kommt als Ganzes in den Papierkorb."))
                 } else {
                     HintRow(systemImage: "folder", tint: .orange,
-                            text: "Nur die Fotos werden gelöscht, der Ordner „\(folder.lastPathComponent)“ bleibt. Darin liegt noch: "
+                            text: String(localized: "Nur die Fotos werden gelöscht, der Ordner „\(folder.lastPathComponent)“ bleibt. Darin liegt noch:") + " "
                                 + plan.folderLeftovers.prefix(4).map(\.lastPathComponent).joined(separator: ", ")
-                                + (plan.folderLeftovers.count > 4 ? " und \(plan.folderLeftovers.count - 4) weitere." : "."))
+                                + (plan.folderLeftovers.count > 4 ? " " + String(localized: "und \(plan.folderLeftovers.count - 4) weitere.") : "."))
                 }
             }
             if !plan.cloudSets.isEmpty {
                 HintRow(systemImage: "icloud", tint: Theme.reject,
-                        text: "\(MediaCount.text(plan.cloudSets)) in \(plan.cloudNames.joined(separator: " und ")): Beim Löschen verschwinden sie auch "
-                            + "auf deinen anderen Geräten. Nur hier Platz schaffen? Dann abbrechen und im Finder Rechtsklick → „Download entfernen“."
-                            + (plan.cloudOnlyCount > 0 ? " \(plan.cloudOnlyCount) davon belegen auf diesem Mac gar keinen Platz." : ""))
+                        text: String(localized: "\(MediaCount.text(plan.cloudSets)) in \(joinedWithAnd(plan.cloudNames)): Beim Löschen verschwinden sie auch auf deinen anderen Geräten. Nur hier Platz schaffen? Dann abbrechen und im Finder Rechtsklick → „Download entfernen“.")
+                            + (plan.cloudOnlyCount > 0 ? " " + String(localized: "\(plan.cloudOnlyCount) davon belegen auf diesem Mac gar keinen Platz.") : ""))
             }
             if !plan.lastCopies.isEmpty {
                 let names = plan.lastCopies.prefix(3).map { $0.joined(separator: " + ") }.joined(separator: ", ")
                 HintRow(systemImage: "exclamationmark.triangle.fill", tint: Theme.reject,
-                        text: (plan.lastCopies.count == 1 ? "Achtung: Ein Foto wäre danach ganz weg." : "Achtung: \(plan.lastCopies.count) Fotos wären danach ganz weg.")
-                            + " Original und Kopien werden zusammen gelöscht: \(names)\(plan.lastCopies.count > 3 ? " …" : ""). "
-                            + "Willst du eines behalten, brich ab und klicke dort auf „Behalten“.")
+                        text: (plan.lastCopies.count == 1 ? String(localized: "Achtung: Ein Foto wäre danach ganz weg.") : String(localized: "Achtung: \(plan.lastCopies.count) Fotos wären danach ganz weg."))
+                            + " " + String(localized: "Original und Kopien werden zusammen gelöscht: \(names + (plan.lastCopies.count > 3 ? " …" : "")). Willst du eines behalten, brich ab und klicke dort auf „Behalten“."))
             }
             let good = plan.sets.filter { ($0.rating ?? 0) >= 3 }
             if !good.isEmpty {
                 HintRow(systemImage: "star.fill", tint: .orange,
-                        text: "Achtung: \(MediaCount.text(good)) mit 3 oder mehr Sternen dabei.")
+                        text: String(localized: "Achtung: \(MediaCount.text(good)) mit 3 oder mehr Sternen dabei."))
             }
             if !plan.variants.isEmpty {
                 HintRow(systemImage: "square.stack.3d.up", tint: Theme.original,
-                        text: "Inklusive \(plan.variants.count) Landscape-Post-Variante(n), die nur auf diese Bilder verweisen.")
+                        text: plan.variants.count == 1 ? String(localized: "Inklusive 1 Landscape-Post-Variante, die nur auf diese Bilder verweist.")
+                            : String(localized: "Inklusive \(plan.variants.count) Landscape-Post-Varianten, die nur auf diese Bilder verweisen."))
             }
             if !plan.sharedVariants.isEmpty {
                 HintRow(systemImage: "link", tint: .orange,
-                        text: "\(plan.sharedVariants.count) Variante(n) verweisen auch auf andere Bilder und bleiben erhalten: "
+                        text: (plan.sharedVariants.count == 1 ? String(localized: "1 Variante verweist auch auf andere Bilder und bleibt erhalten:")
+                               : String(localized: "\(plan.sharedVariants.count) Varianten verweisen auch auf andere Bilder und bleiben erhalten:")) + " "
                             + plan.sharedVariants.map(\.lastPathComponent).joined(separator: ", "))
             }
             if !plan.networkTrash.isEmpty {
                 let ziele = Set(plan.networkTrash.values.map(\.path)).sorted().joined(separator: ", ")
                 HintRow(systemImage: "externaldrive.connected.to.line.below", tint: .orange,
-                        text: "\(MediaCount.text(plan.sets.filter { plan.networkTrash[$0.id] != nil })) auf einem Netzlaufwerk ohne Papierkorb. "
-                            + "Sie werden mit ihrer Ordnerstruktur nach \(ziele) verschoben (nur umbenannt, nichts kopiert). "
-                            + "Endgültig löschen: diesen Ordner später im Finder löschen.")
+                        text: String(localized: "\(MediaCount.text(plan.sets.filter { plan.networkTrash[$0.id] != nil })) auf einem Netzlaufwerk ohne Papierkorb. Sie werden mit ihrer Ordnerstruktur nach \(ziele) verschoben (nur umbenannt, nichts kopiert). Endgültig löschen: diesen Ordner später im Finder löschen."))
             }
             if !plan.skipped.isEmpty {
                 HintRow(systemImage: "exclamationmark.triangle.fill", tint: .orange,
-                        text: "\(MediaCount.text(plan.skipped)) übersprungen (schon in einem Trash-Ordner oder in keiner Session).")
+                        text: String(localized: "\(MediaCount.text(plan.skipped)) übersprungen (schon in einem Trash-Ordner oder in keiner Session)."))
             }
 
             ScrollView {
@@ -950,7 +950,7 @@ struct DeleteSheet: View {
                 }
                 .padding(Theme.s2)
                 if !plan.variants.isEmpty {
-                    Text("Dazu: " + plan.variants.map(\.lastPathComponent).joined(separator: ", "))
+                    Text("Dazu: \(plan.variants.map(\.lastPathComponent).joined(separator: ", "))")
                         .font(.caption).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding([.horizontal, .bottom], Theme.s2)
@@ -964,9 +964,10 @@ struct DeleteSheet: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: toSystem ? "arrow.uturn.backward.circle" : "info.circle")
                 Text(toSystem
-                     ? "Du kannst alles aus dem Papierkorb zurücklegen, bis du ihn leerst. Erst dann wird auch Platz frei."
-                     : "Die Dateien werden in den Trash-Ordner der jeweiligen Session verschoben"
-                        + Erweiterungen.begleitordner.map { " (Dateien aus „\($0.name)“ nach Trash/\($0.name))" }.joined() + ".")
+                     ? String(localized: "Du kannst alles aus dem Papierkorb zurücklegen, bis du ihn leerst. Erst dann wird auch Platz frei.")
+                     : ([String(localized: "Die Dateien werden in den Trash-Ordner der jeweiligen Session verschoben.")]
+                        + Erweiterungen.begleitordner.map { String(localized: "Dateien aus „\($0.name)“ kommen nach Trash/\($0.name).") })
+                        .joined(separator: " "))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(.caption).foregroundStyle(.secondary)

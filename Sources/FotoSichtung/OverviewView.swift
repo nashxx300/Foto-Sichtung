@@ -51,39 +51,39 @@ struct OverviewView: View {
         }
 
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: Theme.s4)], spacing: Theme.s4) {
-            SpaceTile(title: "Große Videos", systemImage: "video.fill", tint: Theme.video, total: o.largeVideos, unit: ("Video", "Videos"),
-                      detail: "Ab \(Int(SpaceOverview.largeVideoMB)) MB. Meist bringt das Löschen hier am meisten.",
-                      empty: "Keine Videos ab \(Int(SpaceOverview.largeVideoMB)) MB.", button: "Ansehen") { lib.show(.largeVideos) }
-            SpaceTile(title: "Doppelte Fotos", systemImage: "doc.on.doc.fill", tint: Theme.proposal, total: o.copies, unit: ("Kopie", "Kopien"),
-                      detail: "Fotos und Videos, die es mehrfach gibt. Das Original bleibt.",
-                      empty: lib.renamedSearch == .finished ? "Keine Kopien gefunden." : "Keine Kopien mit ähnlichem Namen gefunden.",
-                      button: "Prüfen", progress: renamedProgress) { lib.show(.copies) }
+            SpaceTile(title: String(localized: "Große Videos"), systemImage: "video.fill", tint: Theme.video, total: o.largeVideos, unit: (String(localized: "1 Video"), { String(localized: "\($0) Videos") }),
+                      detail: String(localized: "Ab \(Int(SpaceOverview.largeVideoMB)) MB. Meist bringt das Löschen hier am meisten."),
+                      empty: String(localized: "Keine Videos ab \(Int(SpaceOverview.largeVideoMB)) MB."), button: String(localized: "Ansehen")) { lib.show(.largeVideos) }
+            SpaceTile(title: String(localized: "Doppelte Fotos"), systemImage: "doc.on.doc.fill", tint: Theme.proposal, total: o.copies, unit: (String(localized: "1 Kopie"), { String(localized: "\($0) Kopien") }),
+                      detail: String(localized: "Fotos und Videos, die es mehrfach gibt. Das Original bleibt."),
+                      empty: lib.renamedSearch == .finished ? String(localized: "Keine Kopien gefunden.") : String(localized: "Keine Kopien mit ähnlichem Namen gefunden."),
+                      button: String(localized: "Prüfen"), progress: renamedProgress) { lib.show(.copies) }
             if !lib.rootIsGreenSelection {
                 seriesTile
                 qualityTile
             }
             screenshotTile(o)
-            SpaceTile(title: "Aussortiert", systemImage: "trash.fill", tint: Theme.reject, total: o.rejected, unit: ("Foto oder Video", "Fotos und Videos"),
-                      detail: "Schon aussortiert, aber noch nicht gelöscht.",
-                      empty: "Noch nichts aussortiert.", button: "Ansehen und löschen") { lib.show(.rejected) }
+            SpaceTile(title: String(localized: "Aussortiert"), systemImage: "trash.fill", tint: Theme.reject, total: o.rejected, unit: (String(localized: "1 Foto oder Video"), { String(localized: "\($0) Fotos und Videos") }),
+                      detail: String(localized: "Schon aussortiert, aber noch nicht gelöscht."),
+                      empty: String(localized: "Noch nichts aussortiert."), button: String(localized: "Ansehen und löschen")) { lib.show(.rejected) }
         }
 
         VStack(alignment: .leading, spacing: Theme.s2) {
             if !lib.rootIsLocal, !lib.isScanning, lib.renamedSearch == .waiting {
                 HStack {
                     HintRow(systemImage: "doc.on.doc", tint: Theme.proposal,
-                            text: "Kopien mit ganz anderem Namen sind hier noch nicht gesucht. Auf dem Netzlaufwerk dauert das länger.")
+                            text: String(localized: "Kopien mit ganz anderem Namen sind hier noch nicht gesucht. Auf dem Netzlaufwerk dauert das länger."))
                     Button("Danach suchen") { lib.searchRenamedCopies() }.disabled(lib.isBusy)
                 }
             }
             if let cloud = lib.rootCloud {
                 HintRow(systemImage: "icloud", tint: .orange,
-                        text: "Dieser Ordner liegt in \(cloud.name). Was du hier löschst, verschwindet auf allen deinen Geräten.")
+                        text: String(localized: "Dieser Ordner liegt in \(cloud.name). Was du hier löschst, verschwindet auf allen deinen Geräten."))
             }
             if let library = lib.photosLibraries.first {
                 HStack {
                     HintRow(systemImage: "photo.stack", tint: Theme.original,
-                            text: "Die Bilder aus der Fotos-App sind hier nicht mitgezählt. Räume sie direkt dort auf.")
+                            text: String(localized: "Die Bilder aus der Fotos-App sind hier nicht mitgezählt. Räume sie direkt dort auf."))
                     Button("Fotos-App öffnen") { NSWorkspace.shared.open(library) }
                 }
             }
@@ -101,21 +101,21 @@ struct OverviewView: View {
 
     private var renamedProgress: String? {
         guard case let .running(done, total) = lib.renamedSearch else { return nil }
-        return total == 0 ? "Suche auch anders benannte …" : "Suche auch anders benannte … \(done) von \(total)"
+        return total == 0 ? String(localized: "Suche auch anders benannte …") : String(localized: "Suche auch anders benannte … \(done) von \(total)")
     }
 
     @ViewBuilder private var seriesTile: some View {
         let m = lib.series
         let open = lib.openSeries
         let waiting = !m.searched && m.progress == nil
-        SpaceTile(title: "Serienaufnahmen", systemImage: "square.stack.3d.down.right.fill", tint: Theme.series,
-                  total: StorageTotal(count: open.series, bytes: open.bytes), unit: ("Serie · \(open.photos) Fotos", "Serien · \(open.photos) Fotos"),
-                  detail: "Viele ähnliche Fotos kurz hintereinander. Such dir die besten aus. Die Größe gilt für alle zusammen.",
-                  empty: m.problem ?? (waiting ? (lib.rootIsLocal ? "Noch nicht gesucht." : "Auf dem Netzlaufwerk dauert die Suche länger.")
-                                       : m.series.isEmpty ? "Keine Serien gefunden." : "Alle Serien durchgesehen."),
-                  button: waiting ? "Suchen" : "Ansehen",
+        SpaceTile(title: String(localized: "Serienaufnahmen"), systemImage: "square.stack.3d.down.right.fill", tint: Theme.series,
+                  total: StorageTotal(count: open.series, bytes: open.bytes), unit: (String(localized: "1 Serie · \(open.photos) Fotos"), { String(localized: "\($0) Serien · \(open.photos) Fotos") }),
+                  detail: String(localized: "Viele ähnliche Fotos kurz hintereinander. Such dir die besten aus. Die Größe gilt für alle zusammen."),
+                  empty: m.problem ?? (waiting ? (lib.rootIsLocal ? String(localized: "Noch nicht gesucht.") : String(localized: "Auf dem Netzlaufwerk dauert die Suche länger."))
+                                       : m.series.isEmpty ? String(localized: "Keine Serien gefunden.") : String(localized: "Alle Serien durchgesehen.")),
+                  button: waiting ? String(localized: "Suchen") : String(localized: "Ansehen"),
                   enabledWhenEmpty: !lib.isScanning && !lib.isBusy && (waiting || m.searched),
-                  progress: m.progress.map { $0.total == 0 ? "Suche …" : "Suche … \($0.done) von \($0.total)" }) {
+                  progress: m.progress.map { $0.total == 0 ? String(localized: "Suche …") : String(localized: "Suche … \($0.done) von \($0.total)") }) {
             if waiting { lib.searchSeries() } else { lib.openSeriesView() }
         }
     }
@@ -124,26 +124,26 @@ struct OverviewView: View {
         let m = lib.quality
         let progress = m?.progress
         let hasGroups = m?.result.map { !$0.groups.isEmpty } ?? false
-        SpaceTile(title: "Gleiches Foto, andere Qualität", systemImage: "photo.on.rectangle", tint: Theme.original,
-                  total: m?.open ?? StorageTotal(), unit: ("überzählige Fassung", "überzählige Fassungen"),
-                  detail: "Verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp. Das beste bleibt.",
-                  empty: m?.problem ?? (m?.result == nil ? (lib.rootIsLocal ? "Noch nicht gesucht." : "Noch nicht gesucht. Auf dem Netzlaufwerk dauert es lange.")
-                                        : hasGroups ? "Nichts mehr offen." : "Nichts gefunden."),
-                  button: progress != nil ? "Abbrechen" : hasGroups ? "Prüfen" : m?.result == nil ? "Suchen" : "Neu suchen",
+        SpaceTile(title: String(localized: "Gleiches Foto, andere Qualität"), systemImage: "photo.on.rectangle", tint: Theme.original,
+                  total: m?.open ?? StorageTotal(), unit: (String(localized: "1 überzählige Fassung"), { String(localized: "\($0) überzählige Fassungen") }),
+                  detail: String(localized: "Verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp. Das beste bleibt."),
+                  empty: m?.problem ?? (m?.result == nil ? (lib.rootIsLocal ? String(localized: "Noch nicht gesucht.") : String(localized: "Noch nicht gesucht. Auf dem Netzlaufwerk dauert es lange."))
+                                        : hasGroups ? String(localized: "Nichts mehr offen.") : String(localized: "Nichts gefunden.")),
+                  button: progress != nil ? String(localized: "Abbrechen") : hasGroups ? String(localized: "Prüfen") : m?.result == nil ? String(localized: "Suchen") : String(localized: "Neu suchen"),
                   enabledWhenEmpty: !lib.isScanning && !lib.isBusy,
-                  progress: progress.map { "Vergleiche … \($0.done) von \($0.total)" }) {
+                  progress: progress.map { String(localized: "Vergleiche … \($0.done) von \($0.total)") }) {
             if progress != nil { m?.cancel() } else if hasGroups { lib.openQuality() } else { lib.searchQuality() }
         }
     }
 
     @ViewBuilder private func screenshotTile(_ o: SpaceOverview) -> some View {
         let waiting = !lib.rootIsLocal && !lib.screenshotsRequested && o.screenshots.count == 0
-        SpaceTile(title: "Bildschirmfotos", systemImage: "camera.viewfinder", tint: .teal, total: o.screenshots,
-                  unit: ("Bildschirmfoto", "Bildschirmfotos"),
-                  detail: "Oft nur kurz gebraucht und dann vergessen.",
-                  empty: waiting ? "Auf dem Netzlaufwerk dauert die Suche länger." : "Keine Bildschirmfotos gefunden.",
-                  button: waiting ? "Suchen" : "Ansehen", enabledWhenEmpty: waiting,
-                  progress: lib.isAnalyzingScreenshots ? "Suche … \(lib.screenshotProgress.done) von \(lib.screenshotProgress.total)" : nil) {
+        SpaceTile(title: String(localized: "Bildschirmfotos"), systemImage: "camera.viewfinder", tint: .teal, total: o.screenshots,
+                  unit: (String(localized: "1 Bildschirmfoto"), { String(localized: "\($0) Bildschirmfotos") }),
+                  detail: String(localized: "Oft nur kurz gebraucht und dann vergessen."),
+                  empty: waiting ? String(localized: "Auf dem Netzlaufwerk dauert die Suche länger.") : String(localized: "Keine Bildschirmfotos gefunden."),
+                  button: waiting ? String(localized: "Suchen") : String(localized: "Ansehen"), enabledWhenEmpty: waiting,
+                  progress: lib.isAnalyzingScreenshots ? String(localized: "Suche … \(lib.screenshotProgress.done) von \(lib.screenshotProgress.total)") : nil) {
             if waiting { lib.screenshotsRequested = true } else { lib.show(.screenshots) }
         }
     }
@@ -154,7 +154,7 @@ private struct SpaceTile: View {
     let systemImage: String
     let tint: Color
     let total: StorageTotal
-    let unit: (one: String, many: String)
+    let unit: (one: String, many: (Int) -> String)
     let detail: String
     let empty: String
     let button: String
@@ -173,7 +173,7 @@ private struct SpaceTile: View {
             Text(isEmpty ? "–" : formatBytes(total.bytes))
                 .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(isEmpty ? Color.secondary : Color.primary)
-            Text(progress ?? (isEmpty ? empty : "\(total.count) \(total.count == 1 ? unit.one : unit.many)"))
+            Text(progress ?? (isEmpty ? empty : total.count == 1 ? unit.one : unit.many(total.count)))
                 .font(.callout).monospacedDigit()
             Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -206,7 +206,7 @@ struct DiskBar: View {
                 }
             }
             .frame(height: 8)
-            Text("von \(formatBytes(disk.total))" + (disk.isTight ? " · fast voll" : "")).font(.caption).foregroundStyle(.secondary)
+            Text(disk.isTight ? "von \(formatBytes(disk.total)) · fast voll" : "von \(formatBytes(disk.total))").font(.caption).foregroundStyle(.secondary)
         }
         .font(.callout).monospacedDigit()
         .accessibilityElement(children: .combine)

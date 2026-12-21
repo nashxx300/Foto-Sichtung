@@ -137,7 +137,8 @@ extension Library {
             }
             let root = folderChoice.root
             let n = count(folderList.tree.nodes) + (folderList.byPath[root] != nil && !folderChoice.includes(root) ? 1 : 0)
-            return "\(n) Ordner abgewählt · \(MediaCount.text(excludedSets)) nicht dabei"
+            return n == 1 ? String(localized: "1 Ordner abgewählt · \(MediaCount.text(excludedSets)) nicht dabei")
+                : String(localized: "\(n) Ordner abgewählt · \(MediaCount.text(excludedSets)) nicht dabei")
         }
     }
 }

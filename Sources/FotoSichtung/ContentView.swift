@@ -170,8 +170,7 @@ struct ContentView: View {
             Button("Alle übernehmen", role: .destructive) { Task { await lib.acceptAllProposalsInView() } }
             Button("Abbrechen", role: .cancel) {}
         } message: {
-            Text("Kopien und andere Vorschläge werden nur aussortiert, noch nicht gelöscht. "
-                 + "Original-RAWs und Live-Fotos werden zur Sicherheit übersprungen. Rückgängig geht mit ⌘Z.")
+            Text("Kopien und andere Vorschläge werden nur aussortiert, noch nicht gelöscht. Original-RAWs und Live-Fotos werden zur Sicherheit übersprungen. Rückgängig geht mit ⌘Z.")
         }
         .alert("Fehler", isPresented: Binding(get: { lib.errorMessage != nil }, set: { if !$0 { lib.errorMessage = nil } })) {
             Button("OK") { lib.errorMessage = nil }
@@ -225,9 +224,7 @@ private struct EmptyFolderView: View {
             ContentUnavailableView {
                 Label("Deine Fotos liegen in der Fotos-App", systemImage: "photo.stack")
             } description: {
-                Text("In diesem Ordner ist nur „\(library.deletingPathExtension().lastPathComponent)“, die Mediathek von Apple Fotos. "
-                     + "Aufräumen geht dort am sichersten: In der Seitenleiste der Fotos-App gibt es „Duplikate“ und „Videos“. "
-                     + "Gelöschtes bleibt dort noch 30 Tage unter „Zuletzt gelöscht“ und belegt so lange Platz.")
+                Text("In diesem Ordner ist nur „\(library.deletingPathExtension().lastPathComponent)“, die Mediathek von Apple Fotos. Aufräumen geht dort am sichersten: In der Seitenleiste der Fotos-App gibt es „Duplikate“ und „Videos“. Gelöschtes bleibt dort noch 30 Tage unter „Zuletzt gelöscht“ und belegt so lange Platz.")
             } actions: {
                 Button("Fotos-App öffnen") { NSWorkspace.shared.open(library) }
                     .buttonStyle(.borderedProminent)
@@ -285,9 +282,9 @@ struct DeleteSummaryBanner: View {
 private struct SortMenu: View {
     @Environment(Library.self) private var lib
 
-    private static let fieldHelp = "Sortieren nach Name, belegtem Speicher oder Änderungsdatum"
-    private static let descendingHelp = "Absteigend: Z→A, größte bzw. neueste zuerst"
-    private static let ascendingHelp = "Aufsteigend: A→Z, kleinste bzw. älteste zuerst"
+    private static let fieldHelp = String(localized: "Sortieren nach Name, belegtem Speicher oder Änderungsdatum")
+    private static let descendingHelp = String(localized: "Absteigend: Z→A, größte bzw. neueste zuerst")
+    private static let ascendingHelp = String(localized: "Aufsteigend: A→Z, kleinste bzw. älteste zuerst")
 
     var body: some View {
         @Bindable var lib = lib
@@ -309,7 +306,7 @@ private struct SortMenu: View {
             // Kurz, damit es auch im schmalen Fenster nicht abgeschnitten wird
             Label(lib.sortField.shortLabel, systemImage: lib.sortDescending ? "arrow.down" : "arrow.up")
                 .labelStyle(.titleAndIcon)
-                .accessibilityLabel("Sortierung: \(lib.sortField.shortLabel), \(lib.sortDescending ? "absteigend" : "aufsteigend")")
+                .accessibilityLabel(lib.sortDescending ? "Sortierung: \(lib.sortField.shortLabel), absteigend" : "Sortierung: \(lib.sortField.shortLabel), aufsteigend")
         }
         // Sonst kürzt die Werkzeugleiste den Titel auf „Grö…“
         .fixedSize()
@@ -327,7 +324,7 @@ struct StarsView: View {
 
     var body: some View {
         if let r = rating, r < 0 {
-            TagCapsule(text: "Abgelehnt", systemImage: "xmark.circle", tint: Theme.reject)
+            TagCapsule(text: String(localized: "Abgelehnt"), systemImage: "xmark.circle", tint: Theme.reject)
         } else {
             let current = rating ?? 0
             // Beim Überfahren (nur wenn bewertbar) die künftige Bewertung andeuten

@@ -186,7 +186,7 @@ final class SessionCopyModel: Identifiable {
         guard canCopy, !lib.isBusy, let plan else { return }
         message = nil
         isCancelling = false
-        phase = .copying(.init(text: "Bereite das Kopieren vor …", fraction: 0))
+        phase = .copying(.init(text: String(localized: "Bereite das Kopieren vor …"), fraction: 0))
         lib.beginSessionCopy()
         // Der Mac soll dabei nicht einschlafen
         let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Session wird kopiert")
@@ -207,8 +207,8 @@ final class SessionCopyModel: Identifiable {
                 phase = .ready
                 copyFailed = !(error is CancellationError)
                 message = error is CancellationError
-                    ? "Abgebrochen. Es wurde nichts kopiert."
-                    : "Nicht kopiert: \(error.localizedDescription)"
+                    ? String(localized: "Abgebrochen. Es wurde nichts kopiert.")
+                    : String(localized: "Nicht kopiert: \(error.localizedDescription)")
             }
             isCancelling = false
             lib.endSessionCopy()
@@ -238,7 +238,7 @@ struct SessionCopySheet: View {
             header
             switch model.phase {
             case .planning:
-                waiting("Suche grüne Fotos und ihre Exporte …", fraction: nil)
+                waiting(String(localized: "Suche grüne Fotos und ihre Exporte …"), fraction: nil)
                 footer { Button("Abbrechen") { close() }.keyboardShortcut(.cancelAction) }
             case .failed(let text):
                 ContentUnavailableView("Das geht hier nicht", systemImage: "exclamationmark.triangle", description: Text(text))
@@ -247,8 +247,8 @@ struct SessionCopySheet: View {
             case .ready:
                 if let plan = model.plan { preview(plan) }
             case .copying(let p):
-                waiting(model.isCancelling ? "Wird abgebrochen …" : p.text, fraction: p.fraction)
-                footer(note: "Die ursprüngliche Session wird nur gelesen.") {
+                waiting(model.isCancelling ? String(localized: "Wird abgebrochen …") : p.text, fraction: p.fraction)
+                footer(note: String(localized: "Die ursprüngliche Session wird nur gelesen.")) {
                     // Bewusst ohne Esc, damit man nicht aus Versehen abbricht
                     Button("Kopieren abbrechen") { model.cancelCopy() }.disabled(model.isCancelling)
                 }
@@ -322,22 +322,22 @@ struct SessionCopySheet: View {
                 VStack(alignment: .leading, spacing: Theme.s3) {
                     hints(plan)
                     if !plan.photos.isEmpty {
-                        group("Grüne Fotos", "Ihre Exporte kommen automatisch mit.", ids: plan.photos.map(\.id)) {
+                        group(String(localized: "Grüne Fotos"), String(localized: "Ihre Exporte kommen automatisch mit."), ids: plan.photos.map(\.id)) {
                             ForEach(plan.photos) { item in
                                 cell(item, caption: exportText(model.exportCounts[item.id] ?? 0))
                             }
                         }
                     }
                     if !plan.uncertain.isEmpty {
-                        group("Gehört das dazu?", "Der Name passt, die Aufnahmezeit nicht sicher. Hake an, was mitkommen soll.", ids: plan.uncertain.map(\.id)) {
+                        group(String(localized: "Gehört das dazu?"), String(localized: "Der Name passt, die Aufnahmezeit nicht sicher. Hake an, was mitkommen soll."), ids: plan.uncertain.map(\.id)) {
                             ForEach(plan.uncertain) { v in
-                                cell(v.item, caption: v.isExport ? "Export" : "andere Version", blocked: !v.owners.contains { plan.isSelected($0) })
+                                cell(v.item, caption: v.isExport ? String(localized: "Export") : String(localized: "andere Version"), blocked: !v.owners.contains { plan.isSelected($0) })
                             }
                         }
                     }
                     if !plan.orphans.isEmpty {
-                        group("Grüne Exporte ohne grünes Original", "Hake an, was mitkommen soll.", ids: plan.orphans.map(\.id)) {
-                            ForEach(plan.orphans) { cell($0, caption: "Export") }
+                        group(String(localized: "Grüne Exporte ohne grünes Original"), String(localized: "Hake an, was mitkommen soll."), ids: plan.orphans.map(\.id)) {
+                            ForEach(plan.orphans) { cell($0, caption: String(localized: "Export")) }
                         }
                     }
                 }
@@ -364,19 +364,20 @@ struct SessionCopySheet: View {
     }
 
     private func copyTitle(_ plan: SessionCopyPlan) -> String {
-        let verb = plan.destinationExists ? "ergänzen" : "kopieren"
-        guard let s = model.summary, s.files > 0 else { return plan.destinationExists ? "Ergänzen" : "Kopieren" }
-        return s.hasPhotos ? "\(s.photos) \(verb)" : (s.files == 1 ? "1 Datei \(verb)" : "\(s.files) Dateien \(verb)")
+        let add = plan.destinationExists
+        guard let s = model.summary, s.files > 0 else { return add ? String(localized: "Ergänzen") : String(localized: "Kopieren") }
+        let what = s.hasPhotos ? s.photos : s.files == 1 ? String(localized: "1 Datei") : String(localized: "\(s.files) Dateien")
+        return add ? String(localized: "\(what) ergänzen") : String(localized: "\(what) kopieren")
     }
 
-    private func exportText(_ n: Int) -> String { n == 0 ? "ohne Export" : (n == 1 ? "1 Export" : "\(n) Exporte") }
+    private func exportText(_ n: Int) -> String { n == 0 ? String(localized: "ohne Export") : (n == 1 ? String(localized: "1 Export") : String(localized: "\(n) Exporte")) }
 
     private func metrics(_ plan: SessionCopyPlan) -> some View {
         HStack(spacing: Theme.s2) {
-            MetricTile(value: model.summary.map { $0.hasPhotos ? $0.photos : "0 Fotos" } ?? "…", label: plan.destinationExists ? "dazu in die Auswahl" : "zu kopieren")
-            MetricTile(value: model.summary.map { "\($0.exports)" } ?? "…", label: model.summary?.exports == 1 ? "Export" : "Exporte")
-            MetricTile(value: model.summary.map { formatBytes($0.bytes) } ?? "…", label: "Größe")
-            if let d = plan.disk { MetricTile(value: formatBytes(d.free), label: "frei auf „\(d.name)“", tint: d.isTight ? Theme.reject : .primary) }
+            MetricTile(value: model.summary.map { $0.hasPhotos ? $0.photos : String(localized: "0 Fotos") } ?? "…", label: plan.destinationExists ? String(localized: "dazu in die Auswahl") : String(localized: "zu kopieren"))
+            MetricTile(value: model.summary.map { "\($0.exports)" } ?? "…", label: model.summary?.exports == 1 ? String(localized: "Export") : String(localized: "Exporte"))
+            MetricTile(value: model.summary.map { formatBytes($0.bytes) } ?? "…", label: String(localized: "Größe"))
+            if let d = plan.disk { MetricTile(value: formatBytes(d.free), label: String(localized: "frei auf „\(d.name)“"), tint: d.isTight ? Theme.reject : .primary) }
         }
     }
 
@@ -387,22 +388,22 @@ struct SessionCopySheet: View {
         var sets: [PhotoSet] = []
     }
 
-    /// „3 Fotos“ + Mehrzahl bzw. „1 Foto“ + Einzahl
-    private func count(_ sets: [PhotoSet], _ one: String, _ many: String) -> String {
-        "\(MediaCount.text(sets)) \(sets.count == 1 ? one : many)"
+    /// Satz in Ein- oder Mehrzahl, `$0` ist „3 Fotos“. Immer ganze Sätze, damit sie sich übersetzen lassen.
+    private func count(_ sets: [PhotoSet], _ one: (String) -> String, _ many: (String) -> String) -> String {
+        (sets.count == 1 ? one : many)(MediaCount.text(sets))
     }
 
     /// Grün, wird aber nicht kopiert
     private func leftOut(_ plan: SessionCopyPlan) -> [Hint] {
         var out: [Hint] = []
         if !plan.rejected.isEmpty {
-            out.append(Hint(icon: "trash.slash", tint: .orange, text: count(plan.rejected, "ist grün, aber aussortiert. Es kommt nicht mit.",
-                                                                            "sind grün, aber aussortiert. Sie kommen nicht mit."), sets: plan.rejected))
+            out.append(Hint(icon: "trash.slash", tint: .orange, text: count(plan.rejected, { String(localized: "\($0) ist grün, aber aussortiert. Es kommt nicht mit.") },
+                                                                            { String(localized: "\($0) sind grün, aber aussortiert. Sie kommen nicht mit.") }), sets: plan.rejected))
         }
         if !plan.outside.isEmpty {
             out.append(Hint(icon: "folder.badge.questionmark", tint: .orange,
-                            text: count(plan.outside, "ist grün, liegt aber", "sind grün, liegen aber") + " nicht in Capture, Selects oder Output. "
-                                + (plan.outside.count == 1 ? "Es kommt nicht mit." : "Sie kommen nicht mit."), sets: plan.outside))
+                            text: count(plan.outside, { String(localized: "\($0) ist grün, liegt aber nicht in Capture, Selects oder Output. Es kommt nicht mit.") },
+                                        { String(localized: "\($0) sind grün, liegen aber nicht in Capture, Selects oder Output. Sie kommen nicht mit.") }), sets: plan.outside))
         }
         return out
     }
@@ -411,27 +412,30 @@ struct SessionCopySheet: View {
         var list: [Hint] = []
         if let changed = model.summary?.changed, !changed.isEmpty {
             list.append(Hint(icon: "pencil.and.outline", tint: .orange,
-                             text: count(changed, "ist", "sind") + " in der vorhandenen Auswahl anders als hier. Dort wird nichts überschrieben. "
-                                 + "Willst du den Stand von hier, nimm „Neue Auswahl mit Datum“.", sets: changed))
+                             text: count(changed, { String(localized: "\($0) ist in der vorhandenen Auswahl anders als hier. Dort wird nichts überschrieben.") },
+                                         { String(localized: "\($0) sind in der vorhandenen Auswahl anders als hier. Dort wird nichts überschrieben.") })
+                                 + " " + String(localized: "Willst du den Stand von hier, nimm „Neue Auswahl mit Datum“."), sets: changed))
         }
         if !plan.noLongerGreen.isEmpty {
             list.append(Hint(icon: "flag.slash", tint: Theme.original,
-                             text: count(plan.noLongerGreen, "in der Auswahl ist hier nicht mehr grün und bleibt dort.",
-                                         "in der Auswahl sind hier nicht mehr grün und bleiben dort."), sets: plan.noLongerGreen))
+                             text: count(plan.noLongerGreen, { String(localized: "\($0) in der Auswahl ist hier nicht mehr grün und bleibt dort.") },
+                                         { String(localized: "\($0) in der Auswahl sind hier nicht mehr grün und bleiben dort.") }), sets: plan.noLongerGreen))
         }
         if let w = model.summary?.withoutExport, !w.isEmpty {
             list.append(Hint(icon: "square.and.arrow.up.trianglebadge.exclamationmark", tint: .orange,
-                             text: count(w, "hat noch keinen Export. Es kommt trotzdem mit.", "haben noch keinen Export. Sie kommen trotzdem mit."), sets: w))
+                             text: count(w, { String(localized: "\($0) hat noch keinen Export. Es kommt trotzdem mit.") },
+                                         { String(localized: "\($0) haben noch keinen Export. Sie kommen trotzdem mit.") }), sets: w))
         }
         let conflicts = plan.conflicts.map(\.set)
         if !conflicts.isEmpty {
             list.append(Hint(icon: "flag.2.crossed", tint: .orange,
-                             text: count(conflicts, "ist", "sind") + " nicht in allen Programmen grün. Wähle ab, was nicht mitsoll.", sets: conflicts))
+                             text: count(conflicts, { String(localized: "\($0) ist nicht in allen Programmen grün. Wähle ab, was nicht mitsoll.") },
+                                         { String(localized: "\($0) sind nicht in allen Programmen grün. Wähle ab, was nicht mitsoll.") }), sets: conflicts))
         }
         list += leftOut(plan)
         if plan.sharesStorage {
             list.append(Hint(icon: "internaldrive", tint: Theme.original,
-                             text: "Auf diesem Laufwerk braucht die Kopie zuerst fast keinen zusätzlichen Platz. In einer Sicherung, zum Beispiel auf dem NAS, zählt sie voll."))
+                             text: String(localized: "Auf diesem Laufwerk braucht die Kopie zuerst fast keinen zusätzlichen Platz. In einer Sicherung, zum Beispiel auf dem NAS, zählt sie voll.")))
         }
         // Eine gemeinsame, kompakte Liste - die Fotos sollen im Vordergrund stehen
         return VStack(alignment: .leading, spacing: 5) {
@@ -441,7 +445,7 @@ struct SessionCopySheet: View {
                     Text(h.text).fixedSize(horizontal: false, vertical: true)
                 }
                 .help(h.sets.prefix(30).map { s in s.displayName + (s.color.conflict.map { " – \($0)" } ?? "") }.joined(separator: "\n")
-                      + (h.sets.count > 30 ? "\n… und \(h.sets.count - 30) weitere" : ""))
+                      + (h.sets.count > 30 ? "\n… " + String(localized: "und \(h.sets.count - 30) weitere") : ""))
             }
         }
         .font(.callout)
@@ -495,8 +499,8 @@ struct SessionCopySheet: View {
             if plan.sessionFile != nil, let datei = Erweiterungen.sessiondatei {
                 Toggle("Session-Datei für \(datei.programm) mitkopieren (noch nicht erprobt)",
                        isOn: Binding(get: { model.includeSessionFile }, set: { model.includeSessionFile = $0 }))
-                    .help("Damit sollte sich die Kopie direkt in \(datei.programm) öffnen lassen. Die Datei kennt aber alle Fotos der Session, "
-                          + "auch die nicht kopierten." + (datei.hinweis.isEmpty ? "" : " " + datei.hinweis))
+                    .help([String(localized: "Damit sollte sich die Kopie direkt in \(datei.programm) öffnen lassen. Die Datei kennt aber alle Fotos der Session, auch die nicht kopierten."),
+                           datei.hinweis].filter { !$0.isEmpty }.joined(separator: " "))
             }
         }
     }
@@ -506,8 +510,8 @@ struct SessionCopySheet: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Hierhin kopieren"
-        panel.message = "Dort entsteht der Ordner „\(FileKinds.greenSelectionName)“ mit der neuen Session."
+        panel.prompt = String(localized: "Hierhin kopieren")
+        panel.message = String(localized: "Dort entsteht der Ordner „\(FileKinds.greenSelectionName)“ mit der neuen Session.")
         panel.directoryURL = model.folder ?? model.session.deletingLastPathComponent()
         if panel.runModal() == .OK, let url = panel.url { model.use(folder: url) }
     }
@@ -517,11 +521,10 @@ struct SessionCopySheet: View {
     @ViewBuilder
     private func finished(_ r: SessionCopyResult) -> some View {
         ContentUnavailableView {
-            Label(r.photoCount == 0 ? "\(r.fileCount == 1 ? "1 Datei" : "\(r.fileCount) Dateien") kopiert"
-                  : "\(r.photoCount == 1 ? "1 Foto" : "\(r.photoCount) Fotos") kopiert", systemImage: "checkmark.circle")
+            Label("\(r.photoCount == 0 ? (r.fileCount == 1 ? String(localized: "1 Datei") : String(localized: "\(r.fileCount) Dateien")) : MediaCount.text(photos: r.photoCount, videos: 0)) kopiert",
+                  systemImage: "checkmark.circle")
         } description: {
-            Text("„\(r.destination.lastPathComponent)“ ist fertig (\(formatBytes(r.bytes))). Jede Datei wurde mit dem Original verglichen. "
-                 + "Die ursprüngliche Session ist unverändert.")
+            Text("„\(r.destination.lastPathComponent)“ ist fertig (\(formatBytes(r.bytes))). Jede Datei wurde mit dem Original verglichen. Die ursprüngliche Session ist unverändert.")
             Text("Ab jetzt sind es zwei getrennte Stände: Was du in der Kopie änderst, ändert das Original nicht.")
         } actions: {
             HStack(spacing: Theme.s3) {
@@ -554,17 +557,17 @@ private struct SessionCopyCell: View {
     private var note: (text: String, tint: Color)? {
         switch status {
         case .new: nil
-        case .incomplete: ("wird ergänzt", Theme.original)
-        case .present: ("schon kopiert", .gray)
-        case .changed: ("dort geändert", .orange)
+        case .incomplete: (String(localized: "wird ergänzt"), Theme.original)
+        case .present: (String(localized: "schon kopiert"), .gray)
+        case .changed: (String(localized: "dort geändert"), .orange)
         }
     }
 
     private var help: String {
         var lines = [set.displayName]
         if let c = set.color.conflict { lines.append(c) }
-        if case .changed(let files) = status { lines.append("Anders als hier: " + files.joined(separator: ", ")) }
-        if blocked { lines.append("Das Foto dazu ist abgewählt.") }
+        if case .changed(let files) = status { lines.append(String(localized: "Anders als hier: \(files.joined(separator: ", "))")) }
+        if blocked { lines.append(String(localized: "Das Foto dazu ist abgewählt.")) }
         return lines.joined(separator: "\n")
     }
 

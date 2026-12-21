@@ -8,23 +8,23 @@ extension Library {
     /// Was nach dem Löschen zu tun ist: Platz wird erst frei, wenn der Papierkorb geleert ist
     static func summary(_ plan: DeletePlan, done: [PhotoSet]) -> DeleteSummary {
         let bytes = formatBytes(done.reduce(0) { $0 + $1.totalSize })
-        let what = (plan.removesFolder ? "Ordner „\(plan.folder?.lastPathComponent ?? "")“ · " : "") + "\(MediaCount.text(done)) · \(bytes)"
+        let what = (plan.removesFolder ? String(localized: "Ordner „\(plan.folder?.lastPathComponent ?? "")“") + " · " : "") + "\(MediaCount.text(done)) · \(bytes)"
         if plan.target == .sessionTrash {
-            return DeleteSummary(title: "\(what) in den Session-Trash verschoben",
-                                 detail: "Die Dateien liegen weiter auf demselben Laufwerk und belegen dort Platz.",
+            return DeleteSummary(title: String(localized: "\(what) in den Session-Trash verschoben"),
+                                 detail: String(localized: "Die Dateien liegen weiter auf demselben Laufwerk und belegen dort Platz."),
                                  folder: nil, button: "")
         }
         let onNetwork = done.filter { plan.networkTrash[$0.id] != nil }
         if let first = onNetwork.first, let folder = plan.networkTrash[first.id] {
-            let mixed = onNetwork.count < done.count ? " Der Rest liegt im Papierkorb des Mac." : ""
-            return DeleteSummary(title: "\(what) aussortiert",
-                                 detail: "Auf dem Netzlaufwerk wird erst Platz frei, wenn du dort den Ordner „\(Deleter.networkTrashName)“ löschst." + mixed,
-                                 folder: folder, button: "Ordner zeigen")
+            let mixed = onNetwork.count < done.count ? " " + String(localized: "Der Rest liegt im Papierkorb des Mac.") : ""
+            return DeleteSummary(title: String(localized: "\(what) aussortiert"),
+                                 detail: String(localized: "Auf dem Netzlaufwerk wird erst Platz frei, wenn du dort den Ordner „\(Deleter.networkTrashName)“ löschst.") + mixed,
+                                 folder: folder, button: String(localized: "Ordner zeigen"))
         }
-        return DeleteSummary(title: "\(what) im Papierkorb",
-                             detail: "Platz wird erst frei, wenn du den Papierkorb leerst. Bis dahin kannst du alles zurücklegen.",
+        return DeleteSummary(title: String(localized: "\(what) im Papierkorb"),
+                             detail: String(localized: "Platz wird erst frei, wenn du den Papierkorb leerst. Bis dahin kannst du alles zurücklegen."),
                              folder: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"),
-                             button: "Papierkorb öffnen")
+                             button: String(localized: "Papierkorb öffnen"))
     }
 
     /// Löschdialog für aussortierte Fotos eines Werkzeugs (Ordnervergleich, andere Qualität)
@@ -78,7 +78,7 @@ extension Library {
             if onlyRejected, now != 1 { spared.append(s) } else { wanted.append(s) }
         }
         if !spared.isEmpty {
-            notice = "\(MediaCount.text(spared)) nicht mehr aussortiert: Die Bewertung wurde in einem anderen Programm geändert."
+            notice = String(localized: "\(MediaCount.text(spared)) nicht mehr aussortiert: Die Bewertung wurde in einem anderen Programm geändert.")
         }
         guard !wanted.isEmpty else { return }
         let sets = wanted
@@ -165,7 +165,7 @@ extension Library {
             deleteCounter += 1
             if !result.done.isEmpty { deleteSummary = Self.summary(plan, done: result.done) }
             if !result.errors.isEmpty {
-                errorMessage = "Nicht alles konnte verschoben werden:\n" + result.errors.prefix(10).joined(separator: "\n")
+                errorMessage = String(localized: "Nicht alles konnte verschoben werden:") + "\n" + result.errors.prefix(10).joined(separator: "\n")
             }
         }
     }

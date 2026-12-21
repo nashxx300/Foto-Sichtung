@@ -13,19 +13,19 @@ public enum RejectGuard {
     ///   oder Bearbeitungen als das Original
     public static func blocker(copy: PhotoSet, original: PhotoSet?, rejectedNow: Set<String> = [],
                                reliedOn: Set<String> = [], bulk: Bool = false) -> String? {
-        guard let original else { return "Original nicht gefunden" }
-        if original.id == copy.id { return "Original ist dieselbe Datei" }
+        guard let original else { return String(localized: "Original nicht gefunden") }
+        if original.id == copy.id { return String(localized: "Original ist dieselbe Datei") }
         if original.rating == 1 || original.rating == -1 || rejectedNow.contains(original.id) {
-            return "Original ist selbst aussortiert"
+            return String(localized: "Original ist selbst aussortiert")
         }
-        if reliedOn.contains(copy.id) { return "ist selbst das Original einer anderen aussortierten Kopie" }
-        if FolderComparison.isInTrash(original.primary) { return "Original liegt nur in einem Trash-Ordner" }
+        if reliedOn.contains(copy.id) { return String(localized: "ist selbst das Original einer anderen aussortierten Kopie") }
+        if FolderComparison.isInTrash(original.primary) { return String(localized: "Original liegt nur in einem Trash-Ordner") }
         if FileKinds.isInGreenSelection(original.dir), !FileKinds.isInGreenSelection(copy.dir) {
-            return "Original liegt nur in einer grünen Auswahl"
+            return String(localized: "Original liegt nur in einer grünen Auswahl")
         }
         guard bulk else { return nil }
         if copy.dir.pathComponents.contains(where: { $0 == "Selects" || $0 == "Output" }) {
-            return "liegt in Selects/Output"
+            return String(localized: "liegt in Selects/Output")
         }
         return FolderComparison.extraWork(copy, comparedTo: original, inVariants: [])
     }

@@ -26,7 +26,7 @@ extension Library {
             acceptProposals()
         } else {
             rate(1)
-            if ids.count > 1 { notice = "\(label(ids)) aussortiert. Rückgängig mit ⌘Z." }
+            if ids.count > 1 { notice = String(localized: "\(label(ids)) aussortiert. Rückgängig mit ⌘Z.") }
         }
     }
 
@@ -40,7 +40,7 @@ extension Library {
     /// „9 von 43“ in der Großansicht
     var cursorPosition: String? {
         guard viewMode == .grid, let c = cursor, let i = visibleIndex.position(of: c, in: visible) else { return nil }
-        return "\(i + 1) von \(visible.count)"
+        return String(localized: "\(i + 1) von \(visible.count)")
     }
 
     var actionTargets: ActionTargets {
@@ -73,9 +73,9 @@ extension Library {
 
     static func ratingLabel(_ rating: Int) -> String {
         switch rating {
-        case 0: "Bewertung entfernt"
-        case 1: "Aussortiert"
-        default: "\(rating) Sterne"
+        case 0: String(localized: "Bewertung entfernt")
+        case 1: String(localized: "Aussortiert")
+        default: String(localized: "\(rating) Sterne")
         }
     }
 
@@ -132,7 +132,7 @@ extension Library {
     func redo() async {
         guard openStep == nil, !isUndoing, !isRedoing, !isBusy, sessionCopy == nil, deletePlan == nil, !confirmAcceptAll else { return }
         guard let step = redoStack.popLast() else {
-            notice = "Nichts zum Wiederholen."
+            notice = String(localized: "Nichts zum Wiederholen.")
             return
         }
         isRedoing = true
@@ -141,7 +141,7 @@ extension Library {
         let copies = step.news.filter { $0.value == 1 && proposals[$0.key]?.stars == 1 }.keys.sorted()
         if !copies.isEmpty, !(await rejectProblems(for: copies, bulk: copies.count > 1)).isEmpty {
             redoStack.removeAll()
-            notice = "Nicht wiederholt: Das Original ist nicht mehr sicher vorhanden."
+            notice = String(localized: "Nicht wiederholt: Das Original ist nicht mehr sicher vorhanden.")
             return
         }
         await groupedAsync(step.label) {
@@ -159,7 +159,7 @@ extension Library {
         await ratingsWritten()
         if let first = (step.news.keys.sorted() + step.proposals.keys.sorted()).first(where: { shown($0) != nil }) { activate(first) }
         undoCounter += 1
-        notice = "Wiederholt: \(step.label)."
+        notice = String(localized: "Wiederholt: \(step.label).")
     }
 
     /// Nimmt den letzten Schritt zurück: alte Sterne und erledigte Vorschläge. Gelöschte Fotos holt man aus
@@ -167,7 +167,7 @@ extension Library {
     func undo() async {
         guard openStep == nil, !isUndoing, !isBusy, sessionCopy == nil, deletePlan == nil, !confirmAcceptAll else { return }
         guard let step = undoStack.popLast() else {
-            notice = "Nichts zum Rückgängigmachen."
+            notice = String(localized: "Nichts zum Rückgängigmachen.")
             return
         }
         redoStack.append(step)
@@ -179,7 +179,7 @@ extension Library {
                 try Proposals.restore(step.entries, to: Self.proposalsFile)
                 proposalsByPath.merge(step.stored) { current, _ in current }
             } catch {
-                errorMessage = "Vorschläge konnten nicht wiederhergestellt werden: \(error.localizedDescription)"
+                errorMessage = String(localized: "Vorschläge konnten nicht wiederhergestellt werden: \(error.localizedDescription)")
             }
         }
         let present = Set(sets.map(\.id))
@@ -215,8 +215,8 @@ extension Library {
             comparisonID = Proposals.key(original)
         }
         undoCounter += 1
-        notice = "Rückgängig gemacht: \(step.label)."
-            + (gone > 0 ? " \(gone) schon gelöschte Datei(en) liegen im Papierkorb." : "")
+        notice = String(localized: "Rückgängig gemacht: \(step.label).")
+            + (gone > 0 ? " " + (gone == 1 ? String(localized: "1 schon gelöschte Datei liegt im Papierkorb.") : String(localized: "\(gone) schon gelöschte Dateien liegen im Papierkorb.")) : "")
     }
 
     func write(_ rating: Int, to id: String) {
@@ -253,7 +253,7 @@ extension Library {
 
     /// Vor dem Beenden: Bewertungen fertig schreiben, laufendes Löschen abwarten
     func finishWork() async {
-        notice = "Wird noch gespeichert …"
+        notice = String(localized: "Wird noch gespeichert …")
         while hasUnfinishedWork { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
@@ -269,7 +269,7 @@ extension Library {
         let inRoot = Proposals.isAllowed(s.primary.path, roots: chosenRoots + [root].compactMap { $0 })
         guard (0...5).contains(rating),
               inRoot || Proposals.isAllowed(s.primary.path, roots: Self.proposalRoots()) else {
-            errorMessage = "\(s.displayName): Bewertung abgelehnt - liegt außerhalb der erlaubten Ordner."
+            errorMessage = String(localized: "\(s.displayName): Bewertung abgelehnt - liegt außerhalb der erlaubten Ordner.")
             return nil
         }
         let id = loaded(s.id) != nil ? s.id : idByKey[Proposals.key(s.primary.path)]

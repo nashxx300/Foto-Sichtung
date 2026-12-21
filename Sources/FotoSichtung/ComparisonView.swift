@@ -59,7 +59,7 @@ final class ComparisonModel {
     /// "1–4 von 9", auf späteren Seiten "1, 5–7 von 9" (Spalte 1 = Original)
     var pageLabel: String {
         let first = page + 2, last = min(page + 1 + Self.perPage, columns.count)
-        return page == 0 ? "1–\(last) von \(columns.count)" : "1, \(first)–\(last) von \(columns.count)"
+        return page == 0 ? String(localized: "1–\(last) von \(columns.count)") : String(localized: "1, \(first)–\(last) von \(columns.count)")
     }
 
     func turnPage(_ delta: Int) {
@@ -130,7 +130,7 @@ final class ComparisonModel {
     /// Regel 1b: alle Kopien 1★, nur das Original bleibt
     func rateAllButOriginal(lib: Library) async {
         guard original.set != nil else {
-            notice = "Das Original ist nicht zu finden."
+            notice = String(localized: "Das Original ist nicht zu finden.")
             return
         }
         await rate(proposalColumns.filter { $0.set != nil && ($0.set?.rating != 1 || $0.proposalOpen) }.map(\.id), lib: lib)
@@ -172,7 +172,7 @@ final class ComparisonModel {
         // Das Original frisch von der Platte: fehlt es, ist es aussortiert oder liegt es im Trash, bleibt die Kopie
         let fresh = ids.contains(where: { $0 != original.id }) ? await lib.freshOriginal(path: original.path) : nil
         var relied = Set<String>()
-        await lib.groupedAsync("Aussortiert") {
+        await lib.groupedAsync(String(localized: "Aussortiert")) {
             for id in ids {
                 guard let i = columns.firstIndex(where: { $0.id == id }),
                       let s = columns[i].set else { continue }
@@ -191,9 +191,9 @@ final class ComparisonModel {
             }
             closeProposals(done, lib: lib)
         }
-        var text = "\(MediaCount.text(columns.filter { done.contains($0.id) }.compactMap(\.set))) aussortiert."
+        var text = String(localized: "\(MediaCount.text(columns.filter { done.contains($0.id) }.compactMap(\.set))) aussortiert.")
         if !blocked.isEmpty {
-            text += " Nicht aussortiert: " + blocked.sorted { $0.key < $1.key }.map { "\($0.value)× \($0.key)" }.joined(separator: ", ") + "."
+            text += " " + String(localized: "Nicht aussortiert: \(blocked.sorted { $0.key < $1.key }.map { "\($0.value)× \($0.key)" }.joined(separator: ", ")).")
         }
         notice = text
     }
@@ -202,7 +202,7 @@ final class ComparisonModel {
     func keep(_ ids: [String], lib: Library) async {
         busy = true
         defer { busy = false }
-        await lib.groupedAsync("Behalten") {
+        await lib.groupedAsync(String(localized: "Behalten")) {
             var done: [String] = []
             for id in ids {
                 guard let i = columns.firstIndex(where: { $0.id == id }) else { continue }
@@ -213,7 +213,7 @@ final class ComparisonModel {
                 done.append(id)
             }
             closeProposals(done, lib: lib)
-            notice = done.count == 1 ? "\(URL(fileURLWithPath: done[0]).lastPathComponent) bleibt." : "\(done.count) Kopien bleiben."
+            notice = done.count == 1 ? String(localized: "\(URL(fileURLWithPath: done[0]).lastPathComponent) bleibt.") : String(localized: "\(done.count) Kopien bleiben.")
         }
     }
 
@@ -279,7 +279,7 @@ struct ComparisonView: View {
     /// „2 von 5“ in der Ansicht, aus der der Vergleich geöffnet wurde
     private var position: String {
         let i = lib.comparisonQueue.firstIndex { $0 == lib.comparisonID } ?? 0
-        return "\(i + 1) von \(max(lib.comparisonQueue.count, 1))"
+        return String(localized: "\(i + 1) von \(max(lib.comparisonQueue.count, 1))")
     }
 
     private func neighbour(_ delta: Int) -> ComparisonGroup? { lib.comparisonNeighbour(delta) }
@@ -311,7 +311,7 @@ struct ComparisonView: View {
     private func goOrClose() {
         if neighbour(1) != nil { go(1); return }
         close()
-        lib.notice = "Fertig: Alle doppelten Fotos dieser Ansicht sind durchgesehen."
+        lib.notice = String(localized: "Fertig: Alle doppelten Fotos dieser Ansicht sind durchgesehen.")
     }
 
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
@@ -432,7 +432,8 @@ struct ComparisonView: View {
                 Text("Das Original ist nicht zu finden (gelöscht oder Laufwerk nicht verbunden). Die Kopie könnte das letzte Exemplar sein, deshalb ist Aussortieren gesperrt.")
                     .fixedSize(horizontal: false, vertical: true)
             } else if let p = m.group.proposals.first {
-                Text("**Links das Original, rechts \(m.group.proposals.count == 1 ? "die Kopie" : "\(m.group.proposals.count) Kopien").** \(p.why), \(p.foundBy).")
+                Text(m.group.proposals.count == 1 ? "**Links das Original, rechts die Kopie.** \(p.why), \(p.foundBy)."
+                     : "**Links das Original, rechts \(m.group.proposals.count) Kopien.** \(p.why), \(p.foundBy).")
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Theme.s3)
@@ -513,11 +514,11 @@ private struct ComparisonColumn: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 if column.isOriginal {
-                    TagCapsule(text: "Original", systemImage: "checkmark.shield.fill",
+                    TagCapsule(text: String(localized: "Original"), systemImage: "checkmark.shield.fill",
                                tint: Theme.original, filled: true)
                         .help("Bleibt, wenn du die Kopien aussortierst")
                 } else {
-                    if let role = column.proposal?.role, role != "Duplikat" {
+                    if let role = column.proposal?.versionRole {
                         Text(role).font(.subheadline.weight(.semibold))
                     } else if !column.proposalOpen {
                         Text("Kopie").font(.subheadline.weight(.semibold))
@@ -547,7 +548,7 @@ private struct ComparisonColumn: View {
     @ViewBuilder private var identityBadge: some View {
         switch column.identity {
         case .identical:
-            TagCapsule(text: "identisch mit Original", systemImage: "checkmark.seal.fill", tint: .green, filled: true)
+            TagCapsule(text: String(localized: "identisch mit Original"), systemImage: "checkmark.seal.fill", tint: .green, filled: true)
                 .help("Bilddatei Byte für Byte gleich (SHA-256)")
         case .checking(let p):
             HStack(spacing: 4) {
@@ -556,7 +557,7 @@ private struct ComparisonColumn: View {
             }
             .help("Gleiche Dateigröße – vergleiche den Inhalt (SHA-256)")
         case .different:
-            TagCapsule(text: "gleich groß, Inhalt verschieden", systemImage: "exclamationmark.triangle", tint: .orange)
+            TagCapsule(text: String(localized: "gleich groß, Inhalt verschieden"), systemImage: "exclamationmark.triangle", tint: .orange)
         case .none:
             EmptyView()
         }
@@ -567,6 +568,8 @@ private struct ComparisonColumn: View {
     private struct Row: Identifiable {
         let label: String
         let value: String
+        /// Zu lange Pfade in der Mitte kürzen
+        var isPath = false
         var help: String?
         /// Mit dem Original vergleichen
         var compare = true
@@ -578,18 +581,18 @@ private struct ComparisonColumn: View {
         let s = c.set
         let dir = s?.dir.path ?? URL(fileURLWithPath: c.path).deletingLastPathComponent().path
         return [
-            Row(label: "Rolle", value: c.isOriginal ? "Original" : (c.proposal?.role.map { $0 == "Duplikat" ? "Kopie" : $0 } ?? "Kopie"), compare: false),
-            Row(label: "Typ", value: s.map { $0.typeLabel + ($0.images.count > 1 ? " +\($0.images.count - 1)" : "") } ?? "–",
+            Row(label: String(localized: "Rolle"), value: c.isOriginal ? String(localized: "Original") : (c.proposal?.versionRole ?? String(localized: "Kopie")), compare: false),
+            Row(label: String(localized: "Typ"), value: s.map { $0.typeLabel + ($0.images.count > 1 ? " +\($0.images.count - 1)" : "") } ?? "–",
                 help: s.map { $0.images.map(\.lastPathComponent).joined(separator: ", ") }),
-            Row(label: "Speicher", value: s.map { formatBytes($0.totalSize) } ?? "–",
-                help: "Belegter Speicher mit allen zugehörigen Dateien"),
-            Row(label: "Bilddatei", value: s.map { formatBytes($0.primarySize) } ?? "–"),
-            Row(label: "Auflösung", value: c.info.width.flatMap { w in c.info.height.map { "\(w) × \($0)" } } ?? "–"),
-            Row(label: "Aufnahme", value: c.info.captureDate.map(Self.formatExifDate) ?? "–"),
-            Row(label: "Kamera", value: c.info.camera ?? "–"),
-            Row(label: "Ordner", value: dir, help: dir),
-            Row(label: "Bewertung", value: ratingLabel(s?.rating, missing: s == nil)),
-            Row(label: "Grund", value: c.proposal.map { "\($0.why), \($0.foundBy)" } ?? "–", help: c.proposal?.reason, compare: false, lines: 2),
+            Row(label: String(localized: "Speicher"), value: s.map { formatBytes($0.totalSize) } ?? "–",
+                help: String(localized: "Belegter Speicher mit allen zugehörigen Dateien")),
+            Row(label: String(localized: "Bilddatei"), value: s.map { formatBytes($0.primarySize) } ?? "–"),
+            Row(label: String(localized: "Auflösung"), value: c.info.width.flatMap { w in c.info.height.map { "\(w) × \($0)" } } ?? "–"),
+            Row(label: String(localized: "Aufnahme"), value: c.info.captureDate.map(Self.formatExifDate) ?? "–"),
+            Row(label: String(localized: "Kamera"), value: c.info.camera ?? "–"),
+            Row(label: String(localized: "Ordner"), value: dir, isPath: true, help: dir),
+            Row(label: String(localized: "Bewertung"), value: ratingLabel(s?.rating, missing: s == nil)),
+            Row(label: String(localized: "Grund"), value: c.proposal.map { "\($0.why), \($0.foundBy)" } ?? "–", help: c.proposal?.detail, compare: false, lines: 2),
         ]
     }
 
@@ -605,7 +608,7 @@ private struct ComparisonColumn: View {
                         .gridColumnAlignment(.trailing)
                     Text(r.value)
                         .lineLimit(r.lines, reservesSpace: true)
-                        .truncationMode(r.label == "Ordner" ? .middle : .tail)
+                        .truncationMode(r.isPath ? .middle : .tail)
                         .padding(.leading, 6)
                         .padding(.trailing, 3)
                         .padding(.vertical, 1)
@@ -618,7 +621,7 @@ private struct ComparisonColumn: View {
                                 }
                             }
                         }
-                        .help(differs ? "Anders als beim Original: \(reference[r.label] ?? "")" : (r.help ?? r.value))
+                        .help(differs ? String(localized: "Anders als beim Original: \(reference[r.label] ?? "")") : (r.help ?? r.value))
                 }
             }
         }
@@ -628,17 +631,27 @@ private struct ComparisonColumn: View {
 
     private func ratingLabel(_ r: Int?, missing: Bool) -> String {
         if missing { return "–" }
-        guard let r else { return "unbewertet" }
-        return r < 0 ? "abgelehnt" : String(repeating: "★", count: r)
+        guard let r else { return String(localized: "unbewertet") }
+        return r < 0 ? String(localized: "abgelehnt") : String(repeating: "★", count: r)
     }
 
-    /// "2024:05:01 10:11:12" -> "01.05.2024 10:11:12"
+    /// "2024:05:01 10:11:12" -> "01.05.2024 10:11:12", in anderen Sprachen in deren Schreibweise
     static func formatExifDate(_ s: String) -> String {
         let parts = s.split(separator: " ", maxSplits: 1)
         let d = parts.first?.split(separator: ":") ?? []
         guard d.count == 3 else { return s }
+        if AppLanguage.locale.language.languageCode != .german, let date = exifDate.date(from: String(s.prefix(19))) {
+            return date.formatted(Date.FormatStyle(date: .abbreviated, time: .standard, locale: AppLanguage.locale))
+        }
         return "\(d[2]).\(d[1]).\(d[0])" + (parts.count > 1 ? " \(parts[1])" : "")
     }
+
+    private static let exifDate: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return f
+    }()
 
     // MARK: Knöpfe
 
@@ -671,7 +684,7 @@ private struct ComparisonColumn: View {
 
             Spacer(minLength: 0)
             if !column.isOriginal && !column.proposalOpen {
-                TagCapsule(text: "erledigt", systemImage: "checkmark", tint: .secondary)
+                TagCapsule(text: String(localized: "erledigt"), systemImage: "checkmark", tint: .secondary)
             }
         }
         .controlSize(.small)

@@ -9,7 +9,7 @@ extension Library {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Sichten"
+        panel.prompt = String(localized: "Sichten")
         panel.directoryURL = root ?? (Self.hasArchive ? Self.archive : Self.pictures)
         if panel.runModal() == .OK, let url = panel.url { open(url) }
     }
@@ -22,7 +22,7 @@ extension Library {
 
     func open(_ url: URL) {
         guard !PhotosLibrary.contains(url) else {
-            errorMessage = "Das ist die Mediathek der Fotos-App. Ihre Dateien darf nur die Fotos-App selbst ändern – bitte dort aufräumen."
+            errorMessage = String(localized: "Das ist die Mediathek der Fotos-App. Ihre Dateien darf nur die Fotos-App selbst ändern – bitte dort aufräumen.")
             return
         }
         guard sessionCopy == nil else { return }
@@ -85,13 +85,13 @@ extension Library {
     var unreachableDescription: String {
         guard let root else { return "" }
         if let n = connectableDrive {
-            return "Das Netzlaufwerk '\(n.name)' (\(n.pfad)) ist derzeit nicht verbunden.\n\nBitte im Finder über Menü 'Gehe zu' → 'Mit Server verbinden…' (⌘K) mit\n\(n.adresse)\nverbinden."
+            return String(localized: "Das Netzlaufwerk '\(n.name)' (\(n.pfad)) ist derzeit nicht verbunden.\n\nBitte im Finder über Menü 'Gehe zu' → 'Mit Server verbinden…' (⌘K) mit\n\(n.adresse)\nverbinden.")
         }
         if root.path.hasPrefix("/Volumes/") {
-            let vol = root.pathComponents.count > 2 ? root.pathComponents[2] : "Laufwerk"
-            return "Das Volume '\(vol)' unter /Volumes ist derzeit nicht angeschlossen oder nicht verbunden."
+            let vol = root.pathComponents.count > 2 ? root.pathComponents[2] : String(localized: "Laufwerk")
+            return String(localized: "Das Volume '\(vol)' unter /Volumes ist derzeit nicht angeschlossen oder nicht verbunden.")
         }
-        return "Der Ordner '\(root.path)' existiert nicht oder ist derzeit nicht zugreifbar."
+        return String(localized: "Der Ordner '\(root.path)' existiert nicht oder ist derzeit nicht zugreifbar.")
     }
 
     /// Eingerichtetes Netzlaufwerk, wenn der Ordner darauf liegt

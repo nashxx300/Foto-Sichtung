@@ -165,17 +165,18 @@ public struct SessionCopyPlan: Identifiable, Sendable {
     /// Warum jetzt nicht kopiert werden kann, sonst nil. Hängt von der Auswahl ab.
     public var blocker: String? {
         let files = files
-        if photos.isEmpty && orphans.isEmpty { return "In dieser Session ist kein Foto grün markiert." }
+        if photos.isEmpty && orphans.isEmpty { return String(localized: "In dieser Session ist kein Foto grün markiert.") }
         if files.isEmpty {
-            return destinationExists ? "Es gibt nichts Neues zu kopieren." : "Es ist kein Foto ausgewählt."
+            return destinationExists ? String(localized: "Es gibt nichts Neues zu kopieren.") : String(localized: "Es ist kein Foto ausgewählt.")
         }
         if includeSessionFile, let p = SessionCopy.sessionFileProblem(sessionFile) { return p }
         let cloud = files.filter { CloudStorage.isPlaceholder($0.source) }.count
         if cloud > 0 {
-            return "\(cloud == 1 ? "1 Datei liegt" : "\(cloud) Dateien liegen") nur in der Cloud. Bitte zuerst im Finder laden (Rechtsklick → „Jetzt laden“)."
+            return cloud == 1 ? String(localized: "1 Datei liegt nur in der Cloud. Bitte zuerst im Finder laden (Rechtsklick → „Jetzt laden“).")
+                : String(localized: "\(cloud) Dateien liegen nur in der Cloud. Bitte zuerst im Finder laden (Rechtsklick → „Jetzt laden“).")
         }
         // Etwas Luft lassen - eine randvolle Platte macht auch andere Programme unbrauchbar
-        if !sharesStorage, let disk, disk.free < bytes + 500_000_000 { return "Auf „\(disk.name)“ ist nicht genug Platz frei." }
+        if !sharesStorage, let disk, disk.free < bytes + 500_000_000 { return String(localized: "Auf „\(disk.name)“ ist nicht genug Platz frei.") }
         return nil
     }
 }
@@ -207,13 +208,13 @@ public enum SessionCopy {
 
     /// Warum aus diesem Ordner keine Auswahl kopiert werden kann, sonst nil
     public static func problem(session: URL) -> String? {
-        if PhotosLibrary.contains(session) { return "Das ist die Mediathek der Fotos-App. Ihre Dateien darf nur die Fotos-App selbst anfassen." }
-        guard isDirectory(session.appendingPathComponent("Capture")) else { return "Das ist keine Session: Es fehlt der Ordner „Capture“." }
+        if PhotosLibrary.contains(session) { return String(localized: "Das ist die Mediathek der Fotos-App. Ihre Dateien darf nur die Fotos-App selbst anfassen.") }
+        guard isDirectory(session.appendingPathComponent("Capture")) else { return String(localized: "Das ist keine Session: Es fehlt der Ordner „Capture“.") }
         if areas.contains(where: { Deleter.isSymlink(session.appendingPathComponent($0)) }) {
-            return "Ein Ordner dieser Session ist nur ein Verweis auf einen anderen Ort."
+            return String(localized: "Ein Ordner dieser Session ist nur ein Verweis auf einen anderen Ort.")
         }
-        if FileKinds.isInGreenSelection(real(session)) { return "Das ist schon eine grüne Auswahl." }
-        if FolderComparison.isInTrash(real(session).appendingPathComponent("x")) { return "Diese Session liegt in einem Papierkorb-Ordner." }
+        if FileKinds.isInGreenSelection(real(session)) { return String(localized: "Das ist schon eine grüne Auswahl.") }
+        if FolderComparison.isInTrash(real(session).appendingPathComponent("x")) { return String(localized: "Diese Session liegt in einem Papierkorb-Ordner.") }
         return nil
     }
 
@@ -244,41 +245,41 @@ public enum SessionCopy {
     /// Warum an dieses Ziel nicht kopiert werden kann, sonst nil
     public static func problem(destination: URL, session: URL) -> String? {
         if PhotosLibrary.contains(destination) || PhotosLibrary.contains(real(destination)) {
-            return "In die Mediathek der Fotos-App darf nur die Fotos-App selbst schreiben."
+            return String(localized: "In die Mediathek der Fotos-App darf nur die Fotos-App selbst schreiben.")
         }
         let parent = destination.deletingLastPathComponent()
-        guard parent.lastPathComponent == FileKinds.greenSelectionName else { return "Die Auswahl muss in einem Ordner „\(FileKinds.greenSelectionName)“ liegen." }
+        guard parent.lastPathComponent == FileKinds.greenSelectionName else { return String(localized: "Die Auswahl muss in einem Ordner „\(FileKinds.greenSelectionName)“ liegen.") }
         if Deleter.isSymlink(destination) || Deleter.isSymlink(parent) {
-            return "Der Zielordner ist nur ein Verweis auf einen anderen Ort."
+            return String(localized: "Der Zielordner ist nur ein Verweis auf einen anderen Ort.")
         }
         let dest = real(destination), comps = dest.pathComponents, src = real(session).pathComponents
-        guard !src.starts(with: comps) else { return "Das Ziel enthält die Session selbst." }
-        if FolderComparison.isInTrash(dest) { return "Das Ziel liegt in einem Papierkorb-Ordner." }
-        if comps.dropLast().contains(where: FileKinds.skippedDirNames.contains) { return "Diesen Ordner liest die App nicht ein. Bitte einen anderen wählen." }
+        guard !src.starts(with: comps) else { return String(localized: "Das Ziel enthält die Session selbst.") }
+        if FolderComparison.isInTrash(dest) { return String(localized: "Das Ziel liegt in einem Papierkorb-Ordner.") }
+        if comps.dropLast().contains(where: FileKinds.skippedDirNames.contains) { return String(localized: "Diesen Ordner liest die App nicht ein. Bitte einen anderen wählen.") }
         if comps.starts(with: src), comps[src.count] != FileKinds.greenSelectionName {
-            return "Innerhalb der Session geht nur der Ordner „\(FileKinds.greenSelectionName)“."
+            return String(localized: "Innerhalb der Session geht nur der Ordner „\(FileKinds.greenSelectionName)“.")
         }
         // Nicht in die Arbeitsordner irgendeiner anderen Session
         for i in comps.indices.dropFirst(2) where i < comps.count - 1 {
             let above = URL(fileURLWithPath: NSString.path(withComponents: Array(comps[..<i])))
             if (areas.contains(comps[i]) && isDirectory(above.appendingPathComponent("Capture")))
                 || Erweiterungen.istBegleitordner(above.appendingPathComponent(comps[i])) {
-                return "Das Ziel liegt im Ordner „\(comps[i])“ einer Session."
+                return String(localized: "Das Ziel liegt im Ordner „\(comps[i])“ einer Session.")
             }
         }
         // Nur `_Gruen_Auswahl` selbst wird angelegt, der gewählte Ort muss da sein
         let place = !exists(parent) ? parent.deletingLastPathComponent() : parent
-        guard isDirectory(place) else { return "Der Zielordner „\(place.lastPathComponent)“ ist nicht vorhanden." }
-        guard access(place.path, W_OK) == 0 else { return "In „\(place.lastPathComponent)“ darf die App nichts anlegen." }
+        guard isDirectory(place) else { return String(localized: "Der Zielordner „\(place.lastPathComponent)“ ist nicht vorhanden.") }
+        guard access(place.path, W_OK) == 0 else { return String(localized: "In „\(place.lastPathComponent)“ darf die App nichts anlegen.") }
         guard exists(destination) else { return nil }
-        guard isDirectory(destination), access(destination.path, W_OK) == 0 else { return "„\(destination.lastPathComponent)“ gibt es schon und lässt sich nicht ergänzen." }
+        guard isDirectory(destination), access(destination.path, W_OK) == 0 else { return String(localized: "„\(destination.lastPathComponent)“ gibt es schon und lässt sich nicht ergänzen.") }
         for a in areas {
             let u = destination.appendingPathComponent(a)
-            if exists(u), !isDirectory(u) || Deleter.isSymlink(u) { return "„\(a)“ in der vorhandenen Auswahl ist kein normaler Ordner." }
+            if exists(u), !isDirectory(u) || Deleter.isSymlink(u) { return String(localized: "„\(a)“ in der vorhandenen Auswahl ist kein normaler Ordner.") }
         }
         // In der eigenen Session ist die Herkunft klar, anderswo muss sie belegt sein
         if !comps.starts(with: src), origin(of: destination) != real(session).path {
-            return "„\(destination.lastPathComponent)“ gibt es dort schon und gehört nicht zu dieser Session."
+            return String(localized: "„\(destination.lastPathComponent)“ gibt es dort schon und gehört nicht zu dieser Session.")
         }
         return nil
     }
@@ -300,9 +301,14 @@ public enum SessionCopy {
     /// der Hauptdatei allein unvollständig.
     public static func sessionFileProblem(_ db: URL?) -> String? {
         let programm = Erweiterungen.sessiondatei?.programm
-        guard let db else { return "Diese Session hat keine eindeutige Session-Datei" + (programm.map { " von \($0)" } ?? "") + "." }
+        guard let db else {
+            return programm.map { String(localized: "Diese Session hat keine eindeutige Session-Datei von \($0).") }
+                ?? String(localized: "Diese Session hat keine eindeutige Session-Datei.")
+        }
         let pending = ["-wal", "-journal"].contains { (FileIdentity.size(URL(fileURLWithPath: db.path + $0)) ?? 0) > 0 }
-        return pending ? "Die Session ist gerade in \(programm ?? "einem Programm") geöffnet. Bitte dort schließen." : nil
+        guard pending else { return nil }
+        return programm.map { String(localized: "Die Session ist gerade in \($0) geöffnet. Bitte dort schließen.") }
+            ?? String(localized: "Die Session ist gerade in einem Programm geöffnet. Bitte dort schließen.")
     }
 
     // MARK: Planen
@@ -472,7 +478,7 @@ public enum SessionCopy {
                 if Erweiterungen.istVorschau(rel) { return nil }
                 guard let stamp = FolderComparison.Stamp(f.path) else {
                     if Deleter.isSymlink(f) { return nil }
-                    throw ToolError("„\(f.lastPathComponent)“ ist nicht lesbar. Bitte neu einlesen.")
+                    throw ToolError(String(localized: "„\(f.lastPathComponent)“ ist nicht lesbar. Bitte neu einlesen."))
                 }
                 return .init(source: f, relative: rel + [f.lastPathComponent], stamp: stamp)
             }
@@ -561,7 +567,7 @@ public enum SessionCopy {
                         beforePlacing: () throws -> Void) throws -> SessionCopyResult {
         let fm = FileManager.default
         if let p = problem(session: plan.session) ?? problem(destination: plan.destination, session: plan.session) ?? plan.blocker { throw ToolError(p) }
-        guard exists(plan.destination) == plan.destinationExists else { throw ToolError("Das Ziel hat sich seit der Vorschau geändert. Bitte neu öffnen.") }
+        guard exists(plan.destination) == plan.destinationExists else { throw ToolError(String(localized: "Das Ziel hat sich seit der Vorschau geändert. Bitte neu öffnen.")) }
         try verifyUnchanged(plan)
         let files = plan.files
         let bytes = files.reduce(0) { $0 + $1.stamp.size }
@@ -580,10 +586,10 @@ public enum SessionCopy {
         var done: Int64 = 0
         for (n, f) in files.enumerated() {
             try Task.checkCancellation()
-            progress(.init(text: "Kopiere Datei \(n + 1) von \(files.count) …", fraction: Double(done) / total))
+            progress(.init(text: String(localized: "Kopiere Datei \(n + 1) von \(files.count) …"), fraction: Double(done) / total))
             let copy = f.relative.reduce(staged) { $0.appendingPathComponent($1) }
             let name = f.source.lastPathComponent
-            func changed() -> ToolError { ToolError("„\(name)“ hat sich seit der Vorschau geändert. Bitte neu öffnen.") }
+            func changed() -> ToolError { ToolError(String(localized: "„\(name)“ hat sich seit der Vorschau geändert. Bitte neu öffnen.")) }
             // lstat: Ein inzwischen untergeschobener Symlink hat keinen Stamp
             guard FolderComparison.Stamp(f.source.path) == f.stamp, !CloudStorage.isPlaceholder(f.source) else { throw changed() }
             try fm.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -591,7 +597,7 @@ public enum SessionCopy {
             // Im Finder geschützte Dateien ließen sich sonst weder einsetzen noch aufräumen
             unlock(copy)
             removeACL(copy)
-            guard try FileIdentity.identical(f.source, copy) else { throw ToolError("„\(name)“ wurde nicht richtig kopiert.") }
+            guard try FileIdentity.identical(f.source, copy) else { throw ToolError(String(localized: "„\(name)“ wurde nicht richtig kopiert.")) }
             guard FolderComparison.Stamp(f.source.path) == f.stamp else { throw changed() }
             done += f.stamp.size
         }
@@ -599,7 +605,7 @@ public enum SessionCopy {
         try verifyUnchanged(plan)   // auch während des Kopierens kann etwas dazukommen
         try Task.checkCancellation()
         try beforePlacing()
-        progress(.init(text: "Stelle die Session fertig …", fraction: 1))
+        progress(.init(text: String(localized: "Stelle die Session fertig …"), fraction: 1))
 
         let marker = try JSONSerialization.data(withJSONObject: ["session": real(plan.session).path], options: [.sortedKeys, .withoutEscapingSlashes])
         if plan.destinationExists {
@@ -625,7 +631,7 @@ public enum SessionCopy {
             let fresh = try now.map { try paths.files(of: $0) } ?? []
             let new = Dictionary(fresh.map { ($0.relative.joined(separator: "/"), $0.stamp) }, uniquingKeysWith: { a, _ in a })
             guard old == new else {
-                throw ToolError("„\(item.set.displayName)“ hat sich seit der Vorschau geändert (Dateien dazugekommen oder verändert). Bitte neu öffnen.")
+                throw ToolError(String(localized: "„\(item.set.displayName)“ hat sich seit der Vorschau geändert (Dateien dazugekommen oder verändert). Bitte neu öffnen."))
             }
         }
     }
@@ -646,7 +652,7 @@ public enum SessionCopy {
                     }
                 }
                 guard isDirectory(dir), real(dir).pathComponents.starts(with: base) else {
-                    throw ToolError("„\(dir.lastPathComponent)“ in der vorhandenen Auswahl ist kein normaler Ordner.")
+                    throw ToolError(String(localized: "„\(dir.lastPathComponent)“ in der vorhandenen Auswahl ist kein normaler Ordner."))
                 }
             }
             for f in files {
@@ -667,8 +673,8 @@ public enum SessionCopy {
     private static func place(_ from: URL, at to: URL) throws {
         if renamex_np(from.path, to.path, UInt32(RENAME_EXCL)) == 0 { return }
         guard errno == ENOTSUP || errno == EINVAL else {
-            throw ToolError(errno == EEXIST ? "„\(to.lastPathComponent)“ gibt es am Ziel inzwischen schon. Es wurde nichts überschrieben."
-                            : "„\(to.lastPathComponent)“ konnte nicht angelegt werden: \(String(cString: strerror(errno)))")
+            throw ToolError(errno == EEXIST ? String(localized: "„\(to.lastPathComponent)“ gibt es am Ziel inzwischen schon. Es wurde nichts überschrieben.")
+                            : String(localized: "„\(to.lastPathComponent)“ konnte nicht angelegt werden: \(String(cString: strerror(errno)))"))
         }
         try FileManager.default.moveItem(at: from, to: to)
     }

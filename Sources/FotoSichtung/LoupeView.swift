@@ -98,11 +98,11 @@ private struct LoupeControls: View {
             HStack(spacing: Theme.s3) {
                 StarsView(rating: set.rating) { n in lib.rate(n) }.font(.title3)
                 if set.rating == 1 {
-                    TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                    TagCapsule(text: String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, filled: true)
                 }
                 if let p = lib.proposals[set.id] {
                     ProposalBadge(proposal: p)
-                    Text(p.original.map { "Original: \(URL(fileURLWithPath: $0).lastPathComponent)" } ?? p.reason)
+                    Text(p.original.map { String(localized: "Original: \(URL(fileURLWithPath: $0).lastPathComponent)") } ?? p.reason)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         .help("\(p.why), \(p.foundBy)")
                     if p.stars != 1 {
@@ -133,9 +133,9 @@ private struct LoupeControls: View {
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
                 .help(sizeHelp(set))
             HStack(spacing: Theme.s2) {
-                if showPathBar { icon("doc.on.doc", "Pfad in die Zwischenablage kopieren") { lib.copyPath(for: set) } }
-                icon("folder", "Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([set.primary]) }
-                icon("info.circle", "Informationen zum Foto (⌘I)") { lib.inspect(set) }
+                if showPathBar { icon("doc.on.doc", String(localized: "Pfad in die Zwischenablage kopieren")) { lib.copyPath(for: set) } }
+                icon("folder", String(localized: "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([set.primary]) }
+                icon("info.circle", String(localized: "Informationen zum Foto (⌘I)")) { lib.inspect(set) }
             }
             .fixedSize()
         }
@@ -158,7 +158,7 @@ private struct LoupeControls: View {
                 Label(lib.playing ? "Anhalten" : set.isLivePhoto ? "Live-Clip" : "Abspielen",
                       systemImage: lib.playing ? "stop.fill" : set.isLivePhoto ? "livephoto.play" : "play.fill")
             }
-            .help("\(lib.playing ? "Anhalten" : "Abspielen") (P): \(video.lastPathComponent)")
+            .help(lib.playing ? "Anhalten (P): \(video.lastPathComponent)" : "Abspielen (P): \(video.lastPathComponent)")
         }
     }
 }
