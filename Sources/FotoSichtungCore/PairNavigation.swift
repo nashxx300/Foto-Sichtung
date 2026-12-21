@@ -1,0 +1,56 @@
+import Foundation
+
+/// Reihenfolge und Tastatur-Navigation der Ansicht „Nebeneinander“: je Gruppe eine Zeile mit
+/// Original und Kopien. Enthält nur Ids, die in der aktuellen Ansicht liegen (nur die lassen sich
+/// per Taste bewerten).
+public struct PairNavigation: Equatable, Sendable {
+    public struct Row: Equatable, Sendable {
+        public let original: String?
+        public let copies: [String]
+        public var ids: [String] { (original.map { [$0] } ?? []) + copies }
+
+        public init(original: String?, copies: [String]) {
+            self.original = original
+            self.copies = copies
+        }
+    }
+
+    public let rows: [Row]
+    public var ids: [String] { rows.flatMap(\.ids) }
+
+    public init(rows: [Row]) { self.rows = rows.filter { !$0.ids.isEmpty } }
+
+    /// Aktive Karte: die bisherige, falls sie hier vorkommt, sonst die erste Kopie (nie ungefragt
+    /// ein Original, solange es eine Kopie gibt)
+    public func entry(_ current: String?) -> String? {
+        if let current, ids.contains(current) { return current }
+        return rows.lazy.flatMap(\.copies).first ?? ids.first
+    }
+
+    /// ← / →: nächste Karte, über Gruppengrenzen hinweg
+    public func step(from current: String?, by delta: Int) -> String? {
+        let all = ids
+        guard let current, let i = all.firstIndex(of: current) else { return entry(current) }
+        return all[min(max(i + delta, 0), all.count - 1)]
+    }
+
+    /// ↑ / ↓: gleiche Spalte in der vorigen/nächsten Gruppe
+    public func stepRow(from current: String?, by delta: Int) -> String? {
+        guard let current, let r = rows.firstIndex(where: { $0.ids.contains(current) }) else { return entry(current) }
+        let target = min(max(r + delta, 0), rows.count - 1)
+        guard target != r else { return current }
+        if rows[r].original == current { return rows[target].original ?? rows[target].ids.first }
+        let col = rows[r].copies.firstIndex(of: current) ?? 0
+        let copies = rows[target].copies
+        return copies.isEmpty ? rows[target].ids.first : copies[min(col, copies.count - 1)]
+    }
+
+    /// Automatisches Weiterspringen nach einer Bewertung: nur auf Kopien, damit wiederholtes X nie
+    /// auf einem Original landet. nil = keine weitere Kopie.
+    public func nextCopy(after current: String) -> String? {
+        let all = ids
+        guard let i = all.firstIndex(of: current) else { return nil }
+        let copies = Set(rows.flatMap(\.copies))
+        return all[(i + 1)...].first { copies.contains($0) }
+    }
+}

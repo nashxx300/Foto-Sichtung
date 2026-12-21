@@ -1,0 +1,398 @@
+import FotoSichtungCore
+import SwiftUI
+
+/// Zustand von „Serienaufnahmen“. Woran eine Serie erkannt wird, steht in `BurstSeries`.
+@MainActor @Observable
+final class SeriesModel {
+    private(set) var series: [BurstSeries] = [] { didSet { sortIntoSessions() } }
+    /// Serien einer Session (oder eines Ordners), in der Reihenfolge der Aufnahme
+    struct Session: Identifiable { let id: String, name: String; var series: [BurstSeries] }
+    private(set) var sessions: [Session] = []
+    /// Nur diese Session zeigen, nil = alle
+    var sessionID: String? { didSet { if sessionID != oldValue { openID = nil } } }
+    /// Durchgesehene Serien ausblenden
+    var onlyOpen = false
+    @ObservationIgnored private var rootPath = "/"
+    /// Aufnahmedaten sind gelesen, `series` gilt
+    private(set) var searched = false
+    private(set) var progress: (done: Int, total: Int)?
+    private(set) var problem: String?
+    private(set) var cloudOnly = 0
+    /// Zählt Änderungen für `Library.cached`
+    private(set) var version = 0
+    /// Auf dem Netzlaufwerk für diesen Ordner gewünscht - dann auch nach jedem Neu-Einlesen
+    @ObservationIgnored var requested = false
+
+    /// Höchstens so viele Sekunden zwischen zwei Fotos einer Serie
+    var gap: Double = UserDefaults.standard.object(forKey: "seriesGap") as? Double ?? BurstSeries.defaultGap {
+        didSet {
+            UserDefaults.standard.set(gap, forKey: "seriesGap")
+            if gap != oldValue { regroup() }
+        }
+    }
+
+    /// Geöffnete Serie, nil = Kacheln
+    var openID: String?
+    /// Gezeigtes Foto der geöffneten Serie (Id der Auslösung)
+    var cursor: String?
+    var notice: String?
+    private(set) var working = false
+    /// Was bleiben soll, je Serie (Ids der Auslösungen) - geschrieben wird erst mit „Rest aussortieren“
+    private var marks: [String: Set<String>] = [:]
+    /// Von Hand als „kein Stapel“ freigegeben
+    private var unlocked = Set<String>()
+    /// Woran schon gearbeitet wurde (Set-Id -> Grund)
+    private var work: [String: String] = [:]
+    /// Angesehen und behalten - damit eine Serie nach dem Neustart nicht wieder als offen gilt
+    private var decided = SeriesModel.loadDecided()
+
+    @ObservationIgnored private var entries: [String: BurstSeries.Entry] = [:]
+    @ObservationIgnored private var sets: [PhotoSet] = []
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var generation = 0
+    /// Zuletzt erledigte Serie: ⌘Z führt dorthin zurück
+    @ObservationIgnored private var last: (id: String, marks: Set<String>)?
+
+    /// Was gerade durchgesehen wird: eine Session oder alles
+    var listed: [BurstSeries] { sessions.first { $0.id == sessionID }?.series ?? series }
+
+    private func sortIntoSessions() {
+        var order: [String] = [], groups: [String: [BurstSeries]] = [:]
+        for s in series {
+            let dir = URL(fileURLWithPath: s.id).deletingLastPathComponent().pathComponents
+            // „…/Session/Capture/24-04-11“ gehört zur Session
+            let path = NSString.path(withComponents: Array(dir[..<(dir.lastIndex { ["Capture", "Selects"].contains($0) } ?? dir.count)]))
+            if groups[path] == nil { order.append(path) }
+            groups[path, default: []].append(s)
+        }
+        sessions = order.map { path in
+            let inside = path.hasPrefix(rootPath + "/") ? String(path.dropFirst(rootPath.count + 1)) : URL(fileURLWithPath: path).lastPathComponent
+            return Session(id: path, name: inside, series: groups[path] ?? [])
+        }
+        if let id = sessionID, groups[id] == nil { sessionID = nil }
+    }
+
+    /// Vor dem Öffnen: ist links ein Ordner einer Session gewählt, nur deren Serien zeigen
+    func preselect(folder: URL?) {
+        guard let path = folder?.standardizedFileURL.path else { sessionID = nil; return }
+        sessionID = sessions.first { session in
+            let own = URL(fileURLWithPath: session.id).standardizedFileURL.path
+            return path == own || path.hasPrefix(own + "/")
+        }?.id
+    }
+
+    var current: BurstSeries? { openID.flatMap { id in series.first { $0.id == id } } }
+
+    // MARK: Suchen
+
+    func start(lib: Library) {
+        cancel()
+        problem = nil
+        let mine = generation
+        sets = lib.sets
+        let snapshot = sets, inMemory = entries
+        // Set-Ids sind Pfade wie beim Einlesen, also mit dem Hauptordner so, wie er geöffnet wurde
+        rootPath = lib.root?.path ?? "/"
+        progress = (0, 0)
+        // Nur die Hälfte der Kerne: es läuft nebenbei. Auf dem Netzlaufwerk wartet man nur auf das Lesen
+        let parallel = lib.rootIsLocal ? max(ProcessInfo.processInfo.activeProcessorCount / 2, 2) : 4
+        task = Task {
+            do {
+                let stored = inMemory.isEmpty ? await Task.detached { Self.store.load() }.value : [:]
+                let known = inMemory.isEmpty ? stored : inMemory
+                guard generation == mine else { return }
+                let r = try await BurstSeries.read(snapshot, known: known, parallel: parallel) { done, total in
+                    guard done % 50 == 0 || done == total else { return }
+                    Task { @MainActor in if self.generation == mine, self.progress != nil { self.progress = (done, total) } }
+                }
+                guard generation == mine else { return }
+                entries = r.entries
+                if r.fresh > 0 {
+                    Task.detached(priority: .background) { Self.store.save(r.entries, known: inMemory.isEmpty ? stored : Self.store.load()) }
+                }
+                cloudOnly = r.cloudOnly
+                await group(mine)
+                guard generation == mine else { return }
+                searched = true
+                progress = nil
+            } catch {
+                guard generation == mine else { return }
+                progress = nil
+                if !(error is CancellationError) { problem = error.localizedDescription }
+            }
+        }
+    }
+
+    func cancel() {
+        generation += 1
+        task?.cancel()
+        task = nil
+        progress = nil
+    }
+
+    /// Anderer Ordner
+    func reset() {
+        cancel()
+        sessionID = nil
+        onlyOpen = false
+        series = []
+        searched = false
+        requested = false
+        problem = nil
+        cloudOnly = 0
+        openID = nil
+        cursor = nil
+        notice = nil
+        marks = [:]
+        unlocked = []
+        work = [:]
+        entries = [:]
+        sets = []
+        last = nil
+        version += 1
+    }
+
+    /// Anderer Abstand: nur neu gruppieren, die Aufnahmedaten sind schon da
+    private func regroup() {
+        guard searched, progress == nil else { return }
+        let mine = generation
+        Task { await group(mine) }
+    }
+
+    private func group(_ mine: Int) async {
+        let sets = sets, info = entries.compactMapValues(\.info), gap = gap
+        let (found, work) = await Task.detached { () -> ([BurstSeries], [String: String]) in
+            let candidates = sets.filter { info[$0.id] != nil }
+            let found = BurstSeries.find(in: candidates, info: info, gap: gap, stacks: Deleter.stacks(near: candidates))
+            return (found, BurstSeries.work(in: found, sets: Dictionary(candidates.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })))
+        }.value
+        // Inzwischen anderer Ordner, neu eingelesen oder schon wieder ein anderer Abstand
+        guard generation == mine, gap == self.gap else { return }
+        series = found
+        self.work = work
+        version += 1
+        if openID != nil, current == nil { openID = nil }
+        if let c = current, !c.shots.contains(where: { $0.id == cursor }) { cursor = c.shots.first?.id }
+    }
+
+    /// Gelöschte Fotos entfernen
+    func sync(with lib: Library) {
+        sets.removeAll { lib.loaded($0.id) == nil }
+        let position = openID.flatMap { id in series.firstIndex { $0.id == id } }
+        series = series.compactMap { s in
+            var s = s
+            s.shots = s.shots.compactMap { shot in
+                var shot = shot
+                shot.ids.removeAll { lib.loaded($0) == nil }
+                return shot.ids.isEmpty ? nil : shot
+            }
+            return s.shots.count >= BurstSeries.minShots ? s : nil
+        }
+        version += 1
+        if position != nil, current == nil { openID = nil }
+    }
+
+    // MARK: Zustand einer Serie
+
+    static func isRejected(_ s: PhotoSet) -> Bool { s.rating == 1 || s.rating == -1 }
+
+    func isRejected(_ shot: BurstSeries.Shot, lib: Library) -> Bool {
+        shot.ids.allSatisfy { lib.loaded($0).map(Self.isRejected) ?? true }
+    }
+
+    /// Warum ein Foto von selbst bleibt (mehr Sterne als andere der Serie, grün, bearbeitet), sonst nil
+    func reasonToKeep(_ shot: BurstSeries.Shot, lowest: Int, lib: Library) -> String? {
+        for id in shot.ids {
+            guard let s = lib.loaded(id), !Self.isRejected(s) else { continue }
+            if BurstSeries.standsOut(s.rating, lowest: lowest) { return "mehr Sterne als andere" }
+            if s.isGreen { return "grün markiert" }
+            if let w = work[id] { return w }
+        }
+        return nil
+    }
+
+    /// Wenigste Sterne unter den nicht aussortierten Fotos der Serie
+    func lowestRating(_ s: BurstSeries, lib: Library) -> Int {
+        s.ids.compactMap(lib.loaded).filter { !Self.isRejected($0) }.map { $0.rating ?? 0 }.min() ?? 0
+    }
+
+    func survivors(_ s: BurstSeries, lib: Library) -> [BurstSeries.Shot] { s.shots.filter { !isRejected($0, lib: lib) } }
+
+    /// Alles, was noch da ist, wurde angesehen und behalten
+    func isDone(_ s: BurstSeries, lib: Library) -> Bool {
+        survivors(s, lib: lib).allSatisfy { $0.ids.contains(where: decided.contains) }
+    }
+
+    func lock(_ s: BurstSeries) -> String? { unlocked.contains(s.id) ? nil : s.stack }
+    func unlock(_ s: BurstSeries) { unlocked.insert(s.id) }
+
+    func kept(_ s: BurstSeries, lib: Library) -> Set<String> {
+        if let m = marks[s.id] { return m }
+        let left = survivors(s, lib: lib), lowest = lowestRating(s, lib: lib)
+        return Set((isDone(s, lib: lib) ? left : left.filter { reasonToKeep($0, lowest: lowest, lib: lib) != nil }).map(\.id))
+    }
+
+    func toggle(_ shot: String, in s: BurstSeries, lib: Library, keep: Bool? = nil) {
+        guard !working else { return }
+        var m = kept(s, lib: lib)
+        if keep ?? !m.contains(shot) { m.insert(shot) } else { m.remove(shot) }
+        marks[s.id] = m
+        notice = nil
+    }
+
+    // MARK: Blättern
+
+    func open(_ s: BurstSeries, lib: Library) {
+        notice = nil
+        openID = s.id
+        cursor = (survivors(s, lib: lib).first ?? s.shots.first)?.id
+    }
+
+    func step(_ delta: Int) {
+        guard let s = current, let i = s.shots.firstIndex(where: { $0.id == cursor }), s.shots.indices.contains(i + delta) else { return }
+        cursor = s.shots[i + delta].id
+    }
+
+    func neighbour(_ delta: Int) -> BurstSeries? {
+        let list = listed
+        guard let i = list.firstIndex(where: { $0.id == openID }), list.indices.contains(i + delta) else { return nil }
+        return list[i + delta]
+    }
+
+    /// Nächste offene Serie nach dieser, sonst die erste offene davor; keine mehr = zurück zu den Kacheln
+    private func openNext(after s: BurstSeries, lib: Library) {
+        let list = listed
+        let i = list.firstIndex { $0.id == s.id } ?? 0
+        let order = list.dropFirst(i + 1) + list.prefix(i)
+        let text = notice
+        if let next = order.first(where: { !isDone($0, lib: lib) }) { open(next, lib: lib) } else { openID = nil }
+        notice = text
+    }
+
+    // MARK: Entscheiden
+
+    /// Markierte behalten, alle anderen dieser Serie aussortieren
+    func rejectRest(lib: Library) async {
+        guard !working, let s = current, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning else { return }
+        guard lock(s) == nil else { notice = "Gesperrt: Das ist vielleicht ein Stapel. Mit „Kein Stapel“ gibst du die Serie frei."; return }
+        let keep = kept(s, lib: lib)
+        guard !keep.isEmpty else { notice = "Markiere zuerst mit V, was bleiben soll."; return }
+        guard keep.count < s.shots.count else { notice = "Es sind alle markiert. Sollen alle bleiben, klicke auf „Zusammen behalten“."; return }
+        working = true
+        defer { working = false }
+        // Offene Bewertungen abwarten, dann direkt vor dem Aussortieren nachsehen, was wirklich auf der Platte steht
+        await lib.ratingsWritten()
+        let staying = s.shots.filter { keep.contains($0.id) }.flatMap(\.ids).compactMap(lib.loaded)
+        let going = s.shots.filter { !keep.contains($0.id) }.flatMap(\.ids).compactMap(lib.loaded)
+        let (safe, starred) = await Task.detached { () -> (Bool, Set<String>) in
+            (staying.contains { FileManager.default.fileExists(atPath: $0.primary.path) },
+             Set(going.filter { (FolderComparison.withFreshRating($0).rating ?? 0) > max($0.rating ?? 0, 1) }.map(\.id)))
+        }.value
+        guard lib.seriesOpen, openID == s.id, !lib.isScanning else { return }
+        guard safe else { notice = "Nichts aussortiert: Die Fotos, die bleiben sollen, sind nicht mehr da. Bitte neu einlesen."; return }
+        let rejected = going.filter { !starred.contains($0.id) && !Self.isRejected($0) }
+        lib.grouped("Serie aussortiert") {
+            for x in staying where Self.isRejected(x) { lib.write(0, to: x.id) }
+            for x in rejected { lib.write(1, to: x.id) }
+        }
+        remember(staying.map(\.id))
+        last = (s.id, keep)
+        marks[s.id] = nil
+        notice = "\(MediaCount.text(rejected)) aussortiert, \(keep.count) behalten. Rückgängig mit ⌘Z."
+            + (starred.isEmpty ? "" : " \(starred.count) übersprungen, weil sie inzwischen mehr Sterne haben.")
+        if starred.isEmpty { openNext(after: s, lib: lib) }
+    }
+
+    /// Stapel oder Serie, aus der nichts weg soll
+    func keepAll(lib: Library) {
+        guard !working, let s = current, lib.sessionCopy == nil else { return }
+        remember(survivors(s, lib: lib).flatMap(\.ids))
+        marks[s.id] = nil
+        last = nil
+        notice = "Serie mit \(s.shots.count) Fotos bleibt zusammen."
+        openNext(after: s, lib: lib)
+    }
+
+    /// Erledigte Serie noch einmal ansehen
+    func reopen(_ s: BurstSeries, lib: Library) {
+        marks[s.id] = kept(s, lib: lib)
+        decided.subtract(s.ids)
+        saveDecided()
+        version += 1
+    }
+
+    /// Nach ⌘Z zurück zu der Serie, die es betrifft
+    func undone(lib: Library) {
+        version += 1
+        notice = lib.notice
+        guard let l = last, let s = series.first(where: { $0.id == l.id }), !isDone(s, lib: lib) else { return }
+        last = nil
+        marks[s.id] = l.marks
+        open(s, lib: lib)
+        notice = lib.notice
+    }
+
+    /// Hier aussortiert, und aus derselben Serie bleibt mindestens ein Foto
+    func rejected(lib: Library) -> [PhotoSet] {
+        series.filter { !survivors($0, lib: lib).isEmpty }.flatMap(\.ids).compactMap(lib.loaded).filter { $0.rating == 1 }
+    }
+
+    // MARK: Merken
+
+    /// Aufnahmedaten: darf jederzeit gelöscht werden, dann liest die App sie neu
+    private nonisolated static let store = BurstSeries.Store(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Foto-Sichtung/aufnahmedaten.plist"))
+
+    private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Foto-Sichtung/serien.json")
+
+    private static func loadDecided() -> Set<String> {
+        (try? JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: file))) ?? []
+    }
+
+    private func remember(_ ids: [String]) {
+        decided.formUnion(ids)
+        saveDecided()
+        version += 1
+    }
+
+    /// Nur eine Merkhilfe: Geht das Speichern schief, gelten die Serien nach dem Neustart wieder als offen
+    private func saveDecided() {
+        try? FileManager.default.createDirectory(at: Self.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(decided).write(to: Self.file, options: .atomic)
+    }
+}
+
+extension Library {
+    /// Offene Serien für Kachel und Seitenleiste
+    struct SeriesTotal { var series = 0, photos = 0, bytes: Int64 = 0 }
+
+    var openSeries: SeriesTotal {
+        cached("series", contentVersion + ratingVersion + series.version) {
+            var t = SeriesTotal()
+            for s in series.series where !series.isDone(s, lib: self) {
+                t.series += 1
+                t.photos += s.shots.count
+                t.bytes += s.ids.reduce(0) { $0 + (loaded($1)?.totalSize ?? 0) }
+            }
+            return t
+        }
+    }
+
+    func searchSeries() {
+        guard !isScanning, !rootIsGreenSelection, sessionCopy == nil else { return }
+        series.requested = true
+        series.start(lib: self)
+    }
+
+    func openSeriesView() {
+        guard series.searched, folderCompare == nil, !qualityOpen, sessionCopy == nil, !isBusy else { return }
+        loupeOpen = false
+        comparisonID = nil
+        deleteSummary = nil
+        series.openID = nil
+        series.notice = nil
+        series.preselect(folder: showOverview ? nil : selectedFolderURL)
+        seriesOpen = true
+    }
+}

@@ -1,0 +1,296 @@
+import AppKit
+import AVKit
+import FotoSichtungCore
+import SwiftUI
+
+/// Startseite eines Ordners: was belegt den Platz, und wo fange ich an?
+struct OverviewView: View {
+    @Environment(Library.self) private var lib
+    @State private var disk: DiskSpace?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.s5) {
+                if lib.isScanning && lib.sets.isEmpty {
+                    VStack(spacing: Theme.s3) {
+                        ProgressView()
+                        Text("Schaue nach, was hier Platz belegt … \(lib.scannedDirs) Ordner").monospacedDigit()
+                        if !lib.rootIsLocal {
+                            Text("Auf Netzlaufwerken dauert das etwas länger.").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 320)
+                } else {
+                    content(lib.overview)
+                }
+            }
+            .padding(Theme.s5)
+            .frame(maxWidth: 1100)
+            .frame(maxWidth: .infinity)
+        }
+        // Nach dem Löschen und bei jedem Ordnerwechsel neu messen; beim Zurückkommen (Papierkorb geleert) auch
+        .task(id: "\(lib.root?.path ?? "")#\(lib.deleteCounter)") { await measure() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await measure() } }
+    }
+
+    private func measure() async {
+        guard let root = lib.root else { return }
+        disk = await Task.detached { DiskSpace(of: URL(fileURLWithPath: root.path)) }.value
+    }
+
+    @ViewBuilder private func content(_ o: SpaceOverview) -> some View {
+        HStack(alignment: .top, spacing: Theme.s5) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Platz schaffen").font(.largeTitle.bold())
+                Text("„\(lib.root?.lastPathComponent ?? "")“: \(lib.folderCountText) · \(formatBytes(o.total.bytes))")
+                    .font(.title3).foregroundStyle(.secondary)
+                if let text = lib.excludedText { Label(text, systemImage: "folder.badge.minus").font(.callout).foregroundStyle(.secondary) }
+            }
+            Spacer(minLength: 0)
+            if let disk { DiskBar(disk: disk).frame(width: 300) }
+        }
+
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: Theme.s4)], spacing: Theme.s4) {
+            SpaceTile(title: "Große Videos", systemImage: "video.fill", tint: Theme.video, total: o.largeVideos, unit: ("Video", "Videos"),
+                      detail: "Ab \(Int(SpaceOverview.largeVideoMB)) MB. Meist bringt das Löschen hier am meisten.",
+                      empty: "Keine Videos ab \(Int(SpaceOverview.largeVideoMB)) MB.", button: "Ansehen") { lib.show(.largeVideos) }
+            SpaceTile(title: "Doppelte Fotos", systemImage: "doc.on.doc.fill", tint: Theme.proposal, total: o.copies, unit: ("Kopie", "Kopien"),
+                      detail: "Fotos und Videos, die es mehrfach gibt. Das Original bleibt.",
+                      empty: lib.renamedSearch == .finished ? "Keine Kopien gefunden." : "Keine Kopien mit ähnlichem Namen gefunden.",
+                      button: "Prüfen", progress: renamedProgress) { lib.show(.copies) }
+            if !lib.rootIsGreenSelection {
+                seriesTile
+                qualityTile
+            }
+            screenshotTile(o)
+            SpaceTile(title: "Aussortiert", systemImage: "trash.fill", tint: Theme.reject, total: o.rejected, unit: ("Foto oder Video", "Fotos und Videos"),
+                      detail: "Schon aussortiert, aber noch nicht gelöscht.",
+                      empty: "Noch nichts aussortiert.", button: "Ansehen und löschen") { lib.show(.rejected) }
+        }
+
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            if !lib.rootIsLocal, !lib.isScanning, lib.renamedSearch == .waiting {
+                HStack {
+                    HintRow(systemImage: "doc.on.doc", tint: Theme.proposal,
+                            text: "Kopien mit ganz anderem Namen sind hier noch nicht gesucht. Auf dem Netzlaufwerk dauert das länger.")
+                    Button("Danach suchen") { lib.searchRenamedCopies() }.disabled(lib.isBusy)
+                }
+            }
+            if let cloud = lib.rootCloud {
+                HintRow(systemImage: "icloud", tint: .orange,
+                        text: "Dieser Ordner liegt in \(cloud.name). Was du hier löschst, verschwindet auf allen deinen Geräten.")
+            }
+            if let library = lib.photosLibraries.first {
+                HStack {
+                    HintRow(systemImage: "photo.stack", tint: Theme.original,
+                            text: "Die Bilder aus der Fotos-App sind hier nicht mitgezählt. Räume sie direkt dort auf.")
+                    Button("Fotos-App öffnen") { NSWorkspace.shared.open(library) }
+                }
+            }
+        }
+
+        HStack(spacing: Theme.s3) {
+            Button { lib.show(.everything) } label: { Label("Alle Fotos ansehen", systemImage: "square.grid.3x3") }
+            Button { lib.openFolderCompare() } label: { Label("Zwei Ordner vergleichen …", systemImage: "arrow.left.arrow.right.square") }
+        }
+        .controlSize(.large)
+
+        Text("Gelöscht wird nie etwas ohne Rückfrage. Platz wird erst frei, wenn du danach den Papierkorb leerst.")
+            .font(.callout).foregroundStyle(.secondary)
+    }
+
+    private var renamedProgress: String? {
+        guard case let .running(done, total) = lib.renamedSearch else { return nil }
+        return total == 0 ? "Suche auch anders benannte …" : "Suche auch anders benannte … \(done) von \(total)"
+    }
+
+    @ViewBuilder private var seriesTile: some View {
+        let m = lib.series
+        let open = lib.openSeries
+        let waiting = !m.searched && m.progress == nil
+        SpaceTile(title: "Serienaufnahmen", systemImage: "square.stack.3d.down.right.fill", tint: Theme.series,
+                  total: StorageTotal(count: open.series, bytes: open.bytes), unit: ("Serie · \(open.photos) Fotos", "Serien · \(open.photos) Fotos"),
+                  detail: "Viele ähnliche Fotos kurz hintereinander. Such dir die besten aus. Die Größe gilt für alle zusammen.",
+                  empty: m.problem ?? (waiting ? (lib.rootIsLocal ? "Noch nicht gesucht." : "Auf dem Netzlaufwerk dauert die Suche länger.")
+                                       : m.series.isEmpty ? "Keine Serien gefunden." : "Alle Serien durchgesehen."),
+                  button: waiting ? "Suchen" : "Ansehen",
+                  enabledWhenEmpty: !lib.isScanning && !lib.isBusy && (waiting || m.searched),
+                  progress: m.progress.map { $0.total == 0 ? "Suche …" : "Suche … \($0.done) von \($0.total)" }) {
+            if waiting { lib.searchSeries() } else { lib.openSeriesView() }
+        }
+    }
+
+    @ViewBuilder private var qualityTile: some View {
+        let m = lib.quality
+        let progress = m?.progress
+        let hasGroups = m?.result.map { !$0.groups.isEmpty } ?? false
+        SpaceTile(title: "Gleiches Foto, andere Qualität", systemImage: "photo.on.rectangle", tint: Theme.original,
+                  total: m?.open ?? StorageTotal(), unit: ("überzählige Fassung", "überzählige Fassungen"),
+                  detail: "Verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp. Das beste bleibt.",
+                  empty: m?.problem ?? (m?.result == nil ? (lib.rootIsLocal ? "Noch nicht gesucht." : "Noch nicht gesucht. Auf dem Netzlaufwerk dauert es lange.")
+                                        : hasGroups ? "Nichts mehr offen." : "Nichts gefunden."),
+                  button: progress != nil ? "Abbrechen" : hasGroups ? "Prüfen" : m?.result == nil ? "Suchen" : "Neu suchen",
+                  enabledWhenEmpty: !lib.isScanning && !lib.isBusy,
+                  progress: progress.map { "Vergleiche … \($0.done) von \($0.total)" }) {
+            if progress != nil { m?.cancel() } else if hasGroups { lib.openQuality() } else { lib.searchQuality() }
+        }
+    }
+
+    @ViewBuilder private func screenshotTile(_ o: SpaceOverview) -> some View {
+        let waiting = !lib.rootIsLocal && !lib.screenshotsRequested && o.screenshots.count == 0
+        SpaceTile(title: "Bildschirmfotos", systemImage: "camera.viewfinder", tint: .teal, total: o.screenshots,
+                  unit: ("Bildschirmfoto", "Bildschirmfotos"),
+                  detail: "Oft nur kurz gebraucht und dann vergessen.",
+                  empty: waiting ? "Auf dem Netzlaufwerk dauert die Suche länger." : "Keine Bildschirmfotos gefunden.",
+                  button: waiting ? "Suchen" : "Ansehen", enabledWhenEmpty: waiting,
+                  progress: lib.isAnalyzingScreenshots ? "Suche … \(lib.screenshotProgress.done) von \(lib.screenshotProgress.total)" : nil) {
+            if waiting { lib.screenshotsRequested = true } else { lib.show(.screenshots) }
+        }
+    }
+}
+
+private struct SpaceTile: View {
+    let title: String
+    let systemImage: String
+    let tint: Color
+    let total: StorageTotal
+    let unit: (one: String, many: String)
+    let detail: String
+    let empty: String
+    let button: String
+    var enabledWhenEmpty = false
+    var progress: String?
+    let action: () -> Void
+
+    var body: some View {
+        let isEmpty = total.count == 0
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            HStack(spacing: Theme.s2) {
+                Image(systemName: systemImage).foregroundStyle(tint).frame(width: 24)
+                Text(title).font(.headline)
+                Spacer(minLength: 0)
+            }
+            Text(isEmpty ? "–" : formatBytes(total.bytes))
+                .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(isEmpty ? Color.secondary : Color.primary)
+            Text(progress ?? (isEmpty ? empty : "\(total.count) \(total.count == 1 ? unit.one : unit.many)"))
+                .font(.callout).monospacedDigit()
+            Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button(action: action) { Text(button).frame(maxWidth: .infinity) }
+                .controlSize(.large)
+                .disabled(isEmpty && !enabledWhenEmpty)
+                .accessibilityLabel("\(title): \(button)")
+        }
+        .padding(Theme.s4)
+        .frame(maxWidth: .infinity, minHeight: 190, alignment: .leading)
+        .cardStyle(radius: Theme.radiusL, tint: isEmpty ? nil : tint)
+    }
+}
+
+/// „12 GB von 500 GB frei“ mit Balken
+struct DiskBar: View {
+    let disk: DiskSpace
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Label(disk.name, systemImage: "internaldrive").lineLimit(1)
+                Spacer()
+                Text("\(formatBytes(disk.free)) frei").fontWeight(.semibold).foregroundStyle(disk.isTight ? Theme.reject : Color.primary)
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.1))
+                    Capsule().fill(disk.isTight ? Theme.reject : Color.accentColor).frame(width: g.size.width * disk.usedFraction)
+                }
+            }
+            .frame(height: 8)
+            Text("von \(formatBytes(disk.total))" + (disk.isTight ? " · fast voll" : "")).font(.caption).foregroundStyle(.secondary)
+        }
+        .font(.callout).monospacedDigit()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Video in der Großansicht
+
+/// Video direkt in der App. Geladen wird erst beim Abspielen - sonst würde schon das Durchblättern Cloud-Dateien
+/// herunterladen und das NAS beschäftigen.
+struct VideoStage: View {
+    let url: URL
+    /// Standbild, solange nicht abgespielt wird
+    let poster: URL
+    @Binding var playing: Bool
+    @State private var player: AVPlayer?
+    @State private var unsupported = false
+
+    var body: some View {
+        ZStack {
+            if let player, playing {
+                PlayerView(player: player)
+            } else {
+                ThumbnailView(url: poster, size: Thumbnails.loupeSize)
+                if unsupported {
+                    VStack(spacing: Theme.s2) {
+                        Text("Dieses Videoformat kann die App nicht abspielen.")
+                        Button("Mit anderem Programm öffnen") { NSWorkspace.shared.open(url) }
+                    }
+                    .padding(Theme.s4).hudStyle()
+                } else {
+                    Button { playing = true } label: {
+                        Image(systemName: "play.circle.fill").font(.system(size: 72)).symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, .black.opacity(0.5))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Abspielen (P)")
+                    .accessibilityLabel("Video abspielen")
+                }
+            }
+        }
+        .onChange(of: playing, initial: true) { _, on in on ? start() : stop() }
+        .onDisappear { stop() }
+    }
+
+    private func start() {
+        guard player == nil else { return }
+        Task {
+            let asset = AVURLAsset(url: url)
+            let ok = (try? await asset.load(.isPlayable)) ?? false
+            // Inzwischen weitergeblättert oder angehalten
+            guard playing else { return }
+            guard ok else { unsupported = true; playing = false; return }
+            let p = AVPlayer(playerItem: AVPlayerItem(asset: asset))
+            player = p
+            p.play()
+        }
+    }
+
+    private func stop() {
+        player?.pause()
+        player = nil
+    }
+}
+
+/// AVPlayerView ohne Tastaturfokus: 1–5, X und Pfeiltasten gelten weiter dem Foto, nicht dem Player
+private struct PlayerView: NSViewRepresentable {
+    let player: AVPlayer
+
+    final class Quiet: AVPlayerView {
+        override var acceptsFirstResponder: Bool { false }
+    }
+
+    func makeNSView(context: Context) -> Quiet {
+        let v = Quiet()
+        v.controlsStyle = .inline
+        v.player = player
+        return v
+    }
+
+    func updateNSView(_ v: Quiet, context: Context) { if v.player !== player { v.player = player } }
+
+    static func dismantleNSView(_ v: Quiet, coordinator: ()) {
+        v.player?.pause()
+        v.player = nil
+    }
+}

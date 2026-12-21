@@ -1,0 +1,337 @@
+import SwiftUI
+import FotoSichtungCore
+
+/// Hilfe-Fenster für alle, die die App zum ersten Mal benutzen (Menü Hilfe, ⌘?)
+enum HelpTopic: String, CaseIterable, Identifiable {
+    case start = "Erste Schritte"
+    case rate = "Bewerten"
+    case filter = "Filtern & Suchen"
+    case view = "Großansicht & Info"
+    case cleanup = "Aufräumen & Löschen"
+    case compare = "Duplikate vergleichen"
+    case green = "Grüne Auswahl"
+    case proposals = "KI-Vorschläge"
+    case keys = "Tastenkürzel"
+    case faq = "Häufige Fragen"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .start: return "sparkles"
+        case .rate: return "star.fill"
+        case .filter: return "line.3.horizontal.decrease.circle"
+        case .view: return "photo"
+        case .cleanup: return "trash"
+        case .compare: return "square.split.2x1"
+        case .green: return "flag.fill"
+        case .proposals: return "wand.and.stars"
+        case .keys: return "keyboard"
+        case .faq: return "questionmark.circle"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .rate: return .yellow
+        case .cleanup: return Theme.reject
+        case .proposals: return Theme.proposal
+        case .compare: return Theme.original
+        case .green: return Theme.green
+        default: return .accentColor
+        }
+    }
+}
+
+struct HelpView: View {
+    static let windowID = "hilfe"
+    @State private var topic: HelpTopic? = .start
+
+    var body: some View {
+        NavigationSplitView {
+            List(HelpTopic.allCases.filter { $0 != .proposals || Library.hasQwen }, selection: $topic) { t in
+                Label { Text(t.rawValue) } icon: { Image(systemName: t.icon).foregroundStyle(t.tint) }
+                    .tag(t)
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+        } detail: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.s4) {
+                    if let topic {
+                        HStack(spacing: Theme.s3) {
+                            Image(systemName: topic.icon)
+                                .font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(topic.tint)
+                                .frame(width: 44, height: 44)
+                                .background(RoundedRectangle(cornerRadius: Theme.radiusM).fill(topic.tint.opacity(0.15)))
+                            Text(topic.rawValue).font(.largeTitle.bold())
+                        }
+                        content(for: topic)
+                    }
+                }
+                .padding(Theme.s5)
+                .frame(maxWidth: 720, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .frame(minWidth: 760, minHeight: 520)
+    }
+
+    @ViewBuilder
+    private func content(for topic: HelpTopic) -> some View {
+        switch topic {
+        case .start:
+            HelpText("Mit Foto-Sichtung gehst du schnell durch viele Fotos, vergibst Sterne und räumst danach die schlechten weg. Nichts wird sofort gelöscht – alles landet erst im Papierkorb.")
+            HelpSteps([
+                ("folder", "Ordner wählen", "Links unter „Orte“ zum Beispiel „Bilder“ anklicken, oder oben beim Ordnernamen auf „Wechseln …“ (⌘O). Ein Klick auf einen Unterordner zeigt nur dessen Fotos, der kleine Pfeil davor klappt ihn auf. Ordner ohne Häkchen bleiben außen vor."),
+                ("house", "Platz schaffen", "Du siehst, was am meisten Platz belegt: große Videos, doppelte Fotos, Serienaufnahmen, gleiche Fotos in anderer Qualität und Bildschirmfotos. Klicke auf eine Kachel oder links auf ein Thema, das Größte steht zuerst. Zurück geht es links mit „Platz schaffen“ (⌘0)."),
+                ("arrow.left.and.right", "Durchblättern", "Ein Foto anklicken und mit den Pfeiltasten weitergehen. Doppelklick oder Leertaste zeigt das Foto groß."),
+                ("trash.slash", "Aussortieren", "Kann ein Foto weg, klicke unten rechts auf „Aussortieren“ (oder Taste X oder ⌫). Soll es bleiben, klicke auf „Behalten“. Vertan? ⌘Z macht es rückgängig. Wer mag, vergibt mit 2 bis 5 Sterne."),
+                ("trash", "Löschen", "Unten rechts auf „Aussortierte löschen …“ klicken. Du siehst vorher alle Bilder, die weg kommen."),
+                ("externaldrive", "Papierkorb leeren", "Erst wenn du den Papierkorb im Dock leerst, wird auf dem Mac wirklich Platz frei."),
+            ])
+            HelpNote("Die App ändert deine Fotos nie. Die Sterne werden in einer kleinen Begleitdatei (.xmp) neben dem Foto gespeichert – so sehen auch andere Fotoprogramme die Bewertung.", icon: "lock.shield", tint: .green)
+        case .rate:
+            HelpText("Die Knöpfe „Behalten“ und „Aussortieren“ stehen immer unten rechts und in der Großansicht. Sind mehrere Fotos ausgewählt, gelten sie für alle. Noch schneller geht es mit der Tastatur. Nach jeder Bewertung springt die App automatisch zum nächsten Foto (abschaltbar im Menü „Aufräumen“).")
+            HelpKeys([
+                ("1 … 5", "Sterne vergeben"),
+                ("X  oder  ⌫", "Aussortieren (= 1 Stern, kommt später weg)"),
+                ("V", "Behalten (hebt „aussortiert“ wieder auf)"),
+                ("0", "Bewertung entfernen"),
+                ("⌘Z", "Letzten Schritt rückgängig machen"),
+                ("⇧⌘Z", "Rückgängig Gemachtes wiederholen"),
+                ("⌘A", "Alle auswählen – dann gilt die Taste für alle ausgewählten Fotos"),
+                ("⇧ + Pfeil", "Mehrere Fotos nacheinander auswählen"),
+            ])
+            HelpText("Alles davon steht auch im Menü „Foto“. Du kannst auch direkt auf die Sterne unter einem Foto klicken. Fotos mit 1 Stern werden im Raster abgedunkelt und rot markiert.")
+            HelpNote("Faustregel: 1★ = weg, 2★ = geht so, 3★ = gut, 4★ = sehr gut, 5★ = Lieblingsfoto.", icon: "lightbulb", tint: .yellow)
+        case .filter:
+            HelpText("Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf.")
+            HelpText("**Ordner abwählen:** Nimm links das Häkchen vor einem Unterordner weg, dann lässt die App ihn überall aus: bei den Zahlen, doppelten Fotos, Serien, beim Aussortieren und Löschen. An den Dateien ändert sich nichts. Das Häkchen bei „Alle Ordner“ wählt alle auf einmal ab oder wieder an, und ein Rechtsklick auf einen Ordner bietet „Nur diesen Ordner mitnehmen“. Die App merkt sich die Auswahl für diesen Ordner.")
+            HelpText("Feiner eingrenzen geht mit dem Filter-Knopf oben (Trichter-Symbol, gefüllt solange ein Filter wirkt):")
+            HelpBullets([
+                "**Aufnahmeart:** Alle, nur Fotos, Videos, Live-Fotos oder Screenshots.",
+                "**Bewertung:** z.B. nur aussortierte Fotos oder nur 5 Sterne.",
+                "**Dateigröße:** große Dateien finden, die viel Platz brauchen.",
+                "**Dateitypen:** z.B. nur JPG oder nur RAW-Dateien der Kamera.",
+                "**Unterordner einbeziehen:** auch Fotos in Ordnern innerhalb des Ordners zeigen.",
+                "**Suche** (oben rechts): nach einem Teil des Dateinamens suchen.",
+            ])
+            HelpText("Oben rechts stellst du die Sortierung (Name, Größe, Datum) und mit dem Regler die Größe der Vorschaubilder ein.")
+        case .view:
+            HelpKeys([
+                ("Leertaste", "Großansicht öffnen/schließen (auch Doppelklick)"),
+                ("← →", "In der Großansicht blättern (auch mit den Pfeilen am Rand)"),
+                ("+  −", "Vergrößern und verkleinern"),
+                ("P", "Video oder Live-Clip abspielen und anhalten"),
+                ("Esc", "Großansicht schließen"),
+                ("I  oder  ⌘I", "Info-Spalte rechts ein- und ausblenden: Kamera, Datum, Ort, Dateigröße"),
+            ])
+            HelpText("**Vergrößern:** mit zwei Fingern auf dem Trackpad, mit dem Mausrad oder den Lupen unter dem Foto. Zum Verschieben das Bild ziehen. Ein Doppelklick zeigt wieder das ganze Foto, noch einer schließt die Großansicht.")
+            HelpText("Unten steht, wie das Foto heißt und in welchem Ordner es liegt. Den vollständigen Pfad zeigt „Darstellung → Pfadleiste einblenden“ (⌥⌘P), den Dateityp auf den Bildern „Darstellung → Dateityp auf Vorschaubildern“. Mit Rechtsklick auf ein Foto gibt es weitere Befehle, z.B. „Öffnen“ oder Bewerten. Das wirkt auf genau dieses Foto – oder auf die ganze Auswahl, wenn es dazugehört.")
+            HelpText("**Weitergeben:** Zieh ein Foto mit der Maus in ein anderes Programm oder in einen Ordner im Finder, auch mehrere ausgewählte auf einmal. Dabei entsteht immer eine Kopie, das Foto bleibt an seinem Platz. Der Teilen-Knopf unten rechts schickt es per AirDrop, Nachrichten oder Mail. Gibt es neben dem RAW ein JPG, wird das JPG geteilt.")
+            HelpText("Die Info-Spalte (Knopf „i“ ganz rechts oben) zeigt immer das gewählte Foto und wechselt beim Blättern mit.")
+            HelpNote("In der Info-Spalte gibt es bei Fotos mit Ortsangabe einen Link zu Apple Karten.", icon: "map", tint: .blue)
+        case .cleanup:
+            HelpText("Gelöscht wird nur nach einer Rückfrage, die dir alle betroffenen Bilder zeigt.")
+            HelpBullets([
+                "**Aussortierte löschen …** (unten rechts) verschiebt alle aussortierten Fotos der Ansicht in den Papierkorb. Von dort kannst du sie zurücklegen, solange du ihn nicht leerst.",
+                "**Platz wird erst frei, wenn du den Papierkorb leerst.**",
+                "Steht im Dialog eine **rote Warnung**, würdest du Original und Kopien zusammen löschen. Brich dann ab und behalte eines davon.",
+                "**Löschen …** (Rechtsklick auf ein Foto oder ⌘⌫) verschiebt nur die gerade ausgewählten Fotos.",
+                "Zu jedem Foto gehören oft Begleitdateien (gleicher Name, andere Endung). Die App verschiebt sie immer gemeinsam.",
+                "Bei iPhone-Live-Fotos gehören Foto und kurzes Video zusammen und werden zusammen verschoben.",
+            ])
+            HelpNote("Auf dem NAS (Netzlaufwerk) gibt es keinen macOS-Papierkorb. Dort landen die Dateien im Ordner „_Papierkorb_Foto-Sichtung“ auf demselben Laufwerk. Endgültig weg sind sie erst, wenn du diesen Ordner im Finder löschst.", icon: "externaldrive", tint: .orange)
+            HelpNote("Fotos in iCloud Drive, OneDrive oder Dropbox verschwinden beim Löschen auf allen deinen Geräten. Willst du nur auf diesem Mac Platz schaffen: im Finder Rechtsklick auf die Datei → „Download entfernen“.", icon: "icloud", tint: .orange)
+            if Library.hasArchive {
+                HelpNote("„Aussortierte in Session-Trash“ und die „Aufräum-Pipeline“ (Menü „Aufräumen“) sind für das eigene Session-Archiv gedacht.", icon: "exclamationmark.triangle", tint: .orange)
+            }
+        case .green:
+            HelpText("Wer mit Sessions arbeitet (Ordner mit Capture, Selects und Output), kann die grün markierten Fotos als eigene, kleinere Session kopieren. Die ursprüngliche Session bleibt, wie sie ist.")
+            HelpSteps([
+                ("flag", "Grün markieren", "Das machst du in \(Erweiterungen.fotoprogramme). Foto-Sichtung zeigt an grünen Fotos ein Fähnchen. Links unter „Grün markiert“ siehst du nur diese."),
+                ("doc.on.doc", "Vorschau öffnen", "Menü „Ablage“ → „Grüne Auswahl als Session kopieren …“. Klicke Fotos an, die nicht mitsollen."),
+                ("checkmark.circle", "Kopieren", "Bearbeitungen und passende Exporte kommen mit. Die App vergleicht jede Kopie mit dem Original."),
+            ])
+            HelpBullets([
+                "**Wo liegt die Kopie?** In der Session im Ordner „_Gruen_Auswahl“. Mit „Ändern …“ wählst du einen anderen Ort.",
+                "**Später mehr grüne Fotos?** Öffne den Dialog noch einmal und ergänze die Auswahl. Vorhandene Dateien werden nie überschrieben.",
+                "**Nicht kopiert** werden aussortierte Fotos und alles im Trash.",
+            ])
+            HelpNote("Original und Kopie sind danach getrennt: Sterne und Bearbeitungen werden nicht abgeglichen. Als doppelte Fotos schlägt die App diese Kopien nicht vor, solange sie im Ordner „_Gruen_Auswahl“ liegen.", icon: "info.circle", tint: .blue)
+        case .compare:
+            HelpText("Wenn es dasselbe Foto mehrfach gibt, zeigt die App die Kopien nebeneinander. Umschalten oben mit „Raster“ / „Nebeneinander“ (⌘1 / ⌘2).")
+            HelpBullets([
+                "Die **aktive Karte** hat einen kräftigen Rahmen. Nur auf sie wirken 1–5, X, A und V. Wechseln: Klick oder Pfeiltasten (↑ ↓ = Gruppe).",
+                "Das **Original** ist blau markiert und bleibt erhalten.",
+                "**Als Original** macht eine andere Kopie zum Original. Das geht nur, wenn die Kopie alles enthält, zum Beispiel auch das RAW.",
+                "**Vergleichen (C)** zeigt links das Original und rechts die Kopie des gewählten Fotos, danach die nächsten doppelten Fotos der Ansicht. Oben steht, warum sie verglichen werden und wann sie gefunden wurden. Mit dem Mausrad wird überall gleichzeitig gezoomt, so siehst du kleinste Unterschiede.",
+                "Abweichende Werte (z.B. Größe oder Datum) sind orange hinterlegt.",
+            ])
+            HelpText("**Serienaufnahmen** (Kachel auf „Platz schaffen“): Zeigt Fotos, die kurz hintereinander entstanden sind, als eine Kachel je Serie. Klicke eine an, blättere mit den Pfeiltasten und markiere mit V, was bleiben soll. „Rest aussortieren“ sortiert die übrigen aus und öffnet die nächste Serie. Soll alles bleiben, klicke auf „Zusammen behalten“. Wie dicht die Fotos aufeinander folgen müssen, stellst du oben bei „Abstand höchstens“ ein. In großen Archiven wählst du daneben einen einzelnen Ordner oder blendest mit „Nur offene“ aus, was du schon durchgesehen hast.")
+            HelpNote("Fotos für Fokus-Stapel, Belichtungsreihen und Zeitraffer sehen wie eine Serie aus, man braucht sie aber alle. Die App erkennt nur einen Teil davon und sperrt sie. Schau also hin, bevor du den Rest aussortierst.", icon: "square.3.layers.3d", tint: .orange)
+            HelpText("**Gleiches Foto, andere Qualität** (Kachel auf „Platz schaffen“): Findet verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp, und dasselbe Foto als HEIC und JPG. Die App schlägt vor, das beste zu behalten. Klicke auf ein Bild, um es groß neben dem besten zu sehen.")
+            HelpNote("Hier vergleicht die App, wie die Bilder aussehen. Bei Serienbildern, die fast gleich sind, kann sie sich irren. Schau deshalb kurz hin, bevor du etwas aussortierst.", icon: "eye", tint: .orange)
+            HelpText("**Zwei Ordner vergleichen** (Seitenleiste unter „Orte“, Menü „Aufräumen“ oder ⌘3): Wähle links und rechts einen Ordner oder ziehe ihn aus dem Finder hinein. Du siehst, welche Fotos in beiden sind und welche nur in einem. Verglichen wird der Inhalt, der Dateiname ist egal.")
+            HelpText("**Ganzen Ordner löschen:** Steht in der Seitenleiste neben einem Unterordner „nur Kopien“, gibt es alle Fotos darin auch woanders. Klicke mit der rechten Maustaste darauf und wähle „Ganzen Ordner löschen …“. Die App vergleicht zuerst den Inhalt und fragt dann nach. Liegt noch etwas anderes darin, bleibt der Ordner.")
+            HelpNote("Aussortieren kannst du dort nur, was auf der anderen Seite genau gleich vorhanden ist und dort auch bleibt. Ist einer der Ordner deine Sicherung, lass beide, wie sie sind.", icon: "externaldrive.badge.checkmark", tint: .orange)
+            HelpText("Tasten in der großen Vergleichsansicht:")
+            HelpKeys([
+                ("A", "Alle Kopien aussortieren, weiter zur nächsten Gruppe"),
+                ("V", "Alle Kopien behalten, weiter zur nächsten Gruppe"),
+                ("← →", "Nur blättern, nichts entscheiden"),
+                ("T", "Original und Kopie tauschen"),
+                ("I  oder  ⌘I", "Infos zum Foto unter dem Mauszeiger (sonst zum Original)"),
+            ])
+        case .proposals:
+            HelpText("Auf diesem Mac kann eine KI (Qwen) über die Fotos schauen. Sie macht nur **Vorschläge** – zum Beispiel „das ist eine Kopie“ oder „das ist ein Screenshot“. Ohne dich passiert nichts.")
+            HelpKeys([
+                ("A", "Vorschlag übernehmen (setzt die vorgeschlagenen Sterne)"),
+                ("V", "Foto behalten, Vorschlag verwerfen"),
+                ("C", "Original und Kopie vergleichen"),
+            ])
+            HelpNote("Wenn du die KI nicht benutzt, ist dieser Bereich einfach leer – das ist normal.", icon: "info.circle", tint: .blue)
+        case .keys:
+            HelpKeys([
+                ("⌘O", "Ordner öffnen"),
+                ("⌘R", "Ordner neu einlesen"),
+                ("← → ↑ ↓", "Foto wechseln"),
+                ("Leertaste", "Großansicht"),
+                ("1 … 5 / X / 0", "Sterne / aussortieren / Bewertung entfernen"),
+                ("⌫", "Aussortieren"),
+                ("+ / −", "Großansicht vergrößern / verkleinern"),
+                ("⌘A / ⌘D", "Alle auswählen / Auswahl aufheben"),
+                ("I / ⌘I", "Info-Spalte ein/aus"),
+                ("⌘0", "Übersicht „Platz schaffen“"),
+                ("⌘1 / ⌘2", "Raster / Duplikate nebeneinander"),
+                ("P", "Video abspielen / anhalten"),
+                ("C", "Vergleichsansicht"),
+                ("⌘3", "Zwei Ordner vergleichen"),
+                ("A / V", "Vorschlag übernehmen / Foto behalten"),
+                ("⌘Z / ⇧⌘Z", "Rückgängig / Wiederholen"),
+                ("⌘⌫", "Auswahl löschen (mit Rückfrage)"),
+                ("Esc", "Schließen bzw. Auswahl aufheben"),
+                ("⌘?", "Diese Hilfe"),
+            ])
+        case .faq:
+            HelpFAQ("Die App lässt sich nicht öffnen („nicht verifizierter Entwickler“).",
+                    "Die Meldung schließen, dann „Systemeinstellungen → Datenschutz & Sicherheit“ öffnen, ganz nach unten gehen und bei Foto-Sichtung auf „Dennoch öffnen“ klicken. Auf älteren Macs (macOS 14) reicht im Finder Rechtsklick auf die App → „Öffnen“. Das ist nur beim ersten Mal nötig.")
+            HelpFAQ("Ich habe aus Versehen ein Foto gelöscht.",
+                    "Papierkorb im Dock öffnen, Foto suchen, Rechtsklick → „Zurücklegen“. Auf dem NAS liegt es im Ordner „_Papierkorb_Foto-Sichtung“.")
+            HelpFAQ("Ich habe gelöscht, aber der Mac ist genauso voll.",
+                    "Die Fotos liegen noch im Papierkorb. Rechtsklick auf den Papierkorb im Dock → „Papierkorb entleeren“. Danach lassen sie sich nicht mehr zurückholen.")
+            HelpFAQ("Die Fotos aus der Fotos-App sind nicht zu sehen.",
+                    "Apple Fotos verwaltet seine Bilder in einer eigenen Mediathek. Foto-Sichtung fasst sie bewusst nicht an. Bitte dort aufräumen: In der Seitenleiste der Fotos-App gibt es „Duplikate“ und „Videos“.")
+            HelpFAQ("Es steht „Laufwerk nicht verbunden“.",
+                    "Das Netzlaufwerk (NAS) ist gerade nicht verbunden. Im Finder unter „Netzwerk“ verbinden oder einen Ordner auf dem Mac wählen.")
+            HelpFAQ("Meine Sterne sind in Apple Fotos nicht zu sehen.",
+                    "Apple Fotos liest die Begleitdateien nicht. Die Sterne sieht man in Foto-Sichtung und in den meisten Fotoprogrammen, die XMP-Dateien lesen.")
+            HelpFAQ("Neben meinen Fotos liegen plötzlich .xmp-Dateien.",
+                    "Darin stehen die Sterne. Bitte nicht löschen, sonst ist die Bewertung weg. Die Fotos selbst bleiben unverändert.")
+            HelpFAQ("Die App ist langsam.",
+                    "Bei sehr vielen Fotos oder auf dem NAS dauert das Einlesen etwas. Lieber einzelne Unterordner öffnen statt eines ganzen Archivs.")
+        }
+    }
+}
+
+// MARK: - Bausteine
+
+private struct HelpText: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(.init(text)).font(.body).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct HelpBullets: View {
+    let items: [String]
+    init(_ items: [String]) { self.items = items }
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            ForEach(items, id: \.self) { item in
+                HStack(alignment: .firstTextBaseline, spacing: Theme.s2) {
+                    Circle().fill(Color.secondary).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }
+                    Text(.init(item)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+}
+
+private struct HelpSteps: View {
+    let steps: [(String, String, String)]
+    init(_ steps: [(String, String, String)]) { self.steps = steps }
+    var body: some View {
+        VStack(spacing: Theme.s2) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
+                HStack(alignment: .top, spacing: Theme.s3) {
+                    Text("\(i + 1)")
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.accentColor))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(step.1, systemImage: step.0).font(.headline)
+                        Text(step.2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(Theme.s3)
+                .cardStyle()
+            }
+        }
+    }
+}
+
+private struct HelpKeys: View {
+    let rows: [(String, String)]
+    init(_ rows: [(String, String)]) { self.rows = rows }
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                HStack(spacing: Theme.s3) {
+                    KeyCap(key: row.0).frame(width: 130, alignment: .leading)
+                    Text(row.1).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, Theme.s3)
+                .padding(.vertical, Theme.s2)
+                if i < rows.count - 1 { Divider().padding(.leading, Theme.s3) }
+            }
+        }
+        .cardStyle()
+    }
+}
+
+private struct HelpNote: View {
+    let text: String
+    let icon: String
+    let tint: Color
+    init(_ text: String, icon: String, tint: Color) { self.text = text; self.icon = icon; self.tint = tint }
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.s3) {
+            Image(systemName: icon).foregroundStyle(tint).font(.title3)
+            Text(.init(text)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.s3)
+        .cardStyle(tint: tint)
+    }
+}
+
+private struct HelpFAQ: View {
+    let question: String
+    let answer: String
+    init(_ question: String, _ answer: String) { self.question = question; self.answer = answer }
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.s1) {
+            Text(question).font(.headline).fixedSize(horizontal: false, vertical: true)
+            Text(answer).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.s3)
+        .cardStyle()
+    }
+}

@@ -1,0 +1,990 @@
+import FotoSichtungCore
+import SwiftUI
+
+struct PhotoGrid: View {
+    @AppStorage(DisplayPrefs.pathBar) private var showPathBar = false
+    @Environment(Library.self) private var lib
+    @FocusState private var focused: Bool
+    @State private var gridWidth: CGFloat = 700
+
+    /// Hängt von Fensterbreite und Größenregler ab
+    private var gridCols: Int { max(1, Int((gridWidth - 2 * Theme.s3) / (lib.thumbSize + Theme.s3))) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GeometryReader { geo in
+                Group {
+                    if lib.viewMode == .pairs && !lib.visibleComparisonGroups.isEmpty {
+                        DuplicatePairsList { focused = true }
+                    } else if lib.viewMode == .pairs && lib.visibleComparisonGroups.isEmpty {
+                        ContentUnavailableView {
+                            Label("Keine doppelten Fotos", systemImage: "square.split.2x1")
+                        } description: {
+                            Text("In dieser Ansicht gibt es keine Kopien zum Vergleichen.")
+                        } actions: {
+                            Button("Alle Fotos zeigen (⌘1)") {
+                                lib.viewMode = .grid
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    } else {
+                        gridScroll
+                    }
+                }
+                .onChange(of: geo.size.width, initial: true) { _, w in
+                    gridWidth = w
+                }
+            }
+        }
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onKeyPress(phases: [.down, .repeat]) { handleKey($0, cols: gridCols) }
+        .onAppear { focused = true }
+        .onChange(of: lib.loupeOpen) { focused = true }
+        .onChange(of: lib.comparisonID) { _, id in if id == nil { focused = true } }
+        .onChange(of: lib.toolOpen) { _, open in if !open { focused = true } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { footerBar }
+    }
+
+    private var gridScroll: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.s3), count: gridCols),
+                          spacing: Theme.s4) {
+                    ForEach(lib.visible) { s in
+                        PhotoCell(set: s, proposal: lib.proposals[s.id], selected: lib.selection.contains(s.id),
+                                  isCursor: lib.cursor == s.id, height: lib.thumbSize * 0.75)
+                            .id(s.id)
+                            .onTapGesture(count: 2) {
+                                lib.selection = [s.id]
+                                lib.cursor = s.id
+                                lib.loupeOpen = true
+                                focused = true
+                            }
+                            .onTapGesture {
+                                lib.click(s.id)
+                                focused = true
+                            }
+                    }
+                }
+                .padding(Theme.s3)
+            }
+            .onChange(of: lib.cursor) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
+            // Zurück von „Platz schaffen“ oder „Nebeneinander“: das gewählte Foto zeigen, denn ihm gelten die Knöpfe
+            .task {
+                if let id = lib.cursor { proxy.scrollTo(id) }
+            }
+        }
+    }
+
+    private func handleKey(_ press: KeyPress, cols: Int) -> KeyPress.Result {
+        // Die Vergleichsansicht hat eigene Tasten
+        guard lib.comparisonID == nil, !lib.toolOpen else { return .ignored }
+        if press.modifiers.contains(.command) {
+            if press.characters == "1" { lib.page = .grid; return .handled }
+            if press.characters == "2" { lib.page = .pairs; return .handled }
+            if press.characters.lowercased() == "a" { lib.selectAll(); return .handled }
+            if press.characters.lowercased() == "d" { lib.deselectAll(); return .handled }
+            if Self.isDelete(press.key), !lib.loupeOpen, !lib.isBusy, !lib.selection.isEmpty {
+                lib.prepareDelete(.systemTrash, selectionOnly: true)
+                return .handled
+            }
+            if lib.loupeOpen, zoomLoupe(press) { return .handled }
+            // ⌘I kommt über das Menü „Foto“
+        }
+        // „Nebeneinander“ ohne Gruppen: kein Foto sichtbar, also auch keines bewerten
+        let pairs = lib.viewMode == .pairs
+        if pairs && !lib.loupeOpen {
+            guard !lib.visibleComparisonGroups.isEmpty else { return .ignored }
+            lib.ensurePairCursor()
+        }
+        let shift = press.modifiers.contains(.shift)
+        switch press.key {
+        case .leftArrow: lib.move(-1, extend: shift)
+        case .rightArrow: lib.move(1, extend: shift)
+        case .upArrow: if !lib.loupeOpen { pairs ? lib.movePairRow(-1) : lib.move(-cols, extend: shift) }
+        case .downArrow: if !lib.loupeOpen { pairs ? lib.movePairRow(1) : lib.move(cols, extend: shift) }
+        case .space, .return: lib.loupeOpen.toggle()
+        case let key where Self.isDelete(key):
+            guard press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
+            // Gedrückt gehalten soll nicht ein Foto nach dem anderen verschwinden
+            if press.phase == .down { lib.reject() }
+        case .escape:
+            if lib.loupeOpen {
+                lib.loupeOpen = false
+                return .handled
+            } else if lib.selection.count > 1 {
+                lib.deselectAll()
+                return .handled
+            }
+            return .ignored
+        default:
+            guard press.modifiers.isDisjoint(with: [.command, .control, .option]),
+                  let c = press.characters.lowercased().first else { return .ignored }
+            if lib.loupeOpen, zoomLoupe(press) { return .handled }
+            if let n = c.wholeNumberValue, (0...5).contains(n) {
+                lib.rate(n)
+            } else if c == "x" {
+                lib.rate(1)
+            } else if c == "a" {
+                lib.acceptProposals()
+            } else if c == "v" {
+                lib.keepSelected()
+            } else if c == "c" {
+                lib.openComparison()
+            } else if c == "i" {
+                lib.toggleInfo()
+            } else if c == "p", let s = lib.cursorSet, s.isVideo || s.companionVideo != nil {
+                if lib.loupeOpen { lib.playing.toggle() } else { lib.loupeOpen = true; lib.playing = true }
+            } else {
+                return .ignored
+            }
+        }
+        return .handled
+    }
+
+    /// ⌫ oder Entf. Die Mac-Tastatur meldet für ⌫ U+007F, SwiftUIs `.delete` ist aber U+0008
+    private static func isDelete(_ key: KeyEquivalent) -> Bool {
+        [.delete, .deleteForward, KeyEquivalent("\u{7F}")].contains(key)
+    }
+
+    /// + und − (auch mit ⌘) in der Großansicht
+    private func zoomLoupe(_ press: KeyPress) -> Bool {
+        guard let s = lib.cursorSet, !s.isVideo, !lib.playing else { return false }
+        switch press.characters {
+        case "+", "=": lib.loupeZoom.zoom(by: 1.25)
+        case "-": lib.loupeZoom.zoom(by: 1 / 1.25)
+        default: return false
+        }
+        return true
+    }
+
+    // MARK: Fußleiste (Aktionen, Pfad, Status - immer gleich hoch)
+
+    private var footerBar: some View {
+        VStack(alignment: .leading, spacing: Theme.s1) {
+            ActionBar()
+            Divider()
+            // Nur auf Wunsch (Menü „Darstellung“) - den Ordner nennt schon die Aktionsleiste
+            if showPathBar {
+                Group {
+                    if let s = lib.cursorSet { pathRow(for: s) } else { Color.clear }
+                }
+                .frame(height: 20)
+            }
+            statusRow.frame(minHeight: 24)
+        }
+        .padding(.horizontal, Theme.s3)
+        .padding(.vertical, 6)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private func pathRow(for s: PhotoSet) -> some View {
+        HStack(spacing: Theme.s2) {
+            Image(systemName: s.isVideo ? "film" : (s.isLivePhoto ? "livephoto" : "photo"))
+                .foregroundStyle(s.isVideo ? Theme.video : (s.isLivePhoto ? Theme.live : Theme.original))
+                .font(.system(size: 11))
+                .frame(width: 14)
+
+            Text(s.primary.path)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+                .help(s.primary.path)
+
+            Spacer(minLength: Theme.s2)
+
+            HStack(spacing: 2) {
+                Button {
+                    lib.copyPath(for: s)
+                } label: {
+                    Label("Pfad kopieren", systemImage: "doc.on.doc")
+                }
+                .help("Vollständigen Dateipfad kopieren")
+
+                Button {
+                    NSWorkspace.shared.activateFileViewerSelecting([s.primary])
+                } label: {
+                    Label("Im Finder", systemImage: "folder")
+                }
+                .help("Datei im macOS Finder zeigen")
+
+                Button {
+                    lib.inspect(s)
+                } label: {
+                    Image(systemName: "info.circle.fill")
+                        .foregroundStyle(Theme.original)
+                        .font(.system(size: 13))
+                }
+                .help("Datei-Informationen & EXIF anzeigen (⌘I)")
+            }
+            .buttonStyle(FooterButtonStyle())
+            .controlSize(.mini)
+        }
+    }
+
+    private var statusRow: some View {
+        HStack(spacing: Theme.s3) {
+            HStack(spacing: 6) {
+                if lib.isScanning {
+                    ProgressView().controlSize(.small)
+                    Text("Lese Ordner … (\(lib.scannedDirs))")
+                } else if lib.viewMode == .pairs {
+                    Text("\(lib.visibleComparisonGroups.count) mit Kopien")
+                } else {
+                    Text((lib.visible.count == lib.sets.count ? lib.folderCountText : "\(lib.visible.count) von \(lib.folderCountText)") + " · \(formatBytes(lib.viewTotal.bytes))")
+                        .monospacedDigit()
+                }
+                if lib.onlyProposals || lib.onlyDuplicates {
+                    Button("Alle Fotos zeigen") {
+                        lib.onlyProposals = false
+                        lib.onlyDuplicates = false
+                        lib.viewMode = .grid
+                    }
+                    .controlSize(.small)
+                    .help("Beendet den Filter und zeigt wieder alle Fotos")
+                }
+            }
+            .foregroundStyle(.secondary)
+            .layoutPriority(1)
+
+            Spacer(minLength: Theme.s2)
+
+            // Tastenhilfe: so viele Chips wie Platz ist
+            ViewThatFits(in: .horizontal) {
+                keyHints(full: true)
+                keyHints(full: false)
+                KeyCap(key: "Leertaste", label: "Großansicht")
+                EmptyView()
+            }
+            .help("X aussortieren · 1–5 Sterne (auch für die Auswahl) · ⌘Z rückgängig · ⌘A Alle · ⌘I Info · C vergleichen · Leertaste Großansicht")
+
+            let one = lib.oneStarInView
+            if one.count > 0 {
+                Button {
+                    lib.prepareDelete(.systemTrash, selectionOnly: false)
+                } label: {
+                    Label("\(one.count) Aussortierte löschen … (\(formatBytes(one.bytes)))", systemImage: "trash")
+                        .monospacedDigit()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.reject)
+                .controlSize(.regular)
+                .disabled(lib.isBusy)
+                .fixedSize()
+                .layoutPriority(2)
+                .help("Zeigt zuerst, was gelöscht wird. Gilt für alle aussortierten Fotos (1★) in dieser Ansicht.")
+            }
+        }
+        .font(.subheadline)
+        .lineLimit(1)
+    }
+
+    private func keyHints(full: Bool) -> some View {
+        HStack(spacing: Theme.s3) {
+            KeyCap(key: "X", label: "aussortieren")
+            if full { KeyCap(key: "1–5", label: "Sterne") }
+            KeyCap(key: "⌘Z", label: "rückgängig")
+            if full { KeyCap(key: "⌘I", label: "Info") }
+            KeyCap(key: "Leertaste", label: "Großansicht")
+        }
+        .fixedSize()
+    }
+}
+
+/// Dezente Knöpfe in der Fußleiste: erst beim Überfahren hinterlegt
+private struct FooterButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        FooterButton(configuration: configuration)
+    }
+
+    private struct FooterButton: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .font(.caption)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(RoundedRectangle(cornerRadius: Theme.radiusS)
+                    .fill(Color.primary.opacity(configuration.isPressed ? 0.14 : (hovering ? 0.08 : 0))))
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// Tooltip zur Set-Größe: primäre Bilddatei und das ganze Set
+func sizeHelp(_ set: PhotoSet) -> String {
+    "Bilddatei: \(formatBytes(set.primarySize)) · mit Begleitdateien: \(formatBytes(set.totalSize))"
+}
+
+extension Proposal {
+    /// Knopf zur Taste A: sagt, was passiert, statt „Übernehmen“
+    var acceptTitle: String {
+        if stars != 1 { return "\(stars == 0 ? "Bewertung entfernen" : String(repeating: "★", count: stars)) (A)" }
+        return kind == .duplicate ? "Kopie aussortieren (A)" : "Aussortieren (A)"
+    }
+}
+
+struct ProposalBadge: View {
+    let proposal: Proposal
+
+    var body: some View {
+        switch proposal.kind {
+        case .duplicate:
+            TagCapsule(text: "Kopie", systemImage: "doc.on.doc.fill",
+                       tint: Theme.proposal, filled: true)
+                .help(proposal.reason)
+        case .screenshot:
+            TagCapsule(text: "Screenshot", systemImage: "camera.viewfinder",
+                       tint: .orange, filled: true)
+                .help(proposal.reason)
+        case .aiSuggestion:
+            TagCapsule(text: proposal.stars == 1 ? "KI: aussortieren" : "KI: \(proposal.stars == 0 ? "0" : String(repeating: "★", count: proposal.stars))",
+                       systemImage: "sparkles", tint: Theme.proposal, filled: true)
+                .help(proposal.reason)
+        }
+    }
+}
+
+/// Dunkle Kapsel für Kennzeichen auf dem Foto (Video-Dauer, LIVE) – auf hellen und dunklen Bildern lesbar
+private struct MediaTag: View {
+    let systemImage: String
+    var text: String? = nil
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: systemImage).font(.system(size: 9, weight: .bold))
+            if let text { Text(text).font(.system(size: 10, weight: .semibold)).monospacedDigit() }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .foregroundStyle(tint)
+        .background(Capsule().fill(Color.black.opacity(0.6)))
+    }
+}
+
+struct PhotoCell: View {
+    @Environment(Library.self) private var lib
+    let set: PhotoSet
+    let proposal: Proposal?
+    let selected: Bool
+    let isCursor: Bool
+    let height: CGFloat
+
+    @State private var hovering = false
+    @AppStorage(DisplayPrefs.fileTypes) private var showFileTypes = false
+
+    private var isReject: Bool { self.set.rating == 1 }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            thumbnail.dragsOut { lib.dragOut(set.id) }
+            infoLine
+            if let group = lib.comparisonGroup(for: set) {
+                let isOrig = (group.original == set.primary.path)
+                HStack(spacing: 3) {
+                    Image(systemName: isOrig ? "checkmark.shield.fill" : "arrow.triangle.swap")
+                    Text(isOrig ? "Original" : "Kopie von \(URL(fileURLWithPath: group.original).lastPathComponent)")
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(isOrig ? Theme.original : Theme.proposal)
+                .help(isOrig ? "Davon gibt es \(group.proposals.count == 1 ? "1 Kopie" : "\(group.proposals.count) Kopien"). Das Original bleibt, wenn du die Kopien aussortierst." : "Kopie von \(group.original)")
+                .padding(.horizontal, 2)
+            }
+            StarsView(rating: set.rating) { n in lib.rate(n, ids: [set.id]) }
+                .opacity(set.rating != nil || hovering || isCursor ? 1 : 0.22)
+                .padding(.horizontal, 2)
+        }
+        .padding(Theme.s1)
+        .background(RoundedRectangle(cornerRadius: Theme.radiusM + 2, style: .continuous)
+            .fill(Color.primary.opacity(hovering && !selected ? 0.05 : 0)))
+        .contentShape(Rectangle())
+        .onHover { h in withAnimation(Theme.snappy) { hovering = h } }
+        .contextMenu {
+            Button("Informationen (⌘I)") {
+                lib.inspect(set)
+            }
+            Button("Teilen …") { lib.share(lib.menuTargets(for: set.id)) }
+            Button("Pfad in die Zwischenablage kopieren") {
+                lib.copyPath(for: set)
+            }
+            Divider()
+            Button("Im Finder zeigen") {
+                NSWorkspace.shared.activateFileViewerSelecting([set.primary])
+            }
+            Button("Öffnen") {
+                NSWorkspace.shared.open(set.primary)
+            }
+            if let videoURL = (set.isVideo ? set.primary : set.companionVideo) {
+                Button("Video abspielen (P)") {
+                    lib.selection = [set.id]
+                    lib.cursor = set.id
+                    lib.loupeOpen = true
+                    lib.playing = true
+                }
+                Button("Video in QuickTime öffnen") {
+                    NSWorkspace.shared.open(videoURL)
+                }
+            }
+            Divider()
+            // Wirkt auf das angeklickte Foto bzw. auf die Auswahl, wenn es dazugehört
+            let targets = lib.menuTargets(for: set.id)
+            Section(targets.count > 1 ? "Auswahl: \(targets.count) Fotos bewerten" : "Dieses Foto bewerten") {
+                Button("Aussortieren (X)") { lib.rate(1, ids: targets) }
+                Button("3 Sterne ★★★") { lib.rate(3, ids: targets) }
+                Button("5 Sterne ★★★★★") { lib.rate(5, ids: targets) }
+                Button("Bewertung entfernen (0)") { lib.rate(0, ids: targets) }
+            }
+            Divider()
+            Button(targets.count > 1 ? "\(targets.count) löschen …" : "Löschen …", role: .destructive) {
+                lib.prepareDelete(ids: targets)
+            }
+            .disabled(lib.isBusy)
+        }
+    }
+
+    // MARK: Vorschaubild mit Overlays
+
+    private var thumbnail: some View {
+        ThumbnailView(url: set.primary)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .saturation(isReject ? 0.35 : 1)
+            .overlay { if isReject { Color.black.opacity(0.32) } }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+            // Statusinfos dauerhaft: grün, 1★ und auf Wunsch der Dateityp (nur Fotos, oder wenn Mehrfachdateien) oben links
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 4) {
+                    GreenMark(color: set.color)
+                    if !showFileTypes {
+                        EmptyView()
+                    } else if !set.isVideo {
+                        TagCapsule(text: set.images.count > 1 ? "\(set.typeLabel) +\(set.images.count - 1)" : set.typeLabel,
+                                   tint: Theme.typeColor(set.typeLabel), filled: true)
+                    } else if set.images.count > 1 {
+                        TagCapsule(text: "+\(set.images.count - 1)", tint: .secondary, filled: true)
+                    }
+                    if isReject {
+                        TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                            .help("Aussortiert (1★) – wird beim nächsten „Aussortierte löschen …“ gelöscht")
+                    }
+                }
+                .padding(6)
+            }
+            // Auswahl-Häkchen dauerhaft, Info-Knopf bei Hover oder Cursor
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: 4) {
+                    if hovering || isCursor {
+                        Button {
+                            lib.inspect(set)
+                        } label: {
+                            Image(systemName: "info.circle.fill")
+                                .font(.system(size: 16))
+                                .foregroundStyle(.white, Color.black.opacity(0.55))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Datei-Informationen & EXIF (⌘I)")
+                        .transition(.opacity)
+                    }
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 17))
+                            .foregroundStyle(.white, Color.accentColor)
+                            .background(Circle().fill(Color.white).padding(2))
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .padding(6)
+            }
+            .overlay(alignment: .bottomLeading) {
+                // Schon erledigt: „Aussortiert“ steht oben, der Vorschlag wäre doppelt
+                if let proposal, set.rating != proposal.stars { ProposalBadge(proposal: proposal).padding(6) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if set.isVideo {
+                    let durStr = set.videoDuration.map { VideoDetector.formatDuration($0) }
+                    let label = showFileTypes ? (durStr.map { "\(set.typeLabel) · \($0)" } ?? set.typeLabel) : (durStr ?? "Video")
+                    MediaTag(systemImage: set.isLivePhoto ? "livephoto" : "play.fill",
+                             text: label,
+                             tint: set.isLivePhoto ? Theme.live : .white)
+                        .padding(6)
+                        .help(set.isLivePhoto ? "iPhone-Fotomodus / Live-Photo Clip" : "Video")
+                } else if set.hasCompanionVideo {
+                    MediaTag(systemImage: "livephoto", text: "LIVE", tint: Theme.live)
+                        .padding(6)
+                        .help("Foto mit Live-Photo-Begleitvideo (.MOV)")
+                }
+            }
+            // Auswahl = Akzentring, Cursor = kräftiger Ring
+            .overlay {
+                if isCursor || selected {
+                    shape.inset(by: -3)
+                        .strokeBorder(Color.accentColor.opacity(isCursor ? 1 : 0.7), lineWidth: isCursor ? 3 : 2)
+                }
+            }
+            .animation(Theme.snappy, value: selected)
+            .animation(Theme.snappy, value: isReject)
+    }
+
+    // MARK: Ruhige Zeile unter dem Bild
+
+    private var infoLine: some View {
+        HStack(spacing: 4) {
+            if set.isLivePhoto && !set.isVideo {
+                Image(systemName: "livephoto")
+                    .font(.caption2)
+                    .foregroundStyle(Theme.live)
+                    .help("Live-Photo")
+            }
+            Text(set.displayName)
+                .font(.callout)
+                .foregroundStyle(isReject ? .secondary : .primary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 4)
+            Text(formatBytes(set.totalSize))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .help(sizeHelp(set))
+        }
+        .padding(.horizontal, 2)
+        .padding(.top, 2)
+    }
+}
+
+// MARK: - Duplikate Nebeneinander
+
+struct DuplicatePairsList: View {
+    @Environment(Library.self) private var lib
+    /// Tastaturfokus zurück an die Ansicht (nach Klick auf eine Karte)
+    let takeFocus: () -> Void
+
+    var body: some View {
+        let activeGroup = lib.comparisonGroup(for: lib.cursorSet)?.id
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: Theme.s3) {
+                    ForEach(lib.visibleComparisonGroups) { group in
+                        DuplicatePairRow(group: group, isActive: group.id == activeGroup, takeFocus: takeFocus)
+                            .id(group.id)
+                    }
+                }
+                .padding(Theme.s3)
+            }
+            .onChange(of: lib.pairNavigation, initial: true) { lib.ensurePairCursor() }
+            .onChange(of: lib.cursor) { lib.ensurePairCursor() }
+            .onChange(of: activeGroup, initial: true) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
+        }
+    }
+}
+
+struct DuplicatePairRow: View {
+    @Environment(Library.self) private var lib
+    let group: ComparisonGroup
+    /// Enthält die aktive Karte - nur hier wirkt die Taste C
+    let isActive: Bool
+    let takeFocus: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.s2) {
+            // Kopf der Gruppe (knapp - der Platz gehört den Bildern)
+            HStack(spacing: Theme.s2) {
+                Image(systemName: "square.split.2x1")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.proposal)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(Theme.proposal.opacity(0.14)))
+                Text(URL(fileURLWithPath: group.original).lastPathComponent)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                TagCapsule(text: group.proposals.count == 1 ? "1 Kopie" : "\(group.proposals.count) Kopien", systemImage: "doc.on.doc", tint: .secondary)
+                Spacer()
+            }
+            // Groß vergleichen, Behalten und Aussortieren stehen in der Aktionsleiste (für die gewählte Karte)
+
+            // Spalten nebeneinander
+            HStack(alignment: .top, spacing: Theme.s2) {
+                // Original
+                DuplicateCard(path: group.original, isOriginal: true, proposal: nil, group: group, takeFocus: takeFocus)
+                    .frame(maxWidth: .infinity)
+
+                // Kopie(n)
+                ForEach(group.proposals) { p in
+                    DuplicateCard(path: p.path, isOriginal: false, proposal: p, group: group, takeFocus: takeFocus)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Theme.s3)
+        .cardStyle(radius: Theme.radiusL)
+    }
+}
+
+struct DuplicateCard: View {
+    @Environment(Library.self) private var lib
+    let path: String
+    let isOriginal: Bool
+    let proposal: Proposal?
+    let group: ComparisonGroup
+    let takeFocus: () -> Void
+
+    /// Von der Platte gelesen - nur für Sets außerhalb des geöffneten Ordners nötig
+    @State private var loaded: PhotoSet?
+
+    var body: some View {
+        // Stand der Mediathek zuerst, damit Bewertungen per Taste sofort auf der Karte erscheinen
+        let set = lib.librarySet(for: path) ?? loaded
+        let isActive = set != nil && lib.cursor == set?.id
+        VStack(alignment: .leading, spacing: 6) {
+            // Bild so breit wie die Karte (3:2 wie die meisten Kameras), Original/Kopie und Aussortiert liegen darauf
+            let thumbShape = RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous)
+            Color.black.opacity(0.25)
+                .aspectRatio(3 / 2, contentMode: .fit)
+                // Im sehr breiten Fenster nicht höher als der Bildschirm erlaubt - die nächste Gruppe bleibt in Sicht
+                .frame(maxWidth: .infinity, maxHeight: 560)
+                .overlay {
+                    ThumbnailView(url: URL(fileURLWithPath: path), size: Thumbnails.pairSize)
+                        .saturation(set?.rating == 1 ? 0.35 : 1)
+                }
+                .overlay { if set?.rating == 1 { Color.black.opacity(0.32) } }
+                .clipShape(thumbShape)
+                .overlay(thumbShape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
+                .contentShape(Rectangle())
+                .dragsOut { DragOut.shared.begin([URL(fileURLWithPath: path)]) }
+                .overlay(alignment: .topLeading) {
+                    HStack(spacing: 4) {
+                        if isOriginal {
+                            TagCapsule(text: "Original", systemImage: "checkmark.shield.fill", tint: Theme.original, filled: true)
+                                .help("Bleibt, wenn du die Kopien aussortierst")
+                        } else if let proposal, proposal.kind != .duplicate {
+                            ProposalBadge(proposal: proposal)
+                                .background(.regularMaterial, in: Capsule())
+                        } else {
+                            TagCapsule(text: "Kopie", systemImage: "doc.on.doc.fill", tint: Theme.proposal)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                        if set?.rating == 1 {
+                            TagCapsule(text: "Aussortiert", systemImage: "trash", tint: Theme.reject, filled: true)
+                                .help("Aussortiert (1★) – wird beim nächsten „Aussortierte löschen …“ gelöscht")
+                        }
+                    }
+                    .padding(6)
+                }
+
+            // Name, Größe und Info in einer Zeile, darunter Ordner und „Als Original“
+            HStack(spacing: 6) {
+                if let s = set { GreenMark(color: s.color, size: 12) }
+                Text(URL(fileURLWithPath: path).lastPathComponent)
+                    .font(.callout.bold())
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 2)
+                if let s = set {
+                    Text(formatBytes(s.primarySize))
+                        .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                        .fixedSize()
+                }
+                Button {
+                    lib.inspect(set ?? Scanner.set(containing: URL(fileURLWithPath: path)))
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.original)
+                }
+                .buttonStyle(.plain)
+                .help("Datei-Informationen & EXIF (⌘I)")
+            }
+            HStack(spacing: 4) {
+                Image(systemName: "folder")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.tertiary)
+                Text(folderLabel(for: path))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(path)
+                Spacer(minLength: 4)
+                // Nur, was es bei genau dieser Karte gibt - Aussortieren, Behalten und Vergleichen in der Aktionsleiste
+                if !isOriginal {
+                    Button {
+                        Task { await lib.changeOriginal(in: group.id, to: path) }
+                    } label: {
+                        Label("Als Original", systemImage: "arrow.triangle.swap")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .fixedSize()
+                    .help("Dieses Foto zum Original machen. Das bisherige Original gilt dann als Kopie.")
+                }
+            }
+            // Gleich hoch, ob mit oder ohne Knopf
+            .frame(minHeight: 22)
+        }
+        // Original und Kopien gleich hoch, auch wenn nur die Kopie „Als Original“ hat
+        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(Theme.s2)
+        .cardStyle(tint: isOriginal ? Theme.original : nil)
+        // Aktive Karte: darauf wirken 1–5, X, A, V und C
+        .overlay {
+            if isActive {
+                RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous)
+                    .inset(by: -3)
+                    .strokeBorder(Color.accentColor, lineWidth: 3)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { lib.comparisonID = group.id }
+        .onTapGesture {
+            if let id = lib.visibleID(for: path) {
+                lib.activate(id)
+            } else {
+                lib.notice = "Dieses Foto liegt außerhalb der aktuellen Ansicht. Mit Doppelklick siehst du es im großen Vergleich und kannst es dort bearbeiten."
+            }
+            takeFocus()
+        }
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .task {
+            if lib.librarySet(for: path) == nil { loaded = Scanner.set(containing: URL(fileURLWithPath: path)) }
+        }
+    }
+
+    private func folderLabel(for p: String) -> String {
+        let u = URL(fileURLWithPath: p).deletingLastPathComponent()
+        let comps = u.standardized.pathComponents.filter { $0 != "/" }
+        let skipPrefixes: Set<String> = ["Users", NSUserName(), "Pictures", "Volumes"]
+        var meaningful = comps
+        while let first = meaningful.first, skipPrefixes.contains(first) {
+            meaningful.removeFirst()
+        }
+        if meaningful.count > 2 { meaningful = Array(meaningful.suffix(2)) }
+        return meaningful.joined(separator: " / ")
+    }
+}
+
+// MARK: - Lösch-Dialog
+
+/// Kennzahl-Kachel in Dialogen
+struct MetricTile: View {
+    let value: String
+    let label: String
+    var tint: Color = .primary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(tint)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.s3)
+        .padding(.vertical, Theme.s2)
+        .background(RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous).fill(Color.primary.opacity(0.05)))
+    }
+}
+
+/// Farbige Hinweiszeile mit Symbol
+struct HintRow: View {
+    let systemImage: String
+    let tint: Color
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.s2) {
+            Image(systemName: systemImage)
+                .foregroundStyle(tint)
+                .frame(width: 16)
+            Text(text)
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, Theme.s3)
+        .padding(.vertical, Theme.s2)
+        .background(RoundedRectangle(cornerRadius: Theme.radiusS + 2, style: .continuous).fill(tint.opacity(0.1)))
+    }
+}
+
+/// Vorschaubild im Lösch-Dialog - man soll sehen, was weg kommt, nicht nur Dateinamen
+private struct DeletePreview: View {
+    let set: PhotoSet
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ThumbnailView(url: set.primary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 80)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.radiusS, style: .continuous))
+                .overlay(alignment: .bottomTrailing) {
+                    if set.isVideo {
+                        MediaTag(systemImage: "play.fill",
+                                 text: set.videoDuration.map { VideoDetector.formatDuration($0) }, tint: .white)
+                            .padding(4)
+                    }
+                }
+            Text(set.displayName).font(.caption2).lineLimit(1).truncationMode(.middle)
+            HStack(spacing: 4) {
+                Text(formatBytes(set.totalSize)).foregroundStyle(.secondary)
+                if let r = set.rating, r >= 2 {
+                    Text(String(repeating: "★", count: r)).foregroundStyle(Color.yellow)
+                }
+            }
+            .font(.caption2)
+        }
+        .help(set.allFiles.map(\.lastPathComponent).joined(separator: "\n"))
+    }
+}
+
+struct DeleteSheet: View {
+    let plan: DeletePlan
+    @Environment(Library.self) private var lib
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let toSystem = plan.target == .systemTrash
+        VStack(alignment: .leading, spacing: Theme.s3) {
+            // Kopf
+            HStack(spacing: Theme.s3) {
+                Image(systemName: toSystem ? "trash.fill" : "tray.and.arrow.down.fill")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Theme.reject)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Theme.reject.opacity(0.14)))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(plan.removesFolder ? "Ordner „\(plan.folder?.lastPathComponent ?? "")“ mit \(MediaCount.text(plan.sets)) löschen?"
+                         : toSystem ? "\(MediaCount.text(plan.sets)) löschen?" : "\(MediaCount.text(plan.sets)) in den Session-Trash verschieben?")
+                        .font(.title2.bold())
+                    Text("Bitte kurz prüfen: Ist etwas dabei, das du behalten willst?")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            // Kennzahlen
+            HStack(spacing: Theme.s2) {
+                MetricTile(value: "\(plan.sets.count)", label: "Fotos und Videos", tint: Theme.reject)
+                MetricTile(value: "\(plan.fileCount)", label: "Dateien insgesamt")
+                MetricTile(value: formatBytes(plan.bytes), label: "Größe")
+            }
+
+            // Hinweise
+            if let folder = plan.folder {
+                if plan.removesFolder {
+                    HintRow(systemImage: "checkmark.seal.fill", tint: .green,
+                            text: "Alles darin liegt genau gleich auch im verglichenen Ordner und bleibt dort. Der Ordner kommt als Ganzes in den Papierkorb.")
+                } else {
+                    HintRow(systemImage: "folder", tint: .orange,
+                            text: "Nur die Fotos werden gelöscht, der Ordner „\(folder.lastPathComponent)“ bleibt. Darin liegt noch: "
+                                + plan.folderLeftovers.prefix(4).map(\.lastPathComponent).joined(separator: ", ")
+                                + (plan.folderLeftovers.count > 4 ? " und \(plan.folderLeftovers.count - 4) weitere." : "."))
+                }
+            }
+            if !plan.cloudSets.isEmpty {
+                HintRow(systemImage: "icloud", tint: Theme.reject,
+                        text: "\(MediaCount.text(plan.cloudSets)) in \(plan.cloudNames.joined(separator: " und ")): Beim Löschen verschwinden sie auch "
+                            + "auf deinen anderen Geräten. Nur hier Platz schaffen? Dann abbrechen und im Finder Rechtsklick → „Download entfernen“."
+                            + (plan.cloudOnlyCount > 0 ? " \(plan.cloudOnlyCount) davon belegen auf diesem Mac gar keinen Platz." : ""))
+            }
+            if !plan.lastCopies.isEmpty {
+                let names = plan.lastCopies.prefix(3).map { $0.joined(separator: " + ") }.joined(separator: ", ")
+                HintRow(systemImage: "exclamationmark.triangle.fill", tint: Theme.reject,
+                        text: (plan.lastCopies.count == 1 ? "Achtung: Ein Foto wäre danach ganz weg." : "Achtung: \(plan.lastCopies.count) Fotos wären danach ganz weg.")
+                            + " Original und Kopien werden zusammen gelöscht: \(names)\(plan.lastCopies.count > 3 ? " …" : ""). "
+                            + "Willst du eines behalten, brich ab und klicke dort auf „Behalten“.")
+            }
+            let good = plan.sets.filter { ($0.rating ?? 0) >= 3 }
+            if !good.isEmpty {
+                HintRow(systemImage: "star.fill", tint: .orange,
+                        text: "Achtung: \(MediaCount.text(good)) mit 3 oder mehr Sternen dabei.")
+            }
+            if !plan.variants.isEmpty {
+                HintRow(systemImage: "square.stack.3d.up", tint: Theme.original,
+                        text: "Inklusive \(plan.variants.count) Landscape-Post-Variante(n), die nur auf diese Bilder verweisen.")
+            }
+            if !plan.sharedVariants.isEmpty {
+                HintRow(systemImage: "link", tint: .orange,
+                        text: "\(plan.sharedVariants.count) Variante(n) verweisen auch auf andere Bilder und bleiben erhalten: "
+                            + plan.sharedVariants.map(\.lastPathComponent).joined(separator: ", "))
+            }
+            if !plan.networkTrash.isEmpty {
+                let ziele = Set(plan.networkTrash.values.map(\.path)).sorted().joined(separator: ", ")
+                HintRow(systemImage: "externaldrive.connected.to.line.below", tint: .orange,
+                        text: "\(MediaCount.text(plan.sets.filter { plan.networkTrash[$0.id] != nil })) auf einem Netzlaufwerk ohne Papierkorb. "
+                            + "Sie werden mit ihrer Ordnerstruktur nach \(ziele) verschoben (nur umbenannt, nichts kopiert). "
+                            + "Endgültig löschen: diesen Ordner später im Finder löschen.")
+            }
+            if !plan.skipped.isEmpty {
+                HintRow(systemImage: "exclamationmark.triangle.fill", tint: .orange,
+                        text: "\(MediaCount.text(plan.skipped)) übersprungen (schon in einem Trash-Ordner oder in keiner Session).")
+            }
+
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: Theme.s2)], spacing: Theme.s2) {
+                    ForEach(plan.sets) { DeletePreview(set: $0) }
+                }
+                .padding(Theme.s2)
+                if !plan.variants.isEmpty {
+                    Text("Dazu: " + plan.variants.map(\.lastPathComponent).joined(separator: ", "))
+                        .font(.caption).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding([.horizontal, .bottom], Theme.s2)
+                }
+            }
+            .frame(height: 260)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: toSystem ? "arrow.uturn.backward.circle" : "info.circle")
+                Text(toSystem
+                     ? "Du kannst alles aus dem Papierkorb zurücklegen, bis du ihn leerst. Erst dann wird auch Platz frei."
+                     : "Die Dateien werden in den Trash-Ordner der jeweiligen Session verschoben"
+                        + Erweiterungen.begleitordner.map { " (Dateien aus „\($0.name)“ nach Trash/\($0.name))" }.joined() + ".")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.caption).foregroundStyle(.secondary)
+
+            HStack {
+                Spacer()
+                Button("Abbrechen") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(toSystem ? "In den Papierkorb" : "Verschieben", role: .destructive) {
+                    lib.execute(plan)
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.reject)
+                .disabled(plan.sets.isEmpty)
+            }
+            .controlSize(.large)
+        }
+        .padding(Theme.s5)
+        .frame(width: 640)
+    }
+}

@@ -1,0 +1,117 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="bilder/logo-dunkel.png">
+    <img src="bilder/logo-hell.png" alt="Foto-Sichtung" width="460">
+  </picture>
+</h1>
+
+Eine kleine Mac-App zum Durchsehen und Aufräumen großer Fotosammlungen: doppelte Fotos, Serienaufnahmen, große Videos und
+Bildschirmfotos finden, bewerten und aussortieren. Die App arbeitet direkt mit deinen Ordnern, es gibt keinen Import und
+keine eigene Bibliothek.
+
+**Voraussetzung:** macOS 14 (Sonoma) oder neuer, Intel oder Apple-Chip.
+
+![Startseite „Platz schaffen“ mit Kacheln für große Videos, doppelte Fotos, Serienaufnahmen und Bildschirmfotos](bilder/platz-schaffen.png)
+
+## So sieht es aus
+
+**Doppelte Fotos:** Original und Kopie stehen nebeneinander, du entscheidest, was bleibt.
+
+![Original und Kopie eines Fotos nebeneinander](bilder/doppelte-fotos.png)
+
+**Serienaufnahmen:** Fotos, die kurz hintereinander entstanden sind, groß ansehen und die besten markieren.
+
+![Eine Serie von sieben Fotos eines fliegenden Reihers](bilder/serienaufnahmen.png)
+
+**Alle Fotos:** durchblättern, Sterne vergeben, behalten oder aussortieren.
+
+![Fotos im Raster mit Sternen und Aktionsleiste](bilder/alle-fotos.png)
+
+## Installieren
+
+1. Unter [Releases](https://github.com/nashxx300/Foto-Sichtung/releases/latest) die `Foto-Sichtung.zip` laden und mit Doppelklick entpacken.
+2. `Foto-Sichtung.app` in den Ordner „Programme“ ziehen.
+3. Die App öffnen. Beim ersten Mal meldet macOS, dass die App nicht überprüft werden konnte, denn sie ist nicht bei Apple
+   angemeldet. So gibst du sie frei:
+   - Die Meldung schließen (**nicht** in den Papierkorb legen).
+   - **Systemeinstellungen → Datenschutz & Sicherheit** öffnen und ganz nach unten gehen.
+   - Bei „Foto-Sichtung“ auf **Dennoch öffnen** klicken und bestätigen.
+
+   Unter macOS 14 genügt im Finder ein Rechtsklick auf die App → **Öffnen**.
+
+Danach startet sie wie jede andere App. Wer ihr nicht vertrauen möchte, kann den Quelltext lesen und sie selbst bauen (siehe unten).
+
+**Neue Version:** Die App aktualisiert sich nicht selbst. Lade die neue `Foto-Sichtung.zip`, beende die App und ersetze sie im Ordner
+„Programme“. Deine Bewertungen und Einstellungen bleiben, die Freigabe aus Schritt 3 kann noch einmal nötig sein.
+
+## Bitte zuerst lesen
+
+- **Mach vorher eine Sicherung** und probiere die App zuerst an einem kopierten Ordner aus. Die Nutzung ist auf eigene Gefahr,
+  es gibt keine Garantie.
+- **Aussortieren löscht nichts.** Es vergibt nur 1 Stern. Gelöscht wird erst mit „Aussortierte löschen …“ und nur nach Rückfrage.
+- **Gelöschtes liegt im Papierkorb** und lässt sich zurückholen. Auf Netzlaufwerken gibt es keinen, dort landet es im Ordner
+  `_Papierkorb_Foto-Sichtung` auf demselben Laufwerk.
+- **iCloud Drive, OneDrive und Dropbox:** Dort verschwinden gelöschte Fotos auf allen deinen Geräten. Die App warnt davor.
+- **Die Mediathek der Fotos-App** fasst die App nicht an. Fotos daraus musst du vorher exportieren.
+
+## Loslegen
+
+1. Links unter „Orte“ einen Ordner wählen oder mit **⌘O** einen anderen öffnen.
+2. „Platz schaffen“ zeigt, was am meisten Speicher belegt. Ein Klick auf eine Kachel öffnet die passenden Fotos.
+3. Mit den Pfeiltasten blättern, mit der **Leertaste** groß ansehen.
+
+| Taste | Wirkung |
+|---|---|
+| **V** | Behalten |
+| **X** oder **⌫** | Aussortieren (1 Stern) |
+| **1–5**, **0** | Sterne vergeben, Bewertung entfernen |
+| **C** | Kopie und Original vergleichen |
+| **⌘I** | Aufnahmedaten zeigen |
+| **⌘Z** / **⇧⌘Z** | Rückgängig / Wiederholen |
+
+Alles Weitere steht in der App unter **Hilfe → Foto-Sichtung Hilfe**.
+
+## Was die App kann
+
+- **Doppelte Fotos** finden, auch mit anderem Namen. Als Kopie gilt nur, was im Inhalt übereinstimmt.
+- **Serienaufnahmen** als Stapel durchsehen und aussuchen, was bleibt.
+- **Gleiches Foto in anderer Qualität** erkennen, zum Beispiel ein per Messenger verschicktes Bild.
+- **Unterordner abwählen:** Ordner ohne Häkchen lässt die App überall aus.
+- **Zwei Ordner vergleichen** und überflüssige Kopien ganzer Ordner löschen.
+- **Fotos weitergeben:** in andere Programme ziehen oder teilen.
+
+
+Unterstützt werden JPG, HEIC, PNG, TIFF, PSD, die gängigen RAW-Formate (NEF, CR3, ARW, RAF, ORF, DNG …) und Videos.
+
+## Wo die Sterne stehen
+
+Bewertungen speichert die App in einer kleinen XMP-Datei neben dem Foto (`Bild.NEF` → `Bild.xmp`). Das Foto selbst ändert sie nie.
+
+
+## Datenschutz
+
+Alles bleibt auf deinem Mac. Die App lädt nichts hoch und sammelt keine Daten. Nur wenn du bei einem Foto auf den Kartenlink
+klickst, öffnet sich Apple Karten mit dem Aufnahmeort, und wenn du teilst, geht das Foto an den gewählten Empfänger.
+
+## Selbst bauen
+
+Nötig sind die Xcode-Befehlszeilenwerkzeuge (`xcode-select --install`).
+
+```bash
+swift test                     # Tests, arbeiten nur mit Dummy-Dateien
+./build_app.sh                 # Foto-Sichtung.app für diesen Mac
+./build_app.sh --weitergeben   # für andere Macs, mit exiftool, als Weitergeben/Foto-Sichtung.zip
+```
+
+`./build_app.sh` ohne Zusatz baut ohne exiftool. Zum Ändern vorhandener Bewertungen muss es dann installiert sein
+(`brew install exiftool`). Die fertige App aus den Releases bringt es mit.
+
+## Lizenz
+
+Foto-Sichtung steht unter der [MIT-Lizenz](LICENSE).
+
+Die fertige App enthält [ExifTool](https://exiftool.org) von Phil Harvey, unverändert und unter denselben Bedingungen wie Perl
+(Artistic License oder GPL). Es liegt in der App unter `Contents/Resources/exiftool`.
+
+Die Beispielfotos in den Bildschirmfotos stammen von der [NASA](https://images.nasa.gov) (Tiere und Natur rund um das Kennedy Space Center).
+Ordner, Dateinamen und Bewertungen sind erfunden. Die NASA hat mit diesem Projekt nichts zu tun und empfiehlt es nicht.
