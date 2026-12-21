@@ -30,7 +30,8 @@ keine eigene Bibliothek.
 ## Installieren
 
 1. Unter [Releases](https://github.com/nashxx300/Foto-Sichtung/releases/latest) die `Foto-Sichtung.zip` laden und mit Doppelklick entpacken.
-2. `Foto-Sichtung.app` in den Ordner „Programme“ ziehen.
+2. `Foto-Sichtung.app` in den Ordner „Programme“ ziehen. Sonst musst du nichts installieren: exiftool, mit dem die App
+   Bewertungen in vorhandene XMP-Dateien schreibt, ist in der App aus den Releases schon eingebaut.
 3. Die App öffnen. Beim ersten Mal meldet macOS, dass die App nicht überprüft werden konnte, denn sie ist nicht bei Apple
    angemeldet. So gibst du sie frei:
    - Die Meldung schließen (**nicht** in den Papierkorb legen).
@@ -103,8 +104,12 @@ swift test                     # Tests, arbeiten nur mit Dummy-Dateien
 ./build_app.sh --weitergeben   # für andere Macs, mit exiftool, als Weitergeben/Foto-Sichtung.zip
 ```
 
-`./build_app.sh` ohne Zusatz baut ohne exiftool. Zum Ändern vorhandener Bewertungen muss es dann installiert sein
-(`brew install exiftool`). Die fertige App aus den Releases bringt es mit.
+> **Wichtig: exiftool.** `./build_app.sh` ohne Zusatz baut die App **ohne** exiftool. Dann muss exiftool auf dem Mac
+> installiert sein, sonst kann die App Bewertungen in vorhandenen XMP-Dateien nicht ändern, und vier Tests werden
+> übersprungen. Installieren mit `brew install exiftool` oder mit dem macOS-Paket von [exiftool.org](https://exiftool.org).
+> Die App sucht es unter `/usr/local/bin` und `/opt/homebrew/bin`.
+>
+> `./build_app.sh --weitergeben` lädt exiftool selbst (mit Prüfsumme) und baut es ein, wie in der App aus den Releases.
 
 ## Lizenz
 

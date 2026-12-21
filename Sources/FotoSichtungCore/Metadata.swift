@@ -108,7 +108,8 @@ public enum Metadata {
     /// Bestehende Sidecars: exiftool ändert nur das eine Feld, alle anderen Metadaten bleiben
     private static func update(_ files: [URL], rating: Int) throws {
         guard let exiftool = exiftoolPath else {
-            throw ToolError("exiftool nicht gefunden (erwartet unter /usr/local/bin oder /opt/homebrew/bin).")
+            throw ToolError("exiftool fehlt, ohne es lassen sich Bewertungen in vorhandenen XMP-Dateien nicht ändern. "
+                            + "Installieren mit „brew install exiftool“ oder von exiftool.org (gesucht unter /usr/local/bin und /opt/homebrew/bin).")
         }
         let r = Shell.run(exiftool, ["-m", "-q", "-overwrite_original", "-P", "-XMP-xmp:Rating=\(rating)"] + files.map(\.path))
         guard r.ok else { throw ToolError("Bewertung konnte nicht gespeichert werden: \(r.output)") }
