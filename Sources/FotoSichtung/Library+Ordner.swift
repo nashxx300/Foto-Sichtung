@@ -59,6 +59,14 @@ extension Library {
         // Nichts vom vorigen Ordner stehen lassen, während der neue eingelesen wird
         sets = []
         excludedSets = []
+        partlyUnreadable = false
+        rootIsExternal = false
+        stashMarks()
+        offlineSince = nil
+        offlineEntry = nil
+        offlineMarks = [:]
+        offlineMarksDamaged = false
+        Thumbnails.shared.useSaved(nil)
         folderChoice = Self.loadChoice(for: url)
         reindexSets()
         foundCopies = []
@@ -142,23 +150,48 @@ extension Library {
         updateGreenSession()
         rootIsLocal = (try? root.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal ?? true
         isScanning = true
+        detachOffline()
         renamedTask?.cancel()
+        cancelCopySearch()
+        cancelReading()
         series.cancel()
         renamedSearch = .waiting
         scannedDirs = 0
         notice = nil
         let preferred = preferredOriginals
         let choice = folderChoice
+        let wanted = offlineWanted
+        offlineWanted = nil
         Task {
-            let (result, split, copies, swapped) = await Task.detached(priority: .userInitiated) {
-                let found = Scanner.scan(root: root, recursive: recursive) { n in
-                    Task { @MainActor in if generation == self.scanGeneration { self.scannedDirs = n } }
+            // Gleich werden sie von der Platte gelesen
+            await marksSaved()
+            guard generation == scanGeneration else { return }
+            // Auf dem Netzlaufwerk zuerst nur auflisten, damit die Fotos gleich da sind. Sterne und Kopien kommen danach.
+            let isLocal = rootIsLocal
+            let (report, split, copies, swapped, offline, stored, external, keys) = await Task.detached(priority: .userInitiated) {
+                // Laufwerk weg: den gespeicherten Stand nehmen. Verschwindet es erst beim Einlesen, ebenso.
+                var stored = StoredFolder(root: root, wanted: wanted)
+                var report = FotoSichtungCore.Scanner.Report()
+                if stored == nil {
+                    let progress: @Sendable (Int) -> Void = { n in
+                        Task { @MainActor in if generation == self.scanGeneration { self.scannedDirs = n } }
+                    }
+                    report = isLocal ? Scanner.report(root: root, recursive: recursive, progress: progress)
+                        : Scanner.list(root: root, recursive: recursive, cache: Self.readCache, progress: progress)
+                    if !report.unreadable.isEmpty { stored = StoredFolder(root: root, wanted: nil) }
                 }
-                let split = choice.split(found)
-                let copies = DuplicateDetector.findCopies(in: split.included)
-                return (found, split, copies, DuplicateDetector.prefer(preferred, in: copies))
+                if let stored {
+                    report = .init()
+                    report.sets = Self.withMarks(stored.content.sets, stored.marks ?? [:], root: root)
+                }
+                let split = choice.split(report.sets)
+                let copies = stored == nil && isLocal ? DuplicateDetector.findCopies(in: split.included) : []
+                return (report, split, copies, DuplicateDetector.prefer(preferred, in: copies),
+                        stored == nil ? OfflineState(root: root, recursive: recursive, report: report) : nil, stored,
+                        OfflineStore.isExternal(root), Proposals.keys(of: report.sets))
             }.value
             guard generation == scanGeneration else { return }
+            let result = report.sets
             isScanning = false
             foundCopies = copies
             copyMatches = swapped
@@ -175,10 +208,25 @@ extension Library {
             sets = split.included.map(withPending)
             excludedSets = split.excluded.map(withPending)
             scanOrder = Dictionary(result.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
-            resolvedKeys = [:]
+            resolvedKeys = keys
             reindexSets()
             updateTypeCounts()
+            // Vor `attachOffline`: Die gespeicherte Liste behält ihre Kopien, bis die neuen gefunden sind
+            if stored == nil, !isLocal {
+                copySearch = (0, 0)
+                let open = report.sets.reduce(0) { $0 + ($1.isRead ? 0 : 1) }
+                if open > 0 { contentProgress = (0, open) }
+            }
+            if let stored { showStored(stored) } else { attachOffline(offline) }
+            rootIsExternal = external
+            refreshOfflineFolders()
+            // Ist der Ordner selbst weg, sagt das schon die Ansicht
+            partlyUnreadable = !report.unreadable.isEmpty && isCurrentRootReachable
+            if partlyUnreadable {
+                notice = String(localized: "Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit ⌘R neu einlesen.")
+            }
             quality?.sync(with: sets)
+            if isOffline { useStoredCopies() }
             loadProposals(refilter: false)
             if proposals.isEmpty && onlyProposals {
                 onlyProposals = false
@@ -188,16 +236,21 @@ extension Library {
             enabledTypes = resetTypes ? types : enabledTypes.intersection(types).union(types.subtracting(previousTypes))
             analyzeScreenshotsIfNeeded()
             completeColorsIfNeeded()
-            if rootIsLocal || renamedRequested { searchRenamedCopies() }
-            if rootIsLocal || series.requested { searchSeries() }
+            guard !isOffline else { return }
+            guard isLocal else { readContents(report); return }
+            searchRenamedCopies()
+            searchSeries()
+            await reviewMarks(asked: false)
         }
     }
 
     /// Kopien mit ganz anderem Namen dazusuchen - die Fotos sind währenddessen schon zu sehen
     func searchRenamedCopies() {
-        guard !isScanning, !sets.isEmpty else { return }
+        guard !isScanning, !sets.isEmpty, !refusesOffline(), !refusesUnread() else { return }
         if case .running = renamedSearch { return }
         renamedRequested = true
+        // Diese Suche findet auch alle mit ähnlichem Namen
+        cancelCopySearch()
         renamedSearch = .running(done: 0, total: 0)
         let generation = scanGeneration
         let snapshot = sets
@@ -218,12 +271,55 @@ extension Library {
             let swapped = await Task.detached { DuplicateDetector.prefer(preferred, in: found) }.value
             guard generation == scanGeneration else { return }
             renamedSearch = .finished
+            // Auch ohne neue Kopien: Während der Suche wurde nicht gespeichert
+            saveOfflineList()
             guard found != foundCopies || swapped != copyMatches else { return }
             foundCopies = found
             copyMatches = swapped
             mapProposals()
             applyFilters()
         }
+    }
+
+    /// Netzlaufwerk: Die Suche nach Kopien läuft noch, `foundCopies` ist also vielleicht unvollständig
+    var copiesPending: Bool {
+        if copySearch != nil { return true }
+        if case .running = renamedSearch { return !rootIsLocal }
+        return false
+    }
+
+    /// Netzlaufwerk: nur Kopien mit ähnlichem Namen, die Fotos sind währenddessen schon zu sehen
+    func searchCopies() {
+        cancelCopySearch()
+        copySearch = (0, 0)
+        // Welches Exemplar das Original ist, hängt auch an den Sternen: `contentsRead` ruft wieder auf
+        guard !contentPending else { return }
+        let generation = scanGeneration, snapshot = sets
+        let task = Task.detached(priority: .utility) {
+            DuplicateDetector.findCopies(in: snapshot) { done, total in
+                Task { @MainActor in if generation == self.scanGeneration, self.copySearch != nil { self.copySearch = (done, total) } }
+            }
+        }
+        copyTask = task
+        Task {
+            let found = await task.value
+            guard generation == scanGeneration, !task.isCancelled else { return }
+            let preferred = preferredOriginals
+            let swapped = await Task.detached { DuplicateDetector.prefer(preferred, in: found) }.value
+            guard generation == scanGeneration, !task.isCancelled else { return }
+            copySearch = nil
+            foundCopies = found
+            copyMatches = swapped
+            saveOfflineList()
+            mapProposals()
+            applyFilters()
+        }
+    }
+
+    func cancelCopySearch() {
+        copyTask?.cancel()
+        copyTask = nil
+        copySearch = nil
     }
 
     func forgetChangedImages(_ found: [PhotoSet]) {

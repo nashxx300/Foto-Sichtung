@@ -9,6 +9,8 @@ import SwiftUI
 final class DragOut: NSObject, NSDraggingSource {
     static let shared = DragOut()
     private(set) var active = false
+    /// Ohne Laufwerk gibt es nichts zu kopieren
+    var allowed = true
     private weak var window: NSWindow?
 
     private override init() {
@@ -22,7 +24,7 @@ final class DragOut: NSObject, NSDraggingSource {
 
     /// Aus einer laufenden Ziehgeste aufrufen; weitere Aufrufe während des Ziehens bewirken nichts
     func begin(_ urls: [URL]) {
-        guard !active, !urls.isEmpty, let event = NSApp.currentEvent, event.type == .leftMouseDragged,
+        guard allowed, !active, !urls.isEmpty, let event = NSApp.currentEvent, event.type == .leftMouseDragged,
               let view = event.window?.contentView else { return }
         let at = view.convert(event.locationInWindow, from: nil)
         let items = urls.enumerated().map { i, url in
@@ -81,14 +83,14 @@ struct ShareButton: View {
 
     var body: some View {
         Button { lib.share(lib.targetIDs) } label: { Label("Teilen", systemImage: "square.and.arrow.up").labelStyle(.iconOnly) }
-            .disabled(count == 0)
+            .disabled(count == 0 || lib.isOffline)
             .help(count > 1 ? "\(count) Fotos teilen, zum Beispiel per AirDrop, Nachrichten oder Mail" : "Teilen, zum Beispiel per AirDrop, Nachrichten oder Mail")
     }
 }
 
 extension Library {
     /// Teilt die gut lesbare Fassung (JPG/HEIC neben dem RAW, wenn es eine gibt)
-    func share(_ ids: [String]) { Sharing.show(ids.compactMap { shown($0)?.shareFile }) }
+    func share(_ ids: [String]) { withFiles { Sharing.show(ids.compactMap { shown($0)?.shareFile }) } }
 
     /// Zieht genau das gezeigte Foto - oder die ganze Auswahl, wenn es dazugehört
     func dragOut(_ id: String) {

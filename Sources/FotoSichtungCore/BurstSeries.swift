@@ -95,7 +95,7 @@ public struct BurstSeries: Identifiable, Hashable, Sendable {
     // MARK: Lesen
 
     /// Aufnahmedaten je Set-Id mit dem Stand der Datei - beim Neu-Einlesen wird nur Geändertes wieder geöffnet
-    public struct Entry: Sendable, Codable {
+    public struct Entry: Sendable, Codable, Equatable {
         let size: Int64
         let modified: Date
         /// nil = keine brauchbaren Aufnahmedaten

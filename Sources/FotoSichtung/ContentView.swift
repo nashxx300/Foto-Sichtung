@@ -40,7 +40,7 @@ struct ContentView: View {
                         }
                         .fixedSize()
                     }
-                } else if !lib.isCurrentRootReachable {
+                } else if !lib.isOffline && !lib.isScanning && !lib.isCurrentRootReachable {
                     ContentUnavailableView {
                         Label("Laufwerk nicht verbunden", systemImage: "externaldrive.badge.xmark")
                     } description: {
@@ -164,6 +164,11 @@ struct ContentView: View {
         .sheet(item: $lib.deletePlan) { DeleteSheet(plan: $0) }
         .sheet(item: $lib.sessionCopy) { SessionCopySheet(model: $0) }
         .sheet(item: $lib.pipelineStep) { PipelineSheet(step: $0) }
+        .sheet(isPresented: $lib.offlineSheet) { OfflineSheet() }
+        .sheet(item: $lib.marksReview, onDismiss: nil) { MarksSheet(check: $0) }
+        .sheet(isPresented: $lib.offlineManager) { OfflineManager() }
+        // Kommt man aus einem anderen Programm zurück, kann ein Laufwerk da oder weg sein
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in lib.refreshOfflineFolders() }
         .sheet(item: $lib.inspectingSet) { FileInfoSheet(set: $0) }
         .confirmationDialog("\(lib.proposalsInViewCount) Vorschläge auf einmal übernehmen?",
                             isPresented: $lib.confirmAcceptAll, titleVisibility: .visible) {
@@ -209,6 +214,8 @@ private struct EmptyFolderView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }
+        } else if lib.onlyDuplicates, lib.copiesPending {
+            SearchingCopiesView()
         } else if !lib.sets.isEmpty {
             ContentUnavailableView {
                 Label("Alles ausgeblendet", systemImage: "line.3.horizontal.decrease.circle")
@@ -242,6 +249,26 @@ private struct EmptyFolderView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }
+        }
+    }
+}
+
+/// Netzlaufwerk: Doppelte Fotos werden erst gesucht, wenn die Fotos schon zu sehen sind
+struct SearchingCopiesView: View {
+    @Environment(Library.self) private var lib
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Suche doppelte Fotos …", systemImage: "doc.on.doc")
+        } description: {
+            Text("Auf dem Netzlaufwerk dauert das etwas. Du kannst inzwischen schon alle Fotos durchsehen.")
+        } actions: {
+            if let c = lib.copySearch, c.total > 0 {
+                ProgressView(value: Double(c.done), total: Double(c.total)).frame(width: 220)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+            Button("Alle Fotos zeigen") { lib.resetFilters() }
         }
     }
 }

@@ -71,6 +71,12 @@ struct LoupeView: View {
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled, let s = lib.cursorSet, !s.isVideo else { return }
         let url = s.primary
+        if lib.isOffline {
+            guard let saved = await Thumbnails.shared.savedInfo(for: url), !Task.isCancelled,
+                  let w = saved.pixelWidth, let h = saved.pixelHeight else { return }
+            lib.loupeZoom.pixelSize = CGSize(width: w, height: h)
+            return
+        }
         let info = await Task.detached(priority: .utility) { CloudStorage.isPlaceholder(url) ? ImageInfo() : ImageInfo.read(url) }.value
         guard !Task.isCancelled, let w = info.width, let h = info.height else { return }
         lib.loupeZoom.pixelSize = CGSize(width: w, height: h)
@@ -134,7 +140,7 @@ private struct LoupeControls: View {
                 .help(sizeHelp(set))
             HStack(spacing: Theme.s2) {
                 if showPathBar { icon("doc.on.doc", String(localized: "Pfad in die Zwischenablage kopieren")) { lib.copyPath(for: set) } }
-                icon("folder", String(localized: "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([set.primary]) }
+                icon("folder", String(localized: "Im Finder zeigen")) { lib.withFiles { NSWorkspace.shared.activateFileViewerSelecting([set.primary]) } }
                 icon("info.circle", String(localized: "Informationen zum Foto (⌘I)")) { lib.inspect(set) }
             }
             .fixedSize()

@@ -17,7 +17,8 @@ public enum ScreenshotDetector {
     ]
 
     /// Schnelle Prüfung: Handelt es sich bei der Bilddatei um einen Screenshot?
-    public static func isScreenshot(_ url: URL) -> Bool {
+    /// `source`: schon geöffnetes Bild, spart auf dem NAS das zweite Öffnen
+    public static func isScreenshot(_ url: URL, source: CGImageSource? = nil) -> Bool {
         let ext = url.pathExtension.lowercased()
         if rawExtensions.contains(ext) {
             return false
@@ -52,7 +53,7 @@ public enum ScreenshotDetector {
         if CloudStorage.isPlaceholder(url) { return false }
 
         // Bild-Metadaten (EXIF UserComment oder fehlende Hardware-Kameradaten)
-        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+        guard let src = source ?? CGImageSourceCreateWithURL(url as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] else {
             return false
         }

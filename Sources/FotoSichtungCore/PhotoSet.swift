@@ -32,7 +32,7 @@ public enum FileKinds {
     /// Papierkorb-/Vorschau-Ordner mancher NAS (sonst Schein-Duplikate)
     /// und der Ersatz-Papierkorb der App auf Netzlaufwerken (`Deleter.networkTrashName`).
     public static let skippedDirNames: Set<String> = ["Variants", "#recycle", "#snapshot", "@eaDir", "@tmp",
-                                                      "_Papierkorb_Foto-Sichtung"]
+                                                      "_Papierkorb_Foto-Sichtung", OfflineStore.folderName]
 
     /// Bewusste Kopien der grün markierten Fotos (`SessionCopy`) - wie `_Trash_Sichtung` nur lesen, wenn der Ordner
     /// selbst gewählt ist, sonst schlüge die App genau diese Kopien zum Aussortieren vor
@@ -109,6 +109,9 @@ public struct PhotoSet: Identifiable, Hashable, Sendable {
     /// `ScreenshotDetector` bei Bedarf (liest Metadaten jeder Bilddatei, auf dem NAS teuer).
     public var isLivePhoto = false
     public var videoDuration: Double?
+    /// false = nur aufgelistet (`Scanner.list`): Bewertung, Farbe und Videomerkmale fehlen noch. Dann nie bewerten oder
+    /// löschen - „keine Sterne“ hieße hier nur „noch nicht nachgesehen“.
+    public var isRead = true
 
     /// Liest Dauer und Live-Photo-Merkmale - nur, wenn das Set ein Video enthält.
     public mutating func loadVideoTraits() {

@@ -78,6 +78,14 @@ final class Library {
     @ObservationIgnored var scanOrder: [String: Int] = [:]
     /// Aufgelöste Pfade (`Proposals.key`) seit dem Einlesen - auf dem Netzlaufwerk dauert jeder einzelne
     @ObservationIgnored var resolvedKeys: [String: String] = [:]
+
+    /// `Proposals.key` mit Gedächtnis bis zum nächsten Einlesen - jedes Auflösen fragt das Laufwerk, auf dem NAS hinge das Fenster
+    func resolvedKey(_ path: String) -> String {
+        if let known = resolvedKeys[path] { return known }
+        let k = Proposals.key(path)
+        resolvedKeys[path] = k
+        return k
+    }
     var visible: [PhotoSet] = []
     /// Alle Dateitypen im Ordner (Reihenfolge der Seitenleiste)
     var availableTypes: [TypeStat] = []
@@ -165,6 +173,12 @@ final class Library {
     /// Suche nach Kopien mit ganz anderem Namen: läuft nach dem Einlesen von selbst, auf Netzlaufwerken erst auf Wunsch
     enum RenamedSearch: Equatable { case waiting, running(done: Int, total: Int), finished }
     var renamedSearch = RenamedSearch.waiting
+    /// Netzlaufwerk: Kopien mit ähnlichem Namen werden erst gesucht, wenn die Fotos schon zu sehen sind; nil = fertig
+    var copySearch: (done: Int, total: Int)?
+    /// Netzlaufwerk: Sterne, Farben und Videolängen werden noch gelesen (`Library+Nachlesen`); nil = fertig
+    var contentProgress: (done: Int, total: Int)?
+    @ObservationIgnored var contentReader: ContentReader?
+    @ObservationIgnored var copyTask: Task<[DuplicateDetector.DuplicateMatch], Never>?
     /// Auf dem Netzlaufwerk für diesen Ordner gewünscht - dann auch nach jedem Neu-Einlesen
     @ObservationIgnored var renamedRequested = false
     @ObservationIgnored var renamedTask: Task<[DuplicateDetector.DuplicateMatch], Never>?
@@ -184,15 +198,13 @@ final class Library {
     var proposalsByPath: [String: Proposal] = [:]
     /// Vorschläge zugeordnet zur Set-id im geöffneten Ordner
     var proposals: [String: Proposal] = [:] { didSet { contentVersion += 1 } }
-    /// Als Duplikat / Zeitstempel-Kopie erkannte Vorschläge im geöffneten Ordner
-    var duplicateProposalsCount: Int { cached("copies", contentVersion) { proposals.values.filter { $0.kind == .duplicate }.count } }
     /// Vergleichsgruppen (Original + Versionen/Duplikate) aus allen Vorschlägen des aktuellen Ordners
     var comparisonGroups: [ComparisonGroup] = [] {
         didSet {
             var ids: [String: String] = [:]
             for g in comparisonGroups {
                 ids[g.id] = g.id
-                for p in g.proposals { ids[Proposals.key(p.path)] = g.id }
+                for p in g.proposals { ids[resolvedKey(p.path)] = g.id }
             }
             groupIDByKey = ids
             groupsByID = Dictionary(comparisonGroups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -343,8 +355,6 @@ final class Library {
             applyFilters()
         }
     }
-    /// Grün markierte Fotos im geöffneten Ordner
-    var greenCount = 0
     /// Netzlaufwerk: Farben werden gerade nachgelesen
     var isCompletingColors = false
 
@@ -440,9 +450,10 @@ final class Library {
         }
     }
 
-    /// Öffnet die zum Thema passende Ansicht, beim Aufräumen das Größte zuerst. Ein gewählter Unterordner bleibt gewählt.
+    /// Öffnet die zum Thema passende Ansicht, beim Aufräumen das Größte zuerst. Ein gewählter Unterordner bleibt gewählt -
+    /// außer von „Platz schaffen“ aus, denn dort gelten die Zahlen für alle Ordner.
     func show(_ topic: Topic) {
-        resetFilters(keepFolder: true)
+        resetFilters(keepFolder: !showOverview)
         if topic == .everything || topic == .green {
             restoreSort()
         } else {
@@ -499,18 +510,40 @@ final class Library {
          !Set(availableTypes.map(\.ext)).isSubset(of: enabledTypes)].filter { $0 }.count
     }
 
-    /// Zahlen der Seitenleiste
-    struct TopicCounts { var videos = 0, screenshots = 0, rejected = 0 }
+    /// Zahlen der Seitenleiste. `copies` und `proposals` zählen auch, was anderswo liegt, aber hier sein Gegenstück hat -
+    /// so zeigt es auch die Ansicht.
+    struct TopicCounts { var all = 0, copies = 0, proposals = 0, videos = 0, screenshots = 0, green = 0, rejected = 0 }
+
+    /// Ordner, für den die Zahlen gelten; „Platz schaffen“ zählt immer alles
+    var countedFolder: URL? { showOverview ? nil : selectedFolderURL }
+
+    /// Im ganzen geöffneten Ordner
+    var allTopicCounts: TopicCounts {
+        cached("topicsAll", contentVersion + ratingVersion + screenshotVersion) { countTopics { _ in true } }
+    }
+
+    /// Im gewählten Unterordner: dieselben Zahlen wie die Ansicht, die `show(_:)` öffnet
     var topicCounts: TopicCounts {
-        cached("topics", contentVersion + ratingVersion + screenshotVersion) {
-            var c = TopicCounts()
-            for s in sets {
-                if s.isVideo || s.hasCompanionVideo { c.videos += 1 }
-                if screenshotCache[s.id] == true { c.screenshots += 1 }
-                if s.rating == 1 { c.rejected += 1 }
-            }
-            return c
+        guard countedFolder != nil else { return allTopicCounts }
+        return cached("topics", contentVersion + ratingVersion + screenshotVersion) { countTopics(folderCheck()) }
+    }
+
+    private func countTopics(_ inFolder: (URL) -> Bool) -> TopicCounts {
+        var c = TopicCounts(), groups = Set<String>()
+        for s in sets where inFolder(s.dir) {
+            c.all += 1
+            if s.isVideo || s.hasCompanionVideo { c.videos += 1 }
+            if screenshotCache[s.id] == true { c.screenshots += 1 }
+            if s.isGreen { c.green += 1 }
+            if s.rating == 1 { c.rejected += 1 }
+            if let g = comparisonGroup(for: s) { groups.insert(g.id) }
         }
+        for (id, p) in proposals {
+            guard let s = loaded(id), inFolder(s.dir) || comparisonGroup(for: s).map({ groups.contains($0.id) }) == true else { continue }
+            c.proposals += 1
+            if p.kind == .duplicate { c.copies += 1 }
+        }
+        return c
     }
 
     /// Sortierung von vor dem Thema - außer man hat sie inzwischen selbst geändert
@@ -524,7 +557,7 @@ final class Library {
     }
     var autoAdvance = true
     var selection: Set<String> = []
-    var cursor: String? { didSet { if cursor != oldValue { playing = false } } }
+    var cursor: String? { didSet { if cursor != oldValue { playing = false; readAhead() } } }
     var loupeOpen = false { didSet { playing = false } }
     /// Zoom der Großansicht (Tasten + und − kommen aus `PhotoGrid`)
     let loupeZoom = ImageZoom()
@@ -554,7 +587,7 @@ final class Library {
     var seriesOpen = false
 
     func searchQuality() {
-        guard !isScanning, !isBusy, !rootIsGreenSelection, sessionCopy == nil else { return }
+        guard !isScanning, !isBusy, !rootIsGreenSelection, sessionCopy == nil, !refusesOffline(), !refusesUnread() else { return }
         let model = quality ?? QualityModel()
         quality = model
         // Byte-gleiche Kopien stehen schon unter „Doppelte Fotos“
@@ -562,7 +595,7 @@ final class Library {
     }
 
     func openQuality() {
-        guard let quality, quality.result != nil, folderCompare == nil, sessionCopy == nil, !isBusy else { return }
+        guard let quality, quality.result != nil, folderCompare == nil, sessionCopy == nil, !isBusy, !refusesUnread() else { return }
         loupeOpen = false
         comparisonID = nil
         deleteSummary = nil
@@ -608,12 +641,51 @@ final class Library {
         #endif
         loadProposals(refilter: false)
         startWatchingProposals()
-        if let path = UserDefaults.standard.string(forKey: "root"), FileManager.default.fileExists(atPath: path) {
+        startWatchingDrives()
+        if let path = UserDefaults.standard.string(forKey: "root"),
+           FileManager.default.fileExists(atPath: path) || Self.offlineStore.entry(for: URL(fileURLWithPath: path)) != nil {
             open(URL(fileURLWithPath: path))
         }
     }
 
     /// Zuletzt gesehener Stand je Datei - wurde sie ersetzt oder neu exportiert, gelten alte Vorschaubilder nicht mehr
     @ObservationIgnored var imageStamps: [String: ImageStamp] = [:]
+
+    /// Gespeicherte Fassung des geöffneten Ordners (`Library+Offline`), nil = nicht gespeichert
+    @ObservationIgnored var offline: OfflineState?
+    /// Gespeicherter Stand, der gerade ohne Laufwerk zu sehen ist (`isOffline`); nil = die echten Dateien
+    var offlineSince: Date? { didSet { DragOut.shared.allowed = offlineSince == nil } }
+    var offlineEntry: OfflineStore.Entry?
+    var offlineConnection = OfflineStore.Connection.connected
+    var offlineProgress: PreviewStore.Progress?
+    /// Geschätzte Restzeit in Sekunden, nil = noch unklar
+    var offlineRemaining: TimeInterval?
+    @ObservationIgnored var offlinePace = Pace()
+    var offlineResult: PreviewStore.Result?
+    var offlineFolders: [OfflineFolder] = []
+    var offlineSheet = false
+    /// Übersicht „Offline-Daten verwalten“
+    var offlineManager = false
+    /// Ohne Laufwerk vorgemerkt, noch nicht übertragen (`Library+Markierungen`)
+    var offlineMarks: OfflineMarks = [:]
+    var offlineMarksDamaged = false
+    var marksReview: OfflineMarksCheck?
+    /// Noch nicht gespeichert je Eintrag; innen nil = der aktuelle Stand
+    @ObservationIgnored var unsavedMarks: [String: OfflineMarks?] = [:]
+    @ObservationIgnored var marksSaver: Task<Void, Never>?
+    /// „Später“ gewählt: in dieser Sitzung nicht noch einmal von selbst fragen
+    @ObservationIgnored var postponedMarks: Set<String> = []
+    /// Fortschritt in Prozent, während die Daten an einen anderen Ort kopiert werden
+    var offlineMoving: Int?
+    /// Liegt auf einem anderen Laufwerk als der Benutzerordner - nur dann lohnt sich das Speichern. Beim Einlesen ermittelt.
+    var rootIsExternal = false
+    /// Beim letzten Einlesen fehlte ein Teil (Netz unterbrochen, Laufwerk weg)
+    var partlyUnreadable = false
+    @ObservationIgnored var offlineWanted: OfflineStore.Entry?
+    @ObservationIgnored var storedCopies: [DuplicateDetector.DuplicateMatch] = []
+    @ObservationIgnored var driveObservers: [Any] = []
+    @ObservationIgnored var offlineTask: Task<Void, Never>?
+    @ObservationIgnored var offlineSave: Task<Void, Never>?
+
     struct ImageStamp: Equatable { let modified: Date, size: Int64 }
 }

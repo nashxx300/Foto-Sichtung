@@ -59,6 +59,7 @@ extension Library {
         scanGeneration += 1
         let generation = scanGeneration
         renamedTask?.cancel()
+        cancelCopySearch()
         if case .running = renamedSearch { renamedSearch = .waiting }
         series.cancel()
 
@@ -88,28 +89,26 @@ extension Library {
         analyzeScreenshotsIfNeeded()
         completeColorsIfNeeded()
 
+        if isOffline {
+            useStoredCopies()
+            series.showStored(series.entries, lib: self)
+            return
+        }
+        if !rootIsLocal { copySearch = (0, 0) }
         // Oft werden mehrere Häkchen nacheinander gesetzt: erst danach neu suchen
         Task {
             try? await Task.sleep(for: .milliseconds(700))
             guard generation == scanGeneration else { return }
+            saveOfflineList()
+            fillPreviews()
+            // Werden die Sterne noch gelesen, laufen die Suchen danach
+            guard !contentPending else { return }
             if rootIsLocal || series.requested { searchSeries() }
-            if rootIsLocal || renamedRequested { searchRenamedCopies() } else { await searchCopiesAgain() }
+            if rootIsLocal || renamedRequested { searchRenamedCopies() } else {
+                // Lag das Original in einem abgewählten Ordner, können die übrigen Exemplare untereinander Kopien sein
+                searchCopies()
+            }
         }
-    }
-
-    /// Netzlaufwerk: nur Kopien mit ähnlichem Namen, wie beim Einlesen. Lag das Original in einem abgewählten Ordner, können
-    /// die übrigen Exemplare untereinander Kopien sein.
-    private func searchCopiesAgain() async {
-        let generation = scanGeneration, snapshot = sets, preferred = preferredOriginals
-        let (found, swapped) = await Task.detached(priority: .utility) {
-            let found = DuplicateDetector.findCopies(in: snapshot)
-            return (found, DuplicateDetector.prefer(preferred, in: found))
-        }.value
-        guard generation == scanGeneration, renamedSearch == .waiting else { return }
-        foundCopies = found
-        copyMatches = swapped
-        mapProposals()
-        applyFilters()
     }
 
     /// Wie viel von einem Ordner samt Unterordnern dabei ist

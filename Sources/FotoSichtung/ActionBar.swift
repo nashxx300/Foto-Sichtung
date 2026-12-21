@@ -105,11 +105,11 @@ struct ActionBar: View {
 
     @ViewBuilder
     private func extras(_ proposal: Proposal?, showPairs: Bool) -> some View {
-        if let p = proposal, p.stars != 1 {
+        if let p = proposal, p.stars != 1, !lib.isOffline || lib.canMark {
             Button(p.acceptTitle) { lib.acceptProposals() }
                 .keyboardShortcut("a", modifiers: [])
         }
-        if proposal != nil, lib.canOpenComparison {
+        if proposal != nil, lib.canOpenComparison, !lib.isOffline {
             if showPairs, lib.viewMode == .grid {
                 Button { lib.viewMode = .pairs } label: { Label("Nebeneinander", systemImage: "square.split.2x1") }
                     .help("Zeigt Originale und Kopien nebeneinander (⌘2)")
@@ -132,13 +132,13 @@ struct DecisionButtons: View {
         let many = targets.count > 1
         Button { lib.keepSelected() } label: { Label("Behalten", systemImage: "checkmark.circle") }
             .keyboardShortcut(ownsShortcuts ? KeyboardShortcut("v", modifiers: []) : nil)
-            .disabled(targets.count == 0)
+            .disabled(targets.count == 0 || (lib.isOffline && !lib.canMark))
             .help(many ? "Keines der ausgewählten Fotos wird aussortiert (V)" : "Das Foto bleibt, weiter zum nächsten (V)")
         Button { lib.reject() } label: { Label("Aussortieren", systemImage: "trash") }
             .buttonStyle(.borderedProminent)
             .tint(Theme.reject)
             .keyboardShortcut(ownsShortcuts && targets.count > 0 && targets.rejectProposals ? KeyboardShortcut("a", modifiers: []) : nil)
-            .disabled(targets.count == 0 || (targets.allRejected && !targets.rejectProposals))
+            .disabled((lib.isOffline && !lib.canMark) || targets.count == 0 || (targets.allRejected && !targets.rejectProposals))
             .help("Kann weg (X oder ⌫). Gelöscht wird erst später und nur mit Rückfrage.")
     }
 }

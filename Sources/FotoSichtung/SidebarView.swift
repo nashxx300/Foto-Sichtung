@@ -10,6 +10,7 @@ struct Sidebar: View {
     // Zugeklappte Abschnitte bleiben zugeklappt, auch nach einem Neustart
     @AppStorage("sidebarTopicsOpen") private var topicsOpen = true
     @AppStorage("sidebarSubfoldersOpen") private var subfoldersOpen = true
+    @AppStorage("sidebarOfflineOpen") private var offlineOpen = true
     @AppStorage("sidebarPlacesOpen") private var placesOpen = true
 
     var body: some View {
@@ -30,6 +31,13 @@ struct Sidebar: View {
                     } header: {
                         SectionToggle(title: "Unterordner", open: $subfoldersOpen)
                     }
+                }
+            }
+            if !lib.offlineFolders.isEmpty {
+                Section {
+                    if offlineOpen { OfflineRows() }
+                } header: {
+                    SectionToggle(title: "Offline verfügbar", open: $offlineOpen)
                 }
             }
             Section {
@@ -142,6 +150,14 @@ private struct FolderTitle: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
+                if let text = lib.contentText {
+                    Text(text).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+                if let since = lib.offlineSince, !lib.isScanning {
+                    Text("Offline · Stand \(since.formatted(date: .numeric, time: .shortened))")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.orange)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .help(root.path)
             .accessibilityElement(children: .combine)
@@ -161,6 +177,26 @@ private struct FolderHints: View {
     @Environment(Library.self) private var lib
 
     var body: some View {
+        if lib.isOffline {
+            VStack(alignment: .leading, spacing: 2) {
+                hint(lib.offlineSymbol, .orange, lib.offlineHint)
+                if lib.offlineConnection == .connected { Button("Neu einlesen") { lib.rescan() }.buttonStyle(.link).font(.caption) }
+            }
+        } else if lib.partlyUnreadable, !lib.isScanning {
+            hint("exclamationmark.triangle", .orange, String(localized: "Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit ⌘R neu einlesen."))
+        }
+        if !lib.offlineMarks.isEmpty, !lib.isScanning {
+            VStack(alignment: .leading, spacing: 2) {
+                hint("airplane", .accentColor, lib.marksText)
+                if !lib.isOffline { Button("Ansehen und übernehmen …") { Task { await lib.reviewMarks(asked: true) } }.buttonStyle(.link).font(.caption) }
+            }
+        }
+        if lib.offersOffline {
+            Button { lib.offlineSheet = true } label: { Label("Offline verfügbar machen …", systemImage: "arrow.down.circle") }
+                .buttonStyle(.link).font(.caption)
+                .help("Danach kannst du die Fotos auch ohne das Laufwerk ansehen.")
+        }
+        OfflineProgress()
         if let cloud = lib.rootCloud {
             hint("icloud", .orange, String(localized: "Liegt in \(cloud.name). Was du hier löschst, verschwindet auf allen deinen Geräten."))
         }
@@ -188,12 +224,13 @@ private struct FolderHints: View {
     }
 
     private func hint(_ symbol: String, _ tint: Color, _ text: String) -> some View {
-        Label {
-            Text(text).fixedSize(horizontal: false, vertical: true)
-        } icon: {
+        // Kein Label: In der Seitenleiste kürzt macOS dessen Text auf eine Zeile
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: symbol).foregroundStyle(tint)
+            Text(text).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
         }
         .font(.caption)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -205,45 +242,48 @@ private struct TopicRows: View {
     var body: some View {
         let active = lib.activeTopic
         let counts = lib.topicCounts
+        // Welche Zeilen da sind, richtet sich nach dem ganzen Ordner - sonst springt die Liste bei jedem Unterordner
+        let all = lib.allTopicCounts
         SidebarRow(String(localized: "Platz schaffen"), systemImage: "house", count: nil, selected: lib.showOverview,
                    help: String(localized: "Was im Ordner wie viel Platz belegt (⌘0)")) { lib.page = .overview }
-        SidebarRow(String(localized: "Alle Fotos und Videos"), systemImage: "square.grid.3x3", count: lib.sets.count,
+        if let folder = lib.countedFolder { chosenFolder(folder) }
+        SidebarRow(String(localized: "Alle Fotos und Videos"), systemImage: "square.grid.3x3", count: counts.all,
                    selected: active == .everything) { lib.show(.everything) }
 
-        if lib.duplicateSetsCount > 0 || active == .copies {
-            SidebarRow(String(localized: "Doppelte Fotos"), systemImage: "doc.on.doc", tint: Theme.proposal, count: lib.duplicateProposalsCount,
-                       selected: active == .copies,
+        if all.copies > 0 || active == .copies || lib.copySearch != nil {
+            SidebarRow(String(localized: "Doppelte Fotos"), systemImage: "doc.on.doc", tint: Theme.proposal, count: lib.copySearch == nil ? counts.copies : nil,
+                       selected: active == .copies, busy: lib.copySearch != nil,
                        help: String(localized: "Kopien und ihre Originale nebeneinander. Die Zahl zählt die Kopien.")) { lib.show(.copies) }
         }
         // Sind alle Vorschläge Kopien, wäre das zweimal dasselbe
-        if lib.proposals.count > lib.duplicateProposalsCount || active == .proposals {
-            SidebarRow(String(localized: "Alle Vorschläge"), systemImage: "sparkles", tint: Theme.proposal, count: lib.proposals.count,
+        if all.proposals > all.copies || active == .proposals {
+            SidebarRow(String(localized: "Alle Vorschläge"), systemImage: "sparkles", tint: Theme.proposal, count: counts.proposals,
                        selected: active == .proposals,
                        help: String(localized: "Kopien und andere Vorschläge zum Aussortieren")) { lib.show(.proposals) }
         }
         if active == .copies || active == .proposals { proposalDetails }
 
-        if counts.videos > 0 || active == .videos || active == .largeVideos {
+        if all.videos > 0 || active == .videos || active == .largeVideos {
             SidebarRow(String(localized: "Videos"), systemImage: "video", tint: Theme.video, count: counts.videos,
                        selected: active == .videos || active == .largeVideos,
                        help: String(localized: "Alle Videos, die größten zuerst")) { lib.show(.videos) }
         }
-        if counts.screenshots > 0 || lib.isAnalyzingScreenshots || active == .screenshots {
+        if all.screenshots > 0 || lib.isAnalyzingScreenshots || active == .screenshots {
             SidebarRow(String(localized: "Bildschirmfotos"), systemImage: "camera.viewfinder", tint: .teal,
                        count: lib.isAnalyzingScreenshots ? nil : counts.screenshots,
                        selected: active == .screenshots, busy: lib.isAnalyzingScreenshots) { lib.show(.screenshots) }
         }
         if !lib.rootIsGreenSelection {
             if !lib.series.series.isEmpty {
-                SidebarRow(String(localized: "Serienaufnahmen"), systemImage: "square.stack.3d.down.right", tint: Theme.series, count: lib.openSeries.series,
+                SidebarRow(String(localized: "Serienaufnahmen"), systemImage: "square.stack.3d.down.right", tint: Theme.series, count: lib.openSeriesInFolder,
                            selected: lib.seriesOpen, busy: lib.series.progress != nil,
                            help: String(localized: "Fotos, die kurz hintereinander entstanden sind. Die Zahl zeigt offene Serien.")) { lib.openSeriesView() }
                     .disabled(lib.isScanning || lib.isBusy)
             }
             qualityRow
         }
-        if lib.greenCount > 0 || active == .green {
-            SidebarRow(String(localized: "Grün markiert"), systemImage: "flag", tint: Theme.green, count: lib.greenCount,
+        if all.green > 0 || active == .green {
+            SidebarRow(String(localized: "Grün markiert"), systemImage: "flag", tint: Theme.green, count: counts.green,
                        selected: active == .green, busy: lib.isCompletingColors,
                        help: String(localized: "Fotos, die in \(Erweiterungen.fotoprogramme) grün markiert sind")) { lib.show(.green) }
             if active == .green, lib.greenSession != nil {
@@ -255,11 +295,25 @@ private struct TopicRows: View {
                 .help("Kopiert die grünen Fotos mit Bearbeitungen und Exporten in eine eigene Session. Hier ändert sich nichts.")
             }
         }
-        if counts.rejected > 0 || active == .rejected {
+        if all.rejected > 0 || active == .rejected {
             SidebarRow(String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, count: counts.rejected,
                        selected: active == .rejected,
                        help: String(localized: "Schon aussortiert, aber noch nicht gelöscht")) { lib.show(.rejected) }
         }
+    }
+
+    /// Die Zahlen darunter gelten nur für den gewählten Unterordner
+    private func chosenFolder(_ folder: URL) -> some View {
+        let inside = lib.root.flatMap { OfflineIndex.relative(folder.standardizedFileURL.path, to: $0.standardizedFileURL.path) } ?? ""
+        let name = inside.isEmpty ? folder.lastPathComponent : inside
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Image(systemName: "line.3.horizontal.decrease.circle").foregroundStyle(Color.accentColor)
+                Text("Nur Ordner „\(name)“").lineLimit(1).truncationMode(.middle).help(folder.path)
+            }
+            Button("Alle Ordner zeigen") { lib.showFolder(nil) }.buttonStyle(.link)
+        }
+        .font(.caption)
     }
 
     /// Woher die Vorschläge kommen und alle auf einmal erledigen - nur, solange man sie ansieht
@@ -275,7 +329,7 @@ private struct TopicRows: View {
 
         if lib.proposalsInViewCount > 1 {
             Menu {
-                Button("Alle \(lib.proposalsInViewCount) Vorschläge übernehmen …") { lib.confirmAcceptAll = true }
+                Button("Alle \(lib.proposalsInViewCount) Vorschläge übernehmen …") { lib.withFiles { lib.confirmAcceptAll = true } }
                 Button("Alle \(lib.proposalsInViewCount) behalten") { lib.discardAllProposalsInView() }
             } label: {
                 Label("Alle \(lib.proposalsInViewCount) auf einmal", systemImage: "square.stack.3d.up")
@@ -290,7 +344,7 @@ private struct TopicRows: View {
         let m = lib.quality
         let searching = m?.progress != nil
         let hasGroups = m?.result.map { !$0.groups.isEmpty } ?? false
-        if !(m?.result != nil && !hasGroups) {
+        if !(m?.result != nil && !hasGroups), !lib.isOffline {
             SidebarRow(String(localized: "Gleiches Foto, andere Qualität"), systemImage: "photo.on.rectangle", tint: Theme.original,
                        count: hasGroups ? m?.open.count : nil, selected: lib.qualityOpen, busy: searching,
                        help: hasGroups ? String(localized: "Verkleinerte oder stärker komprimierte Fassungen prüfen. Das beste Foto bleibt.")
@@ -389,7 +443,7 @@ private struct SubfolderRows: View {
         }) {
             if copies > 0 {
                 Button {
-                    lib.selectedFolderURL = url
+                    lib.showFolder(url)
                     lib.show(.copies)
                 } label: {
                     TagCapsule(text: onlyCopies ? String(localized: "nur Kopien") : copies == 1 ? String(localized: "1 Kopie") : String(localized: "\(copies) Kopien"), tint: Theme.proposal, filled: selected)
@@ -408,12 +462,51 @@ private struct SubfolderRows: View {
             Divider()
             if let folder, onlyCopies {
                 Button("Ganzen Ordner löschen …") { lib.openFolderCompare(removing: folder) }
-                    .disabled(lib.isBusy || lib.sessionCopy != nil)
+                    .disabled(lib.isBusy || lib.sessionCopy != nil || lib.isOffline)
                 Divider()
             }
             Button("Mit anderem Ordner vergleichen …") { lib.openFolderCompare(left: url) }
-                .disabled(lib.isBusy || lib.sessionCopy != nil)
-            Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                .disabled(lib.isBusy || lib.sessionCopy != nil || lib.isOffline)
+            if lib.rootIsExternal, !lib.isOffline {
+                Button("Offline verfügbar machen …") { lib.offerOffline(url) }.disabled(lib.isBusy || lib.sessionCopy != nil)
+            }
+            Button("Im Finder zeigen") { lib.withFiles { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
+        }
+    }
+}
+
+/// Auf diesem Mac gespeicherte Ordner; das Symbol zeigt, ob das Laufwerk gerade da ist
+private struct OfflineRows: View {
+    @Environment(Library.self) private var lib
+    @State private var removing: Library.OfflineFolder?
+
+    var body: some View {
+        ForEach(lib.offlineFolders) { f in
+            SidebarRow(Library.folderName(f.url), systemImage: f.connection == .connected ? "externaldrive.badge.checkmark" : "externaldrive.badge.xmark",
+                       tint: f.connection == .connected ? .green : .secondary, count: f.entry.head.count,
+                       help: help(f)) { lib.openOffline(f) }
+                .contextMenu {
+                    Button("Offline-Daten entfernen …") { removing = f }
+                    Button("Offline-Daten verwalten …") { lib.offlineManager = true }
+                }
+        }
+        Button("Verwalten …") { lib.offlineManager = true }.buttonStyle(.link).font(.caption)
+            .help("Platz, Speicherort und Entfernen")
+        .confirmationDialog("Offline-Daten von „\(removing.map { Library.folderName($0.url) } ?? "")“ entfernen?",
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button("Entfernen", role: .destructive) { if let f = removing { Task { await lib.removeOffline(f.entry) } } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text(OfflineSheet.removeText(marks: removing?.marks ?? 0))
+        }
+    }
+
+    private func help(_ f: Library.OfflineFolder) -> String {
+        let drive = f.entry.head.volume.name
+        switch f.connection {
+        case .connected: return String(localized: "\(f.entry.head.path)\nDas Laufwerk „\(drive)“ ist verbunden.")
+        case .driveMissing: return String(localized: "\(f.entry.head.path)\nDas Laufwerk „\(drive)“ ist nicht verbunden. Du siehst den gespeicherten Stand.")
+        case .folderMissing: return String(localized: "\(f.entry.head.path)\nDen Ordner gibt es auf „\(drive)“ nicht mehr. Du siehst den gespeicherten Stand.")
         }
     }
 }
@@ -448,7 +541,7 @@ private struct PlaceRows: View {
         }
         SidebarRow(String(localized: "Zwei Ordner vergleichen …"), systemImage: "arrow.left.arrow.right.square",
                    help: String(localized: "Zeigt, welche Fotos in beiden Ordnern sind und welche nur in einem (⌘3)")) { lib.openFolderCompare() }
-            .disabled(lib.isBusy)
+            .disabled(lib.isBusy || lib.isOffline)
     }
 
     private func place(_ title: String, _ symbol: String, _ url: URL) -> some View {

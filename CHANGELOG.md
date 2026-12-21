@@ -1,0 +1,72 @@
+# Was ist neu
+
+Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
+
+## 1.2.0
+
+### Neu
+
+- **Ordner offline verfügbar machen.** Für Ordner auf einer externen Festplatte oder einem NAS speichert die App auf Wunsch
+  eine Liste und Vorschaubilder auf dem Mac. Ohne das Laufwerk kann man die Fotos dann trotzdem ansehen, filtern und
+  vergleichen, zum Beispiel unterwegs.
+  - Die Bildgröße ist wählbar (groß, mittel oder klein) und lässt sich später ändern.
+  - Der Speicherort ist wählbar, die Daten können auch auf eine andere Platte umziehen.
+  - Das Speichern lässt sich anhalten, fortsetzen oder abbrechen. Eine Übersicht zeigt alle gespeicherten Ordner und
+    wie viel Platz sie brauchen.
+- **Markieren ohne Laufwerk.** Sterne, „Aussortieren“ und „Behalten“ gehen auch offline. Die App merkt sie sich und fragt
+  beim nächsten Anschließen, ob sie übernommen werden sollen. Wurde ein Foto inzwischen auf dem Laufwerk anders bewertet,
+  zeigt sie beide Stände; ohne deine Wahl gilt das Laufwerk. Gelöscht wird offline nie etwas.
+
+### Schneller auf dem NAS
+
+- Die Fotos sind gleich nach dem Auflisten zu sehen. Sterne, Farben und Videolängen liest die App im Hintergrund nach,
+  zuerst die Fotos, die gerade zu sehen sind. Ein Foto, dessen Sterne noch fehlen, lässt sich so lange nicht bewerten
+  oder löschen.
+- Beim nächsten Öffnen liest die App nur neue oder geänderte Fotos. Vor dem Löschen liest sie die Sterne weiterhin
+  frisch vom Laufwerk.
+- Die Suche nach doppelten Fotos läuft im Hintergrund und prüft mehrere Fotos zugleich.
+- Offline verfügbar machen ist deutlich schneller: erst alle Vorschaubilder, dann die Angaben zu Videos, und jedes Foto
+  wird nur einmal geöffnet. Die App zeigt, wie lange es noch etwa dauert.
+- Gemessen an einem Ordner mit 5.070 Handyfotos auf einem NAS über WLAN: Fotos nach 13 Sekunden statt nach knapp sechs
+  Minuten zu sehen, Sterne nach zwei statt nach sechs Minuten. Vorschaubilder entstehen etwa viermal so schnell.
+
+### Geändert
+
+- Ist links ein Unterordner gewählt, gelten die Zahlen in der Seitenleiste nur für diesen Ordner, wie die Ansicht.
+
+## 1.1.0
+
+### Neu
+
+- Die App gibt es jetzt auch auf Englisch. Sie richtet sich nach der Sprache des Mac, umstellen lässt sie sich unter
+  **Foto-Sichtung → Sprache**.
+- README auf Englisch.
+
+### Geändert
+
+- Klarere Hinweise zu exiftool in README und Fehlermeldung.
+
+## 1.0.2
+
+### Behoben
+
+- Vorschau- und Cache-Ordner anderer Fotoprogramme wurden als Fotos eingelesen. In großen Archiven waren das
+  Hunderttausende Schein-Fotos, die App wurde dadurch sehr langsam.
+
+### Geändert
+
+- Grün markierte Fotos erkennt die App über die Farbmarkierung in der XMP-Datei.
+- Bearbeitete DNG-Dateien gelten im Zweifel als Original und werden nicht mehr gesammelt aussortiert.
+- Tests, die exiftool brauchen, werden ohne exiftool übersprungen.
+
+## 1.0.1
+
+### Neu
+
+- Einzelne Unterordner lassen sich abwählen. Die App lässt sie dann überall aus: bei den Zahlen, doppelten Fotos,
+  Serien, beim Aussortieren und Löschen.
+- Neues Logo.
+
+## 1.0.0
+
+- Erste Version für die Fotogruppe.

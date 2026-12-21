@@ -75,7 +75,8 @@ Danach startet sie wie jede andere App. Wer ihr nicht vertrauen möchte, kann de
 | **⌘I** | Aufnahmedaten zeigen |
 | **⌘Z** / **⇧⌘Z** | Rückgängig / Wiederholen |
 
-Alles Weitere steht in der App unter **Hilfe → Foto-Sichtung Hilfe**.
+Alles Weitere steht in der App unter **Hilfe → Foto-Sichtung Hilfe**. Was sich von Version zu Version geändert hat, steht in
+[Was ist neu](CHANGELOG.md).
 
 ## Was die App kann
 
@@ -85,6 +86,8 @@ Alles Weitere steht in der App unter **Hilfe → Foto-Sichtung Hilfe**.
 - **Unterordner abwählen:** Ordner ohne Häkchen lässt die App überall aus.
 - **Zwei Ordner vergleichen** und überflüssige Kopien ganzer Ordner löschen.
 - **Fotos weitergeben:** in andere Programme ziehen oder teilen.
+- **Offline arbeiten:** Ordner auf einer externen Platte oder einem NAS offline verfügbar machen. Ohne das Laufwerk
+  kannst du die Fotos dann ansehen und markieren, übernommen wird beim nächsten Anschließen.
 
 
 Unterstützt werden JPG, HEIC, PNG, TIFF, PSD, die gängigen RAW-Formate (NEF, CR3, ARW, RAF, ORF, DNG …) und Videos.

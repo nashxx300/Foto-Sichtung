@@ -64,6 +64,76 @@ public enum VideoDetector {
     /// prozessweit und liest viel mehr; auf dem NAS (SMB) dauerte das pro Video Sekunden.
     /// nil = kein lesbares QuickTime/MP4 (dann AVFoundation verwenden).
     static func quickTimeInfo(_ url: URL) -> (duration: Double?, liveTagged: Bool)? {
+        guard let data = movieAtom(url) else { return nil }
+        let live = data.range(of: Data("live-photo".utf8)) != nil || data.range(of: Data("content.identifier".utf8)) != nil
+        return (movieDuration([UInt8](data)), live)
+    }
+
+    /// Angaben für die Info-Spalte
+    struct Details: Equatable {
+        var duration: Double?
+        /// Wie angezeigt, also nach dem Drehen
+        var width: Int, height: Int
+        var frameRate: Float
+        var codec: UInt32
+        var audioTracks: Int
+    }
+
+    /// Wie `quickTimeInfo` direkt aus den Atomen; nil = nicht eindeutig lesbar, dann AVFoundation verwenden
+    static func details(_ url: URL) -> Details? {
+        guard let data = movieAtom(url) else { return nil }
+        let b = [UInt8](data)
+        var video: Details?, audio = 0
+        for trak in atoms(b, 0..<b.count) where trak.type == "trak" {
+            let parts = atoms(b, trak.body)
+            guard let mdia = parts.first(where: { $0.type == "mdia" })?.body else { continue }
+            let media = atoms(b, mdia)
+            guard let hdlr = media.first(where: { $0.type == "hdlr" })?.body, hdlr.count >= 12 else { continue }
+            let kind = b[(hdlr.lowerBound + 8)..<(hdlr.lowerBound + 12)]
+            if kind.elementsEqual("soun".utf8) { audio += 1 }
+            guard kind.elementsEqual("vide".utf8), video == nil else { continue }
+            guard let tkhd = parts.first(where: { $0.type == "tkhd" })?.body, let mdhd = media.first(where: { $0.type == "mdhd" })?.body,
+                  let minf = media.first(where: { $0.type == "minf" })?.body, let stbl = atoms(b, minf).first(where: { $0.type == "stbl" })?.body else { return nil }
+            let table = atoms(b, stbl)
+            guard let stsd = table.first(where: { $0.type == "stsd" })?.body, stsd.count >= 16,
+                  let stts = table.first(where: { $0.type == "stts" })?.body, stts.count >= 8 else { return nil }
+
+            // Version 1 hat 64-Bit-Zeiten, alles dahinter liegt 12 Bytes weiter hinten
+            let matrix = tkhd.lowerBound + (b[tkhd.lowerBound] == 1 ? 52 : 40)
+            guard matrix + 44 <= tkhd.upperBound else { return nil }
+            func fixed(_ at: Int) -> Double { Double(Int32(bitPattern: UInt32(be(b, at, 4)))) / 65536 }
+            let w = fixed(matrix + 36), h = fixed(matrix + 40)
+            let shownW = abs(fixed(matrix) * w + fixed(matrix + 12) * h), shownH = abs(fixed(matrix + 4) * w + fixed(matrix + 16) * h)
+
+            let long = b[mdhd.lowerBound] == 1
+            guard mdhd.count >= (long ? 32 : 20) else { return nil }
+            let scale = be(b, mdhd.lowerBound + (long ? 20 : 12), 4)
+            let length = long ? be(b, mdhd.lowerBound + 24, 8) : be(b, mdhd.lowerBound + 16, 4)
+            let entries = Int(be(b, stts.lowerBound + 4, 4))
+            guard entries <= (stts.count - 8) / 8, scale > 0, length > 0 else { return nil }
+            let frames = (0..<entries).reduce(0.0) { $0 + Double(be(b, stts.lowerBound + 8 + $1 * 8, 4)) }
+            guard frames > 0, shownW >= 1, shownH >= 1 else { return nil }
+            video = Details(duration: nil, width: Int(shownW.rounded()), height: Int(shownH.rounded()),
+                            frameRate: Float(frames * Double(scale) / Double(length)), codec: UInt32(be(b, stsd.lowerBound + 12, 4)), audioTracks: 0)
+        }
+        video?.duration = movieDuration(b)
+        video?.audioTracks = audio
+        return video
+    }
+
+    private static func atoms(_ b: [UInt8], _ range: Range<Int>) -> [(type: String, body: Range<Int>)] {
+        var out: [(String, Range<Int>)] = [], i = range.lowerBound
+        while i + 8 <= range.upperBound {
+            let length = Int(be(b, i, 4))
+            guard length >= 8, i + length <= range.upperBound else { break }
+            out.append((String(decoding: b[(i + 4)..<(i + 8)], as: UTF8.self), (i + 8)..<(i + length)))
+            i += length
+        }
+        return out
+    }
+
+    /// Inhalt des Atoms `moov`: Metadaten und Indizes, nicht der Film
+    private static func movieAtom(_ url: URL) -> Data? {
         guard let fh = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? fh.close() }
         guard let size = try? fh.seekToEnd() else { return nil }
@@ -87,10 +157,7 @@ public enum VideoDetector {
                 guard length - headerSize <= 32_000_000,
                       (try? fh.seek(toOffset: offset + headerSize)) != nil,
                       let data = try? fh.read(upToCount: Int(length - headerSize)) else { return nil }
-                let moov = [UInt8](data)
-                let live = data.range(of: Data("live-photo".utf8)) != nil
-                    || data.range(of: Data("content.identifier".utf8)) != nil
-                return (movieDuration(moov), live)
+                return data
             }
             offset += length
         }

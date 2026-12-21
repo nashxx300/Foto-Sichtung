@@ -86,6 +86,49 @@ public enum DuplicateDetector {
     /// Mitte übereinstimmen. `progress` = geprüfte und alle gleich großen Dateien. Bei Abbruch der Task: [].
     public static func findCopies(in sets: [PhotoSet], anyName: Bool = false,
                                   progress: ((_ done: Int, _ total: Int) -> Void)? = nil) -> [DuplicateMatch] {
+        // In der grünen Auswahl liegen gewollte Kopien
+        let usable = sets.filter { !FileKinds.isInGreenSelection($0.dir) }
+        if anyName {
+            let groups = linked(usable, progress: progress).filter { $0.count > 1 }
+            return inParallel(groups) { copies(in: $0) }?.flatMap { $0 } ?? []
+        }
+        let groups = Dictionary(grouping: usable) { baseStem($0.stem).lowercased() }.filter { $0.value.count > 1 }
+            .sorted { $0.key < $1.key }.map(\.value)
+        progress?(0, groups.count)
+        return inParallel(groups, progress: progress) { copies(in: $0) }?.flatMap { $0 } ?? []
+    }
+
+    /// Fotos aus `sets`, die dem Namen nach zu denen in `few` gehören könnten (samt `few`)
+    public static func relatives(of few: [PhotoSet], in sets: [PhotoSet]) -> [PhotoSet] {
+        let names = Set(few.map { baseStem($0.stem).lowercased() })
+        return sets.filter { names.contains(baseStem($0.stem).lowercased()) }
+    }
+
+    /// Mehrere zugleich, denn auf dem NAS besteht das Lesen vor allem aus Warten (gemessen: mehr als 8 bringt nichts).
+    /// Ergebnis in der Reihenfolge von `items`; nil = Task abgebrochen.
+    private static func inParallel<T, R>(_ items: [T], progress: ((Int, Int) -> Void)? = nil, _ work: @escaping (T) -> R) -> [R]? {
+        var out = [R?](repeating: nil, count: items.count)
+        let lock = NSLock(), workers = 8, step = 64
+        for start in stride(from: 0, to: items.count, by: step) {
+            // Nur hier: In den Threads von `concurrentPerform` ist die Task nicht bekannt
+            if Task.isCancelled { return nil }
+            let end = min(start + step, items.count)
+            var next = start
+            DispatchQueue.concurrentPerform(iterations: min(workers, end - start)) { _ in
+                while true {
+                    lock.lock(); let i = next; next += 1; lock.unlock()
+                    guard i < end else { return }
+                    let r = autoreleasepool { work(items[i]) }
+                    lock.lock(); out[i] = r; lock.unlock()
+                }
+            }
+            progress?(end, items.count)
+        }
+        return Task.isCancelled ? nil : out.compactMap { $0 }
+    }
+
+    /// Kopien innerhalb einer Gruppe von Kandidaten
+    private static func copies(in candidates: [PhotoSet]) -> [DuplicateMatch] {
         var sizes: [URL: Int64?] = [:]
         func size(_ u: URL) -> Int64? {
             if let known = sizes[u] { return known }
@@ -119,42 +162,35 @@ public enum DuplicateDetector {
             }
         }
 
-        // In der grünen Auswahl liegen gewollte Kopien
-        let usable = sets.filter { !FileKinds.isInGreenSelection($0.dir) }
-        let groups = anyName ? linked(usable, size: size, progress: progress)
-            : Array(Dictionary(grouping: usable) { baseStem($0.stem).lowercased() }.values)
         var matches: [DuplicateMatch] = []
-        for candidates in groups where candidates.count > 1 {
-            if Task.isCancelled { return [] }
-            // Originale zuerst: nie ein Exemplar im Trash oder mit 1★/−1 vor einem guten; dann das mit mehr Sternen
-            // und Bearbeitungen (sonst ginge diese Arbeit mit der Kopie verloren); dann nicht im Trash, in einer Session
-            // vor lose herumliegend (Kopie der Speicherkarte), Name ohne Zusatz, kürzester Pfad
-            let sorted = candidates.map { (set: $0, bad: FolderComparison.isInTrash($0.primary) || $0.rating == 1 || $0.rating == -1,
-                                           stars: max($0.rating ?? 0, 0) >= 2 ? ($0.rating ?? 0) : 0,
-                                           edits: FolderComparison.edits($0).count,
-                                           trash: FolderComparison.isInTrash($0.primary), place: sessionRank($0.dir), derived: baseStem($0.stem) != $0.stem) }
-                .sorted { a, b in
-                    if a.bad != b.bad { return !a.bad }
-                    if a.stars != b.stars { return a.stars > b.stars }
-                    if a.edits != b.edits { return a.edits > b.edits }
-                    if a.trash != b.trash { return !a.trash }
-                    if a.place != b.place { return a.place < b.place }
-                    if a.derived != b.derived { return !a.derived }
-                    if a.set.id.count != b.set.id.count { return a.set.id.count < b.set.id.count }
-                    return a.set.id < b.set.id
-                }
-                .map(\.set)
-            var originals: [PhotoSet] = []
-            for s in sorted {
-                guard let o = originals.first(where: { contains($0, s) }),
-                      let file = o.images.first(where: { same($0, s.primary) }) else {
-                    originals.append(s)
-                    continue
-                }
-                let kind = isTimestampPair(stemA: o.stem, stemB: s.stem) && stripTimestampPrefix(from: s.stem) != nil
-                    ? timestampCopy : exactCopy
-                matches.append(DuplicateMatch(original: o, duplicate: s, reason: reason(kind, of: file.lastPathComponent, s)))
+        // Originale zuerst: nie ein Exemplar im Trash oder mit 1★/−1 vor einem guten; dann das mit mehr Sternen
+        // und Bearbeitungen (sonst ginge diese Arbeit mit der Kopie verloren); dann nicht im Trash, in einer Session
+        // vor lose herumliegend (Kopie der Speicherkarte), Name ohne Zusatz, kürzester Pfad
+        let sorted = candidates.map { (set: $0, bad: FolderComparison.isInTrash($0.primary) || $0.rating == 1 || $0.rating == -1,
+                                       stars: max($0.rating ?? 0, 0) >= 2 ? ($0.rating ?? 0) : 0,
+                                       edits: FolderComparison.edits($0).count,
+                                       trash: FolderComparison.isInTrash($0.primary), place: sessionRank($0.dir), derived: baseStem($0.stem) != $0.stem) }
+            .sorted { a, b in
+                if a.bad != b.bad { return !a.bad }
+                if a.stars != b.stars { return a.stars > b.stars }
+                if a.edits != b.edits { return a.edits > b.edits }
+                if a.trash != b.trash { return !a.trash }
+                if a.place != b.place { return a.place < b.place }
+                if a.derived != b.derived { return !a.derived }
+                if a.set.id.count != b.set.id.count { return a.set.id.count < b.set.id.count }
+                return a.set.id < b.set.id
             }
+            .map(\.set)
+        var originals: [PhotoSet] = []
+        for s in sorted {
+            guard let o = originals.first(where: { contains($0, s) }),
+                  let file = o.images.first(where: { same($0, s.primary) }) else {
+                originals.append(s)
+                continue
+            }
+            let kind = isTimestampPair(stemA: o.stem, stemB: s.stem) && stripTimestampPrefix(from: s.stem) != nil
+                ? timestampCopy : exactCopy
+            matches.append(DuplicateMatch(original: o, duplicate: s, reason: reason(kind, of: file.lastPathComponent, s)))
         }
         return matches
     }
@@ -167,7 +203,7 @@ public enum DuplicateDetector {
 
     /// Gruppen von Sets, die Kopien voneinander sein könnten: gleicher Grundname, oder irgendeine Datei ist gleich groß
     /// und beginnt gleich. Die Größe des Hauptbilds kennt schon der Scan; geöffnet werden nur gleich große Dateien.
-    private static func linked(_ sets: [PhotoSet], size: (URL) -> Int64?, progress: ((Int, Int) -> Void)?) -> [[PhotoSet]] {
+    private static func linked(_ sets: [PhotoSet], progress: ((Int, Int) -> Void)?) -> [[PhotoSet]] {
         var parent = Array(sets.indices)
         func root(_ i: Int) -> Int {
             var i = i
@@ -176,28 +212,26 @@ public enum DuplicateDetector {
         }
         func join(_ a: Int, _ b: Int) { parent[root(a)] = root(b) }
 
+        // Größen vorab: Die des Hauptbilds kennt der Scan
+        guard let sizes = inParallel(sets, { s in s.images.map { f in
+            f == s.primary && s.primarySize > 0 ? s.primarySize : CloudStorage.isPlaceholder(f) ? 0 : FileIdentity.size(f) ?? 0
+        } }) else { return [] }
         var byName: [String: Int] = [:]
         var bySize: [Int64: [(set: Int, file: URL)]] = [:]
         for (i, s) in sets.enumerated() {
-            if Task.isCancelled { return [] }
             if let first = byName.updateValue(i, forKey: baseStem(s.stem).lowercased()) { join(i, first) }
-            for f in s.images {
-                let bytes = f == s.primary && s.primarySize > 0 ? s.primarySize : size(f) ?? 0
-                if bytes > 0 { bySize[bytes, default: []].append((i, f)) }
-            }
+            for (f, bytes) in zip(s.images, sizes[i]) where bytes > 0 { bySize[bytes, default: []].append((i, f)) }
         }
         // Schon über den Namen verbundene Gruppen brauchen keine Vorprüfung
         let open = bySize.values.filter { files in files.contains { root($0.set) != root(files[0].set) } }
-        let total = open.reduce(0) { $0 + $1.count }
-        var done = 0
-        progress?(0, total)
-        for files in open {
+        let files = open.flatMap { $0 }
+        progress?(0, files.count)
+        guard let heads = inParallel(files, progress: progress, { CloudStorage.isPlaceholder($0.file) ? nil : try? FileIdentity.headHash($0.file) }) else { return [] }
+        var rest = heads.makeIterator()
+        for group in open {
             var byHead: [String: Int] = [:]
-            for (i, f) in files {
-                if Task.isCancelled { return [] }
-                done += 1
-                if done % 20 == 0 || done == total { progress?(done, total) }
-                guard size(f) != nil, let head = try? FileIdentity.headHash(f) else { continue }
+            for (i, _) in group {
+                guard let next = rest.next(), let head = next else { continue }
                 if let first = byHead.updateValue(i, forKey: head) { join(i, first) }
             }
         }

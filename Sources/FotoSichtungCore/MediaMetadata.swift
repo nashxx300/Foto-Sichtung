@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// Einzelne Datei innerhalb eines PhotoSets zur detaillierten Anzeige
-public struct SetFileItem: Identifiable, Sendable, Equatable {
+public struct SetFileItem: Identifiable, Sendable, Equatable, Codable {
     public var id: String { path }
     public let name: String
     public let path: String
@@ -24,7 +24,7 @@ public struct SetFileItem: Identifiable, Sendable, Equatable {
 }
 
 /// Detaillierte Metadaten (Dateisystem, EXIF, TIFF, GPS, Video, KI) für ein PhotoSet
-public struct MediaMetadata: Sendable, Equatable {
+public struct MediaMetadata: Sendable, Equatable, Codable {
     // 1. Datei & Pfad
     public let primaryURL: URL
     public let fileName: String
@@ -84,13 +84,13 @@ public struct MediaMetadata: Sendable, Equatable {
     public let isVideo: Bool
     public let isLivePhoto: Bool
     public let hasCompanionVideo: Bool
-    public let videoDuration: Double?
-    public let videoDurationString: String?
-    public let videoDimensions: String?
-    public let videoFrameRate: Float?
-    public let videoFrameRateString: String?
-    public let videoCodec: String?
-    public let audioChannels: Int?
+    public internal(set) var videoDuration: Double?
+    public internal(set) var videoDurationString: String?
+    public internal(set) var videoDimensions: String?
+    public internal(set) var videoFrameRate: Float?
+    public internal(set) var videoFrameRateString: String?
+    public internal(set) var videoCodec: String?
+    public internal(set) var audioChannels: Int?
 
     // 8. Klassifizierung
     public let isScreenshot: Bool
@@ -128,20 +128,25 @@ public enum MediaMetadataReader {
     }()
 
     /// Liest alle verfügbaren Metadaten für das gegebene PhotoSet aus
-    public static func read(for set: PhotoSet, snoopyDetected: Bool? = nil) -> MediaMetadata {
+    /// `source`: schon geöffnetes Hauptbild. `withVideo: false` lässt die Videodatei zu, `addVideo` trägt sie nach.
+    public static func read(for set: PhotoSet, snoopyDetected: Bool? = nil, source: CGImageSource? = nil, withVideo: Bool = true) -> MediaMetadata {
         let primaryURL = set.primary
-        let fm = FileManager.default
-        let attrs = (try? fm.attributesOfItem(atPath: primaryURL.path)) ?? [:]
-        let creationDate = attrs[.creationDate] as? Date
-        let modDate = attrs[.modificationDate] as? Date
+        // Nicht `attributesOfItem`: das liest auch alle erweiterten Attribute, auf dem NAS je Datei mehrere Anfragen
+        func values(_ url: URL) -> URLResourceValues? {
+            var fresh = URL(fileURLWithPath: url.path)
+            fresh.removeAllCachedResourceValues()
+            return try? fresh.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey, .fileSizeKey])
+        }
+        let attrs = values(primaryURL)
+        let creationDate = attrs?.creationDate
+        let modDate = attrs?.contentModificationDate
 
         // 1. Dateien im Set ermitteln
         var items: [SetFileItem] = []
         for file in set.allFiles {
-            let itemAttrs = (try? fm.attributesOfItem(atPath: file.path)) ?? [:]
-            let size = (itemAttrs[.size] as? Int64) ?? 0
             let ext = file.pathExtension.lowercased()
             let isPrim = (file == primaryURL)
+            let size = Int64((isPrim ? attrs : values(file))?.fileSize ?? 0)
             let isVid = FileKinds.isVideo(ext)
 
             let kindDesc: String
@@ -203,7 +208,7 @@ public enum MediaMetadataReader {
         var gpsString: String?
 
         // ImageIO-Eigenschaften laden (falls Bild)
-        if !set.isVideo, let src = CGImageSourceCreateWithURL(primaryURL as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) {
+        if !set.isVideo, let src = source ?? CGImageSourceCreateWithURL(primaryURL as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) {
             if let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any] {
                 width = props[kCGImagePropertyPixelWidth] as? Int
                 height = props[kCGImagePropertyPixelHeight] as? Int
@@ -298,7 +303,7 @@ public enum MediaMetadataReader {
         var vidCodec: String?
         var vidAudioChannels: Int?
 
-        let videoTargetURL = set.isVideo ? primaryURL : set.companionVideo
+        let videoTargetURL = !withVideo ? nil : set.isVideo ? primaryURL : set.companionVideo
         if let videoTargetURL {
             let vData = readVideoDetails(url: videoTargetURL)
             if vidDuration == nil { vidDuration = vData.duration }
@@ -388,12 +393,32 @@ public enum MediaMetadataReader {
             videoFrameRateString: fpsStr,
             videoCodec: vidCodec,
             audioChannels: vidAudioChannels,
-            isScreenshot: ScreenshotDetector.isScreenshot(primaryURL),
+            isScreenshot: ScreenshotDetector.isScreenshot(primaryURL, source: source),
             isSnoopyDetected: snoopyDetected
         )
     }
 
-    private static func readVideoDetails(url: URL) -> (duration: Double?, dimensions: String?, frameRate: Float?, codec: String?, audioChannels: Int?) {
+    /// Angaben zum Begleitvideo nachtragen
+    static func addVideo(_ url: URL, to m: inout MediaMetadata) {
+        let v = readVideoDetails(url: url)
+        if m.videoDuration == nil { m.videoDuration = v.duration }
+        m.videoDurationString = m.videoDuration.map { VideoDetector.formatDuration($0) }
+        m.videoDimensions = v.dimensions
+        m.videoFrameRate = v.frameRate
+        m.videoFrameRateString = v.frameRate.map { String(format: "%.1f fps", $0) }
+        m.videoCodec = v.codec
+        m.audioChannels = v.audioChannels
+    }
+
+    static func readVideoDetails(url: URL) -> (duration: Double?, dimensions: String?, frameRate: Float?, codec: String?, audioChannels: Int?) {
+        // AVFoundation liest prozessweit nacheinander und auf dem NAS sehr langsam - nur, wenn es nicht anders geht
+        if let d = VideoDetector.details(url) {
+            return (d.duration, "\(d.width) × \(d.height)", d.frameRate, fourCCToCodecName(d.codec), d.audioTracks == 0 ? nil : d.audioTracks)
+        }
+        return readWithAVFoundation(url: url)
+    }
+
+    static func readWithAVFoundation(url: URL) -> (duration: Double?, dimensions: String?, frameRate: Float?, codec: String?, audioChannels: Int?) {
         let asset = AVURLAsset(url: url)
         let dur = CMTimeGetSeconds(asset.duration)
         var dimStr: String?

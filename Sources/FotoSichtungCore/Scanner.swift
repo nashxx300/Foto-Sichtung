@@ -1,25 +1,90 @@
+import CryptoKit
 import Foundation
 
 public enum Scanner {
+    /// Ergebnis mit der Angabe, was sich nicht lesen ließ. Ein abgezogenes Laufwerk liefert sonst dasselbe wie ein leerer Ordner.
+    public struct Report: Sendable {
+        public var sets: [PhotoSet] = []
+        /// Beim Lesen gescheitert (Laufwerk weg, Netz unterbrochen): Darin können Fotos fehlen
+        public var unreadable: [URL] = []
+        /// Kein Zugriffsrecht - das bleibt beim nächsten Mal so
+        public var denied: [URL] = []
+        /// Nur bei `list`: Kennung aus Name, Größe und Datum aller Dateien eines Fotos (Schlüssel = `PhotoSet.id`)
+        public var stamps: [String: String] = [:]
+        public init() {}
+
+        mutating func note(_ error: Error?, at url: URL) {
+            if let error, Scanner.isPermissionProblem(error) { denied.append(url) } else { unreadable.append(url) }
+        }
+    }
+
+    static func isPermissionProblem(_ error: Error) -> Bool {
+        let e = error as NSError
+        if e.domain == NSPOSIXErrorDomain { return e.code == Int(EACCES) || e.code == Int(EPERM) }
+        if e.domain == NSCocoaErrorDomain, e.code == NSFileReadNoPermissionError { return true }
+        return (e.userInfo[NSUnderlyingErrorKey] as? Error).map(isPermissionProblem) ?? false
+    }
+
     /// Durchsucht `root` (optional rekursiv) und gruppiert alle Bilddateien zu Sets.
     /// `progress` bekommt die Anzahl fertig gescannter Ordner.
     public static func scan(root: URL, recursive: Bool, progress: (@Sendable (Int) -> Void)? = nil) -> [PhotoSet] {
-        let dirs = directories(root: root, recursive: recursive)
+        report(root: root, recursive: recursive, progress: progress).sets
+    }
+
+    /// Wie `scan`, meldet aber auch, was sich nicht lesen ließ
+    public static func report(root: URL, recursive: Bool, progress: (@Sendable (Int) -> Void)? = nil) -> Report {
+        run(root: root, recursive: recursive, progress: progress) { dir, part in
+            part.sets = scanDirectory(dir) { part.note($1, at: $0) }
+        }
+    }
+
+    /// Erster Schritt auf Netzlaufwerken: nur Namen, Größe und Datum. Dafür wird keine Datei geöffnet. Was `cache` schon kennt,
+    /// ist gleich vollständig, der Rest hat `isRead == false` und kommt mit `ContentReader` nach.
+    public static func list(root: URL, recursive: Bool, cache: ReadCache?, progress: (@Sendable (Int) -> Void)? = nil) -> Report {
+        let volume = cache == nil ? nil : VolumeID(of: root)
+        return run(root: root, recursive: recursive, progress: progress) { dir, part in
+            var stamps: [String: String] = [:]
+            part.sets = group(dir, stamps: &stamps) { part.note($1, at: $0) }
+            let known = volume.flatMap { cache?.load(dir, $0) } ?? [:]
+            for i in part.sets.indices {
+                if let e = known[part.sets[i].displayName], e.stamp == stamps[part.sets[i].id] { e.reading.apply(to: &part.sets[i]) } else { part.sets[i].isRead = false }
+            }
+            part.stamps = stamps
+        }
+    }
+
+    private static func run(root: URL, recursive: Bool, progress: (@Sendable (Int) -> Void)?, _ read: (URL, inout Report) -> Void) -> Report {
+        let before = identity(root)
+        var result = Report()
+        let dirs = directories(root: root, recursive: recursive) { result.note($1, at: $0) }
         let lock = NSLock()
-        var result: [PhotoSet] = []
         var done = 0
         DispatchQueue.concurrentPerform(iterations: dirs.count) { i in
-            let sets = scanDirectory(dirs[i])
+            var part = Report()
+            read(dirs[i], &part)
             lock.lock()
-            result += sets
+            result.sets += part.sets
+            result.unreadable += part.unreadable
+            result.denied += part.denied
+            result.stamps.merge(part.stamps) { a, _ in a }
             done += 1
             progress?(done)
             lock.unlock()
         }
+        // Mittendrin getrennt: Einzelne Dateien liefern dann einfach keine Sterne, das fiele sonst nicht auf
+        if before == nil || identity(root) != before { result.unreadable.append(root) }
         return result
     }
 
-    static func directories(root: URL, recursive: Bool) -> [URL] {
+    /// Laufwerk und Ordner, wie sie gerade unter diesem Pfad liegen; nil = nicht da
+    static func identity(_ url: URL) -> [UInt64]? {
+        var st = stat()
+        return stat(url.path, &st) == 0 ? [UInt64(bitPattern: Int64(st.st_dev)), UInt64(st.st_ino)] : nil
+    }
+
+    typealias Failure = (URL, Error?) -> Void
+
+    static func directories(root: URL, recursive: Bool, failed: @escaping Failure = { _, _ in }) -> [URL] {
         guard recursive else {
             let fm = FileManager.default
             var dirs = [root]
@@ -39,7 +104,8 @@ public enum Scanner {
         let insideGreen = insideReview || FileKinds.isInGreenSelection(root)
         let en = FileManager.default.enumerator(
             at: root, includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants])
+            options: [.skipsHiddenFiles, .skipsPackageDescendants],
+            errorHandler: { url, error in failed(url, error); return true })
         while let u = en?.nextObject() as? URL {
             guard (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
             let name = u.lastPathComponent
@@ -59,18 +125,55 @@ public enum Scanner {
         return dirs
     }
 
-    public static func scanDirectory(_ dir: URL) -> [PhotoSet] {
-        let fm = FileManager.default
-        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
-        guard let items = try? fm.contentsOfDirectory(
-            at: dir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { return [] }
+    public static func scanDirectory(_ dir: URL) -> [PhotoSet] { scanDirectory(dir) { _, _ in } }
 
-        var info: [URL: (size: Int64, date: Date)] = [:]
+    static func scanDirectory(_ dir: URL, failed: Failure) -> [PhotoSet] {
+        var none: [String: String]?
+        var sets = group(dir, stamps: &none, failed: failed)
+        // Bewertung und Videomerkmale lesen je Set Dateiinhalte - parallel, denn auf dem NAS (SMB)
+        // zählt die Wartezeit pro Zugriff, und Handy-Backups haben oft tausende Dateien in einem Ordner
+        let isLocal = (try? dir.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal ?? true
+        let lock = NSLock()
+        var problems: [(URL, Error)] = []
+        sets.withUnsafeMutableBufferPointer { buf in
+            let base = buf.baseAddress!
+            DispatchQueue.concurrentPerform(iterations: buf.count) { i in
+                readContent(&base[i], isLocal: isLocal) { file, error in
+                    lock.lock(); problems.append((file, error)); lock.unlock()
+                }
+            }
+        }
+        for (file, error) in problems { failed(file, error) }
+        return sets
+    }
+
+    private static func group(_ dir: URL, stamps: inout [String: String], failed: Failure) -> [PhotoSet] {
+        var all: [String: String]? = [:]
+        defer { stamps = all ?? [:] }
+        return group(dir, stamps: &all, failed: failed)
+    }
+
+    /// Dateien eines Ordners zu Sets zusammenfassen, ohne eine davon zu öffnen. `stamps` nur füllen, wenn nicht nil
+    private static func group(_ dir: URL, stamps: inout [String: String]?, failed: Failure) -> [PhotoSet] {
+        let fm = FileManager.default
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .attributeModificationDateKey]
+        let items: [URL]
+        do {
+            items = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
+        } catch {
+            failed(dir, error)
+            return []
+        }
+
+        /// `changed`: auch wenn ein Programm Inhalt ändert und das Datum zurückstellt, ändert sich dieses
+        var info: [URL: (size: Int64, date: Date, changed: Date)] = [:]
         var imagesByStem: [String: [URL]] = [:]
         var others: [URL] = []
         for u in items {
-            guard let v = try? u.resourceValues(forKeys: keys), v.isRegularFile == true else { continue }
-            info[u] = (Int64(v.fileSize ?? 0), v.contentModificationDate ?? .distantPast)
+            let v: URLResourceValues
+            do { v = try u.resourceValues(forKeys: keys) } catch { failed(u, error); continue }
+            guard v.isRegularFile == true else { continue }
+            info[u] = (Int64(v.fileSize ?? 0), v.contentModificationDate ?? .distantPast, v.attributeModificationDate ?? .distantPast)
             if FileKinds.isMedia(u.pathExtension) {
                 imagesByStem[u.deletingPathExtension().lastPathComponent, default: []].append(u)
             } else {
@@ -105,12 +208,12 @@ public enum Scanner {
                 guard let v = try? u.resourceValues(forKeys: keys), v.isRegularFile == true,
                       let fileName = matchingKey(for: u.lastPathComponent, in: stemByFileName),
                       let stem = stemByFileName[fileName] else { continue }
-                info[u] = (Int64(v.fileSize ?? 0), v.contentModificationDate ?? .distantPast)
+                info[u] = (Int64(v.fileSize ?? 0), v.contentModificationDate ?? .distantPast, v.attributeModificationDate ?? .distantPast)
                 inFolders[stem, default: []].append(u)
             }
         }
 
-        var sets: [PhotoSet] = imagesByStem.map { stem, urls in
+        let sets: [PhotoSet] = imagesByStem.map { stem, urls in
             let images = urls.sorted { a, b in
                 let ra = FileKinds.isRaw(a.pathExtension), rb = FileKinds.isRaw(b.pathExtension)
                 if ra != rb { return ra }
@@ -129,40 +232,63 @@ public enum Scanner {
                 modified: info[images[0]]?.date ?? .distantPast)
         }
 
-        // Bewertung und Videomerkmale lesen je Set Dateiinhalte - parallel, denn auf dem NAS (SMB)
-        // zählt die Wartezeit pro Zugriff, und Handy-Backups haben oft tausende Dateien in einem Ordner
-        let isLocal = (try? dir.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal ?? true
-        sets.withUnsafeMutableBufferPointer { buf in
-            let base = buf.baseAddress!
-            DispatchQueue.concurrentPerform(iterations: buf.count) { i in
-                // Gibt es eine Sidecar, gilt nur sie (wie für die meisten Fotoprogramme und die Skripte) -
-                // die eingebettete Bewertung ist nur Rückfall für Bilder ohne Sidecar
-                // Nur in der Cloud liegende Dateien nicht öffnen, sonst lädt macOS sie herunter
-                let cloudOnly = base[i].images.contains(where: CloudStorage.isPlaceholder)
-                let canOpen = !base[i].isVideo && !cloudOnly
-                let side = base[i].xmpSidecar.map { CloudStorage.isPlaceholder($0) ? (nil, nil) : Metadata.fields(xmpFile: $0) }
-                let embedded = side == nil && canOpen ? Metadata.embeddedFields(image: base[i].primary) : (nil, nil)
-                let raw = side.map(\.0) ?? embedded.0
-                base[i].rating = raw == 0 ? nil : raw
-                var label = side?.1 ?? embedded.1
-                // Eine Sidecar, die nur Sterne enthält (legt die App beim Bewerten an), darf die Farbe im JPG nicht verdecken
-                if label == nil, side != nil, canOpen, !FileKinds.isRaw(base[i].primary.pathExtension) {
-                    label = Metadata.embeddedFields(image: base[i].primary).label
-                }
-                var color = ColorMarks(xmp: label.map(ColorMarks.isGreen(label:)))
-                for q in Erweiterungen.farbquellen {
-                    // Auf dem Netzlaufwerk kostet jede Datei Wartezeit: teure Quellen nur, wenn die XMP nichts sagt
-                    if q.spaetAufNetzlaufwerken && !isLocal && label != nil {
-                        if q.hatDaten(base[i]) { color.isComplete = false }
-                    } else {
-                        color.set(q.name, q.gruen(base[i]))
-                    }
-                }
-                base[i].color = color
-                if !cloudOnly { base[i].loadVideoTraits() }
+        if stamps != nil {
+            for s in sets {
+                let text = s.allFiles.map { u in
+                    let i = info[u]
+                    return [u.path, String(i?.size ?? 0), String((i?.date ?? .distantPast).timeIntervalSinceReferenceDate.bitPattern),
+                            String((i?.changed ?? .distantPast).timeIntervalSinceReferenceDate.bitPattern)].joined(separator: "\0")
+                }.joined(separator: "\n")
+                stamps?[s.id] = SHA256.hash(data: Data(text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
             }
         }
         return sets
+    }
+
+    /// Liest Bewertung, Farbe und Videomerkmale aus den Dateien eines Sets. `failed`: Begleitdatei nicht lesbar.
+    /// Rückgabe: false = irgendetwas ließ sich nicht sicher lesen, also nicht für das nächste Mal merken.
+    @discardableResult
+    static func readContent(_ s: inout PhotoSet, isLocal: Bool, failed: (URL, Error) -> Void) -> Bool {
+        // Gibt es eine Sidecar, gilt nur sie (wie für die meisten Fotoprogramme und die Skripte) -
+        // die eingebettete Bewertung ist nur Rückfall für Bilder ohne Sidecar
+        // Nur in der Cloud liegende Dateien nicht öffnen, sonst lädt macOS sie herunter
+        let cloudOnly = s.images.contains(where: CloudStorage.isPlaceholder)
+        let canOpen = !s.isVideo && !cloudOnly
+        var isCertain = !cloudOnly
+        let side: (rating: Int?, label: String?)? = s.xmpSidecar.map { file in
+            guard !CloudStorage.isPlaceholder(file) else { return (nil, nil) }
+            do { return try Metadata.readFields(xmpFile: file) } catch {
+                failed(file, error)
+                return (nil, nil)
+            }
+        }
+        let embedded = side == nil && canOpen ? Metadata.embedded(image: s.primary) : nil
+        if embedded == nil, side == nil, canOpen { isCertain = false }
+        let raw = side.map(\.rating) ?? embedded?.rating
+        s.rating = raw == 0 ? nil : raw
+        var label = side?.label ?? embedded?.label
+        // Eine Sidecar, die nur Sterne enthält (legt die App beim Bewerten an), darf die Farbe im JPG nicht verdecken
+        if label == nil, side != nil, canOpen, !FileKinds.isRaw(s.primary.pathExtension) {
+            let own = Metadata.embedded(image: s.primary)
+            label = own?.label
+            if own == nil { isCertain = false }
+        }
+        var color = ColorMarks(xmp: label.map(ColorMarks.isGreen(label:)))
+        for q in Erweiterungen.farbquellen {
+            // Auf dem Netzlaufwerk kostet jede Datei Wartezeit: teure Quellen nur, wenn die XMP nichts sagt
+            if q.spaetAufNetzlaufwerken && !isLocal && label != nil {
+                if q.hatDaten(s) { color.isComplete = false }
+            } else {
+                let green = q.gruen(s)
+                color.set(q.name, green)
+                if green == nil, q.hatDaten(s) { isCertain = false }
+            }
+        }
+        s.color = color
+        if !cloudOnly { s.loadVideoTraits() }
+        if s.hasCompanionVideo, s.videoDuration == nil { isCertain = false }
+        s.isRead = true
+        return isCertain
     }
 
     /// Liest die Farben nach, die beim Einlesen von Netzlaufwerken ausgelassen wurden - vor dem Filter

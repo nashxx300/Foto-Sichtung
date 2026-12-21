@@ -32,6 +32,14 @@ struct FotoSichtungApp: App {
                 Button("Ordner öffnen …") { library.chooseFolder() }.keyboardShortcut("o").disabled(library.sessionCopy != nil)
                 Button("Neu einlesen") { library.rescan() }.keyboardShortcut("r").disabled(library.sessionCopy != nil)
                 Divider()
+                Button("Offline verfügbar machen …") {
+                    guard library.root != nil, library.sessionCopy == nil, !library.toolOpen, library.comparisonID == nil else { NSSound.beep(); return }
+                    library.offlineSheet = true
+                }
+                Button("Offline-Daten verwalten …") {
+                    guard library.sessionCopy == nil, !library.toolOpen, library.comparisonID == nil else { NSSound.beep(); return }
+                    library.offlineManager = true
+                }
                 Button("Grüne Auswahl als Session kopieren …") { library.openSessionCopy() }
                     .disabled(!library.canCopyGreenSelection)
             }
@@ -74,7 +82,7 @@ struct FotoSichtungApp: App {
                 Divider()
                 Button("Teilen …") { photoAction { library.share(library.targetIDs) } }
                 Button("Im Finder zeigen") {
-                    photoAction { if let s = library.cursorSet { NSWorkspace.shared.activateFileViewerSelecting([s.primary]) } }
+                    photoAction { library.withFiles { if let s = library.cursorSet { NSWorkspace.shared.activateFileViewerSelecting([s.primary]) } } }
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 Button("Pfad kopieren") { photoAction { if let s = library.cursorSet { library.copyPath(for: s) } } }
@@ -96,7 +104,7 @@ struct FotoSichtungApp: App {
                         .disabled(library.isBusy || library.toolOpen || library.sessionCopy != nil || library.showOverview || library.oneStarInView.count == 0)
                     Menu("Aufräum-Pipeline (Archiv)") {
                         ForEach(PipelineStep.allCases) { step in
-                            Button { library.pipelineStep = step } label: { Label(step.title, systemImage: step.icon) }
+                            Button { library.withFiles { library.pipelineStep = step } } label: { Label(step.title, systemImage: step.icon) }
                         }
                     }
                     .disabled(library.sessionCopy != nil)

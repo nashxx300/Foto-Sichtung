@@ -5,7 +5,6 @@ import SwiftUI
 extension Library {
     func updateTypeCounts() {
         availableTypes = StorageStats.byType(sets)
-        greenCount = sets.reduce(0) { $0 + ($1.isGreen ? 1 : 0) }
     }
 
     func typeBinding(_ ext: String) -> Binding<Bool> {
@@ -44,6 +43,7 @@ extension Library {
     /// Erkennt Screenshots für alle noch ungeprüften Sets im Hintergrund, in Paketen (die Ansicht
     /// füllt sich nach und nach). RAW-Dateien und Videos sind nie Screenshots - ohne Dateizugriff.
     func analyzeScreenshotsIfNeeded() {
+        guard !isOffline else { return }
         guard needsScreenshots, !isAnalyzingScreenshots else {
             if mediaKindFilter == .snoopyOnly && !isAnalyzingScreenshots { scanForSnoopyIfNeeded() }
             return
@@ -90,7 +90,7 @@ extension Library {
 
     func scanForSnoopyIfNeeded() {
         let uncached = sets.filter { screenshotCache[$0.id] == true && snoopyCache[$0.id] == nil }
-        guard !uncached.isEmpty, !isScanningSnoopy else { return }
+        guard !uncached.isEmpty, !isScanningSnoopy, !isOffline else { return }
         isScanningSnoopy = true
         let generation = scanGeneration
         Task {
@@ -127,7 +127,7 @@ extension Library {
             for g in comparisonGroups {
                 if let origID = idByKey[g.id] { dupIDs.insert(origID) }
                 for p in g.proposals {
-                    if let pid = idByKey[Proposals.key(p.path)] { dupIDs.insert(pid) }
+                    if let pid = idByKey[resolvedKey(p.path)] { dupIDs.insert(pid) }
                 }
             }
             targetIDs = dupIDs
@@ -135,7 +135,7 @@ extension Library {
             var propIDs = Set(proposals.keys)
             // Auch zugehörige Originale aus dem Scan mit aufnehmen, damit man sie im Vergleich sieht
             for p in proposals.values {
-                if let orig = p.original, let origID = idByKey[Proposals.key(orig)] {
+                if let orig = p.original, let origID = idByKey[resolvedKey(orig)] {
                     propIDs.insert(origID)
                 }
             }

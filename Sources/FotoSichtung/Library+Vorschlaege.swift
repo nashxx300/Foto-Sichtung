@@ -67,17 +67,16 @@ extension Library {
         var ids: [String: String] = [:]
         var keys: [String: String] = [:]
         for s in sets {
-            let k = resolvedKeys[s.id] ?? Proposals.key(s.primary.path)
-            resolvedKeys[s.id] = k
+            let k = resolvedKey(s.primary.path)
             ids[k] = s.id
             keys[s.id] = k
-            if let p = proposalsByPath[k], !Self.concernsGreenSelection(p, key: k) { mapped[s.id] = p }
+            if let p = proposalsByPath[k], !Self.concernsGreenSelection(p, key: k), !(isOffline && discardedProposalIDs.contains(s.id)) { mapped[s.id] = p }
         }
 
         // Wurde das Original eben gelöscht, ist die Kopie das letzte Exemplar und kein Vorschlag mehr. Zurückgelegte
         // Dateien (wieder in `ids`) zählen wieder.
         mapped = mapped.filter { _, p in
-            guard let key = p.original.map(Proposals.key) else { return true }
+            guard let key = p.original.map(resolvedKey) else { return true }
             return !deletedKeys.contains(key) || ids[key] != nil
         }
 
@@ -92,11 +91,11 @@ extension Library {
             // das gewählte Original - sonst verwiesen beide aufeinander und beide bekämen 1★
             let origProposal = mapped[match.original.id]
             if let o = origProposal?.original,
-               Proposals.key(o) == Proposals.key(match.duplicate.primary.path) { continue }
+               resolvedKey(o) == resolvedKey(match.duplicate.primary.path) { continue }
             // Nur bei Duplikaten übernehmen, nicht bei „Version von …“ (RAW ≠ Kopie des Exports)
             let swapped = origProposal?.reason.hasPrefix("Duplikat") == true ? origProposal?.original : nil
             let original = swapped ?? match.original.primary.path
-            let origKey = Proposals.key(original)
+            let origKey = resolvedKey(original)
             if mapped[match.duplicate.id] == nil {
                 let p = Proposal(
                     path: match.duplicate.primary.path,
@@ -113,11 +112,12 @@ extension Library {
         // Fremde Vorschläge außerhalb des geöffneten Ordners (z.B. aus Downloads) werden nicht geladen.
         var groups = Proposals.groups(mapped.values)
 
+        let position = Dictionary(groups.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
         for (origKey, newProposals) in newGroupsByOriginal {
-            if let idx = groups.firstIndex(where: { $0.id == origKey }) {
+            if let idx = position[origKey] {
                 var g = groups[idx]
                 for p in newProposals {
-                    if !g.proposals.contains(where: { Proposals.key($0.path) == Proposals.key(p.path) }) {
+                    if !g.proposals.contains(where: { resolvedKey($0.path) == resolvedKey(p.path) }) {
                         g.proposals.append(p)
                     }
                 }
@@ -130,16 +130,16 @@ extension Library {
 
         // Nur Gruppen behalten, bei denen das Original oder mindestens ein Duplikat im aktuellen Scan liegt
         comparisonGroups = groups.filter { g in
-            ids[g.id] != nil || g.proposals.contains { ids[Proposals.key($0.path)] != nil }
+            ids[g.id] != nil || g.proposals.contains { ids[resolvedKey($0.path)] != nil }
         }
-        for g in comparisonGroups { for p in g.proposals { copyLinks[g.id, default: []].insert(Proposals.key(p.path)) } }
+        for g in comparisonGroups { for p in g.proposals { copyLinks[g.id, default: []].insert(resolvedKey(p.path)) } }
         proposals = mapped
         idByKey = ids
         keyByID = keys
     }
 
     func librarySet(for path: String) -> PhotoSet? {
-        idByKey[Proposals.key(path)].flatMap(loaded)
+        idByKey[resolvedKey(path)].flatMap(loaded)
     }
 
     /// Entfernt Vorschläge (Pfade wie in vorschlaege.json) aus der Datei und aus der Ansicht
@@ -152,7 +152,7 @@ extension Library {
     /// Der Tausch steht in vorschlaege.json, wenn das möglich ist. Ohne diese Datei (Macs ohne KI-Suche) oder außerhalb der
     /// freigegebenen Ordner merkt ihn sich nur die App, bis ein anderer Ordner geöffnet wird.
     func changeOriginal(in groupID: String, to newOriginalPath: String) async {
-        guard let group = groupsByID[groupID], !isBusy, sessionCopy == nil else { return }
+        guard let group = groupsByID[groupID], !isBusy, sessionCopy == nil, !refusesOffline(), !refusesUnread() else { return }
         let startRoot = root
         let newName = URL(fileURLWithPath: newOriginalPath).lastPathComponent
         // Bei genauen Kopien darf das bisherige Original nur weichen, wenn die Kopie alles enthält (RAW, Live-Video)
@@ -226,14 +226,6 @@ extension Library {
         cached("inView", contentVersion) { visible.reduce(0) { $0 + (proposals[$1.id] != nil ? 1 : 0) } }
     }
 
-    /// Anzahl Sets im geöffneten Ordner, die Teil einer Duplikat-/Vergleichsgruppe sind
-    var duplicateSetsCount: Int { cached("duplicates", contentVersion) { countDuplicateSets() } }
-
-    func countDuplicateSets() -> Int {
-        let inFolder = folderCheck()
-        return sets.reduce(0) { $0 + (inFolder($1.dir) && comparisonGroup(for: $1) != nil ? 1 : 0) }
-    }
-
     /// Übernimmt alle Vorschläge für die aktuell in der Ansicht sichtbaren Sets auf einmal (nach
     /// Rückfrage in der Oberfläche). Regel 1b wird hier noch einmal geprüft: kein 1★ für ein
     /// Original-RAW einer Versionsgruppe und für Live-Photos (Foto + Video) - solche Vorschläge
@@ -241,7 +233,7 @@ extension Library {
     /// Kopien werden vorher Byte für Byte mit ihrem Original verglichen (Regel 1b) - der Schnell-Hash beim Einlesen
     /// und eine Wochen alte KI-Suche reichen für eine Massenaktion nicht.
     func acceptAllProposalsInView() async {
-        guard !isBusy else { return }
+        guard !isBusy, !refusesOffline(), !refusesUnread() else { return }
         let ids = visible.map(\.id).filter { proposals[$0] != nil }
         guard !ids.isEmpty else { return }
         // Fortschritt und Ergebnis stehen in der Fotoansicht
@@ -342,7 +334,9 @@ extension Library {
     /// Original geprüft; bei mehreren gleichzeitig zählen schon gesetzte 1★ der Reihe nach (gegenseitige Vorschläge
     /// und Ketten: nur der erste kommt durch). Ergebnis: Id -> Grund, nur für abgelehnte.
     func rejectProblems(for ids: [String], bulk: Bool = false) async -> [String: String] {
-        let fresh = await freshOriginals(Set(ids.compactMap { proposals[$0] }.filter { $0.stars == 1 }.compactMap(\.original)))
+        let paths = Set(ids.compactMap { proposals[$0] }.filter { $0.stars == 1 }.compactMap(\.original))
+        // Ohne Laufwerk zählt die gespeicherte Liste; vor dem Übertragen wird das Original noch einmal geprüft
+        let fresh = isOffline ? Dictionary(uniqueKeysWithValues: paths.map { ($0, librarySet(for: $0)) }) : await freshOriginals(paths)
         var problems: [String: String] = [:]
         var rejectedNow = Set<String>()
         var reliedOn = Set<String>()
@@ -374,7 +368,7 @@ extension Library {
     /// Verwirft alle Vorschläge für die aktuell in der Ansicht sichtbaren Sets auf einmal
     func discardAllProposalsInView() {
         let ids = visible.map(\.id).filter { proposals[$0] != nil }
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty, !refusesOffline(), !refusesUnread() else { return }
         keep(ids)
         notice = String(localized: "\(label(ids)) behalten.")
     }
@@ -382,7 +376,7 @@ extension Library {
     /// „Behalten“: Vorschlag verwerfen und eine schon gesetzte 1★ entfernen - sonst würde ein Foto, das man
     /// ausdrücklich behalten will, beim nächsten Löschen doch mitgehen
     func keep(_ ids: [String]) {
-        guard sessionCopy == nil else { return }
+        guard sessionCopy == nil, !refusesMarking(), !refusesUnread(ids) else { return }
         grouped(String(localized: "Behalten")) {
             for id in ids where loaded(id)?.rating == 1 { write(0, to: id) }
             dropProposals(ids.filter { proposals[$0] != nil })
@@ -409,9 +403,9 @@ extension Library {
     /// Das Original wird dafür frisch von der Platte gelesen; Rückgabe: laufende Aufgabe (für Tests)
     @discardableResult
     func acceptProposals() -> Task<Void, Never>? {
-        guard sessionCopy == nil, !acceptingProposals else { return nil }
+        guard sessionCopy == nil, !acceptingProposals, !refusesMarking() else { return nil }
         let wanted = targetIDs.filter { proposals[$0] != nil }
-        guard !wanted.isEmpty else { return nil }
+        guard !wanted.isEmpty, !refusesUnread(wanted) else { return nil }
         acceptingProposals = true
         let startRoot = root
         return Task {
@@ -459,8 +453,9 @@ extension Library {
     /// „Behalten“ (Knopf und Taste V): verwirft Vorschläge und hebt „aussortiert“ auf. Ein Foto, bei dem nichts zu
     /// ändern ist, bleibt wie es ist - dann geht es nur weiter zum nächsten.
     func keepSelected() {
-        guard sessionCopy == nil else { return }
+        guard sessionCopy == nil, !refusesMarking() else { return }
         let targets = targetIDs
+        guard !refusesUnread(targets) else { return }
         let ids = targets.filter { proposals[$0] != nil || loaded($0)?.rating == 1 }
         guard !ids.isEmpty else {
             if targets.count > 1 { notice = String(localized: "Davon ist nichts aussortiert, alles bleibt.") }
@@ -491,6 +486,17 @@ extension Library {
     }
 
     func dropProposals(_ ids: [String], extraPaths: Set<String> = []) {
+        if isOffline {
+            guard canMark else { return }
+            var step = UndoStep(label: String(localized: "Vorschlag erledigt"))
+            for id in ids { step.proposals[id] = proposals[id] }
+            record(step)
+            settleMarks(ids)
+            discardedProposalIDs.formUnion(ids)
+            for id in ids { proposals[id] = nil }
+            comparisonGroups = Proposals.groups(proposals.values)
+            return
+        }
         for id in ids { discardedProposalIDs.insert(id) }
         let paths = Set(ids.compactMap { proposals[$0]?.path }).union(extraPaths)
         guard !paths.isEmpty else { return }

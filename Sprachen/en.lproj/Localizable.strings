@@ -112,6 +112,7 @@
 "Als Original" = "Make Original";
 
 /* ContentView.swift */
+"Auf dem Netzlaufwerk dauert das etwas. Du kannst inzwischen schon alle Fotos durchsehen." = "This takes a while on a network drive. You can already go through all photos in the meantime.";
 "%lld Vorschläge auf einmal übernehmen?" = "Apply %lld suggestions at once?";
 "Fehler" = "Error";
 "Name suchen …" = "Search names …";
@@ -380,6 +381,8 @@
 "„%@“ gehört zu einer Session und wird dort gebraucht." = "“%@” belongs to a session and is needed there.";
 
 /* FotoSichtungApp.swift */
+"Offline-Daten verwalten …" = "Manage Offline Data…";
+"Offline verfügbar machen …" = "Make Available Offline…";
 "Foto-Sichtung" = "Foto-Sichtung";
 "Foto-Sichtung Hilfe" = "Foto-Sichtung Help";
 "Foto" = "Photo";
@@ -416,6 +419,8 @@
 "Abbrechen und beenden" = "Cancel and Quit";
 
 /* HelpView.swift */
+"Ja. Öffne den Ordner einmal mit Laufwerk und klicke links unter dem Ordnernamen auf „Offline verfügbar machen …“. Danach steht er links unter „Offline verfügbar“. Ohne Laufwerk kannst du ansehen, bewerten und aussortieren, zum Beispiel im Flugzeug. Steckt das Laufwerk wieder, lies den Ordner neu ein: Dann fragt die App, ob sie deine Markierungen übernehmen soll. Löschen geht nur mit Laufwerk." = "Yes. Open the folder once with the drive connected and click “Make Available Offline…” below the folder name on the left. It then appears on the left under “Available Offline”. Without the drive you can view, rate and reject, for example on a plane. Once the drive is connected again, rescan the folder: the app then asks whether to apply your marks. Deleting needs the drive.";
+"Kann ich Fotos ansehen, wenn die Platte nicht angesteckt ist?" = "Can I view photos when the drive is not plugged in?";
 "Erste Schritte" = "Getting Started";
 "Filtern & Suchen" = "Filter & Search";
 "Großansicht & Info" = "Large View & Info";
@@ -450,7 +455,7 @@
 "Mehrere Fotos nacheinander auswählen" = "Select several photos one after another";
 "Alles davon steht auch im Menü „Foto“. Du kannst auch direkt auf die Sterne unter einem Foto klicken. Fotos mit 1 Stern werden im Raster abgedunkelt und rot markiert." = "All of this is also in the “Photo” menu. You can also click the stars below a photo. Photos with 1 star are dimmed and marked red in the grid.";
 "Faustregel: 1★ = weg, 2★ = geht so, 3★ = gut, 4★ = sehr gut, 5★ = Lieblingsfoto." = "Rule of thumb: 1★ = out, 2★ = so-so, 3★ = good, 4★ = very good, 5★ = favorite.";
-"Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf." = "The sidebar on the left lists the clean-up topics: Duplicate Photos, Videos, Screenshots, Marked Green, Rejected and more. Click one to see only these photos, or “All Photos and Videos” to see everything again. Below that you can choose a subfolder. Click a heading to collapse or expand its section.";
+"Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Dann gelten die Zahlen nur für ihn, bis du auf „Alle Ordner zeigen“ klickst. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf." = "The sidebar on the left lists the clean-up topics: Duplicate Photos, Videos, Screenshots, Marked Green, Rejected and more. Click one to see only these photos, or “All Photos and Videos” to see everything again. Below that you can choose a subfolder. The numbers then apply to that folder only, until you click “Show All Folders”. Click a heading to collapse or expand its section.";
 "**Ordner abwählen:** Nimm links das Häkchen vor einem Unterordner weg, dann lässt die App ihn überall aus: bei den Zahlen, doppelten Fotos, Serien, beim Aussortieren und Löschen. An den Dateien ändert sich nichts. Das Häkchen bei „Alle Ordner“ wählt alle auf einmal ab oder wieder an, und ein Rechtsklick auf einen Ordner bietet „Nur diesen Ordner mitnehmen“. Die App merkt sich die Auswahl für diesen Ordner." = "**Leaving out folders:** Uncheck a subfolder on the left and the app leaves it out everywhere: in the numbers, duplicate photos and bursts, and when rejecting and deleting. Nothing changes in the files. The checkbox next to “All Folders” unchecks or checks all of them at once, and right-clicking a folder offers “Include Only This Folder”. The app remembers your choice for this folder.";
 "Feiner eingrenzen geht mit dem Filter-Knopf oben (Trichter-Symbol, gefüllt solange ein Filter wirkt):" = "To narrow things down, use the filter button at the top (funnel icon, filled while a filter is active):";
 "**Aufnahmeart:** Alle, nur Fotos, Videos, Live-Fotos oder Screenshots." = "**Kind:** all, photos only, videos, Live Photos or screenshots.";
@@ -552,6 +557,7 @@
 "Bei sehr vielen Fotos oder auf dem NAS dauert das Einlesen etwas. Lieber einzelne Unterordner öffnen statt eines ganzen Archivs." = "With a very large number of photos or on a NAS, reading takes a while. It’s better to open individual subfolders than a whole archive.";
 
 /* ImageZoom.swift */
+"Vorschau – volle Schärfe nur mit Laufwerk" = "Preview – full sharpness needs the drive";
 "%@-fach" = "%@×";
 "Eingepasst" = "Fit";
 "Vorschau – Foto liegt nur in der Cloud" = "Preview – photo is only in the cloud";
@@ -590,6 +596,7 @@
 "Nicht alles konnte verschoben werden:" = "Not everything could be moved:";
 
 /* Library+Ordner.swift */
+"Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit ⌘R neu einlesen." = "Part of the folder could not be read, so some photos may be missing. Please rescan with ⌘R.";
 "Sichten" = "Open";
 "Das ist die Mediathek der Fotos-App. Ihre Dateien darf nur die Fotos-App selbst ändern – bitte dort aufräumen." = "This is the Photos app’s library. Only the Photos app itself may change its files – please clean up there.";
 "Das Netzlaufwerk '%@' (%@) ist derzeit nicht verbunden.\n\nBitte im Finder über Menü 'Gehe zu' → 'Mit Server verbinden…' (⌘K) mit\n%@\nverbinden." = "The network drive '%@' (%@) is not connected at the moment.\n\nIn Finder, please choose 'Go' → 'Connect to Server…' (⌘K) and connect to\n%@";
@@ -614,6 +621,7 @@
 "Serie mit %lld Fotos bleibt zusammen." = "Burst of %lld photos stays together.";
 
 /* Library+Vergleich.swift */
+"Den großen Vergleich gibt es nur mit Laufwerk. „Nebeneinander“ (⌘2) geht auch so." = "The large comparison needs the drive. “Side by Side” (⌘2) works without it.";
 "Zu diesem Ordner wurden keine Originale gefunden." = "No originals were found for this folder.";
 "Zu „%@“ ist keine Kopie bekannt, es gibt also nichts zu vergleichen." = "No copy of “%@” is known, so there is nothing to compare.";
 "In dieser Ansicht gibt es keine doppelten Fotos zum Vergleichen." = "There are no duplicate photos to compare in this view.";
@@ -704,6 +712,11 @@
 "deinem Fotoprogramm" = "your photo app";
 
 /* OverviewView.swift */
+"Suche doppelte Fotos …" = "Looking for duplicates…";
+"Suche doppelte Fotos … %lld von %lld" = "Looking for duplicates… %lld of %lld";
+"Danach kannst du die Fotos auch ohne das Laufwerk ansehen." = "After that you can view the photos without the drive.";
+"Diese Suche braucht das Laufwerk." = "This search needs the drive.";
+"Zum Abspielen braucht es das Laufwerk." = "Playing this needs the drive.";
 "Schaue nach, was hier Platz belegt … %lld Ordner" = "Checking what takes up space here … %lld folders";
 "Auf Netzlaufwerken dauert das etwas länger." = "This takes a little longer on network drives.";
 "Gelöscht wird nie etwas ohne Rückfrage. Platz wird erst frei, wenn du danach den Papierkorb leerst." = "Nothing is ever deleted without asking you. Space is only freed once you empty the Trash afterwards.";
@@ -1091,6 +1104,16 @@
 "Das Foto dazu ist abgewählt." = "Its photo is unchecked.";
 
 /* SidebarView.swift */
+"Nur Ordner „%@“" = "Only folder “%@”";
+"Alle Ordner zeigen" = "Show All Folders";
+"Ansehen und übernehmen …" = "Review and Apply…";
+"Verwalten …" = "Manage…";
+"Platz, Speicherort und Entfernen" = "Space, location and removal";
+"Offline · Stand %@" = "Offline · as of %@";
+"Offline verfügbar" = "Available Offline";
+"%@\nDas Laufwerk „%@“ ist verbunden." = "%@\nThe drive “%@” is connected.";
+"%@\nDas Laufwerk „%@“ ist nicht verbunden. Du siehst den gespeicherten Stand." = "%@\nThe drive “%@” is not connected. You will see the saved version.";
+"%@\nDen Ordner gibt es auf „%@“ nicht mehr. Du siehst den gespeicherten Stand." = "%@\nThis folder no longer exists on “%@”. You will see the saved version.";
 "Unterordner" = "Subfolders";
 "Orte" = "Places";
 "Abschnitt zuklappen" = "Collapse section";
@@ -1188,3 +1211,130 @@
 "Bewertungen und Einstellungen bleiben erhalten." = "Your ratings and settings are kept.";
 "Jetzt neu starten" = "Restart Now";
 "Später" = "Later";
+
+/* Library+Offline.swift */
+"Das Laufwerk „%@“ ist wieder da. Lies den Ordner neu ein, dann geht wieder alles." = "The drive “%@” is back. Rescan the folder to use everything again.";
+"Das Laufwerk „%@“ ist nicht verbunden. Ansehen und markieren geht, alles andere erst wieder mit Laufwerk." = "The drive “%@” is not connected. You can view and mark photos; everything else needs the drive.";
+"Die Einstellung konnte nicht gespeichert werden: %@" = "The setting could not be saved: %@";
+"Neuer Speicherort eingestellt. Am alten Ort ließ sich nicht alles entfernen." = "New location set. Not everything could be removed from the old location.";
+"Neuer Speicherort eingestellt." = "New location set.";
+"Die Offline-Daten konnten nicht umziehen, sie bleiben am bisherigen Ort: %@" = "The offline data could not be moved and stays in its current location: %@";
+"Dieser Ordner wird mit einer Cloud abgeglichen. Bitte einen anderen wählen, sonst werden alle Vorschaubilder hochgeladen." = "This folder syncs with a cloud service. Please choose another one, otherwise all previews will be uploaded.";
+"Netzlaufwerke eignen sich nicht: Unterwegs wären auch die Offline-Daten nicht da." = "Network drives are not suitable: the offline data would not be available on the go either.";
+"In diesen Ordner darf die App nicht schreiben." = "The app is not allowed to write to this folder.";
+"In die Mediathek der Fotos-App schreibt die App nichts. Bitte einen anderen Ordner wählen." = "The app never writes to the Photos library. Please choose another folder.";
+"Dort ist zu wenig Platz frei. Gebraucht werden mindestens %@." = "There is too little free space there. At least %@ is needed.";
+"Diesen Ordner gibt es auf „%@“ nicht mehr. Du siehst den zuletzt gespeicherten Stand." = "This folder no longer exists on “%@”. You are seeing the last saved version.";
+"Öffne zuerst einen Ordner mit Fotos." = "Open a folder with photos first.";
+"Der Ordner wird noch eingelesen." = "The folder is still being scanned.";
+"Ein Teil des Ordners ließ sich nicht lesen. Bitte zuerst mit ⌘R neu einlesen." = "Part of the folder could not be read. Please rescan with ⌘R first.";
+"Dieser Ordner liegt schon auf deinem Mac. Speichern lohnt sich nur für externe Platten und Netzlaufwerke." = "This folder is already on your Mac. Saving is only useful for external and network drives.";
+"Der Ordner konnte nicht auf diesem Mac gespeichert werden." = "The folder could not be saved on this Mac.";
+"Die Offline-Daten konnten nicht entfernt werden: %@" = "The offline data could not be removed: %@";
+
+/* OfflineSheet.swift */
+"Bilder sind da. Noch Angaben zu Videos … %lld von %lld" = "Pictures are ready. Still saving video details… %lld of %lld";
+"Noch etwa 1 Minute" = "About 1 minute left";
+"Noch etwa %lld Minuten" = "About %lld minutes left";
+"Noch etwa %lld Stunden" = "About %lld hours left";
+"Danach kannst du die Fotos auch ansehen, wenn das Laufwerk nicht verbunden ist: blättern, filtern, bewerten und aussortieren. Die Markierungen kommen später auf das Laufwerk. Gelöscht wird nur mit Laufwerk." = "After that you can view the photos even when the drive is not connected: browse, filter, rate and reject. Your marks are transferred to the drive later. Deleting needs the drive.";
+"Achtung: 1 Markierung von unterwegs ist noch nicht übertragen und geht dabei verloren." = "Warning: 1 mark made on the go has not been transferred yet and will be lost.";
+"Achtung: %lld Markierungen von unterwegs sind noch nicht übertragen und gehen dabei verloren." = "Warning: %lld marks made on the go have not been transferred yet and will be lost.";
+"1 Markierung noch nicht übertragen" = "1 mark not yet transferred";
+"%lld Markierungen noch nicht übertragen" = "%lld marks not yet transferred";
+"Frei am Speicherort" = "Free at this location";
+"Belegter Platz" = "Space used";
+"Speicherort: auf diesem Mac" = "Location: on this Mac";
+"Speicherort: %@" = "Location: %@";
+"Der Speicherort liegt auf demselben Laufwerk wie die Fotos. Ohne Laufwerk wäre also beides weg. Bitte zuerst einen anderen Speicherort wählen." = "The location is on the same drive as the photos, so without the drive both would be gone. Please choose another location first.";
+"Gespeichert werden verkleinerte Bilder, nicht die Fotos selbst. Sie bleiben am Speicherort, auch wenn das Laufwerk weggesperrt ist. Du kannst das Speichern jederzeit abbrechen und alles wieder entfernen." = "The app saves smaller versions, not the photos themselves. They stay at this location even when the drive is locked away. You can cancel saving at any time and remove everything again.";
+"Später weitermachen. Fertige Vorschaubilder bleiben." = "Continue later. Finished previews are kept.";
+"Abbrechen …" = "Cancel…";
+"Speichern abbrechen?" = "Cancel saving?";
+"Abbrechen und entfernen" = "Cancel and Remove";
+"Nur anhalten" = "Just Pause";
+"Weiter speichern" = "Keep Saving";
+"Speichern beenden und die Offline-Daten wieder entfernen" = "Stop saving and remove the offline data again";
+"Vorschaubilder angehalten: Am Speicherort ist zu wenig Platz frei." = "Previews paused: there is too little free space at this location.";
+"Bildgröße" = "Image size";
+"Groß" = "Large";
+"Mittel" = "Medium";
+"Klein" = "Small";
+"Reicht für die Übersicht. In der Großansicht unscharf, für sehr große Sammlungen." = "Enough for browsing. Blurry in the large view, for very large collections.";
+"In der Großansicht gut zu erkennen, die Schärfe lässt sich nur grob beurteilen." = "Clear in the large view, but sharpness can only be judged roughly.";
+"Scharf genug, um Fotos in der Großansicht zu beurteilen." = "Sharp enough to judge photos in the large view.";
+"Offline-Daten" = "Offline Data";
+"Je Ordner gibt es genau einen Stand. Öffnest du ihn mit Laufwerk, wird er aufgefrischt, Bilder gelöschter Fotos verschwinden dabei. Ordner, die du nicht mehr brauchst, entfernst du hier." = "Each folder has exactly one saved version. Opening it with the drive connected updates it and drops previews of deleted photos. Remove folders you no longer need here.";
+"Noch kein Ordner gespeichert." = "No folder saved yet.";
+"Zusammen %@" = "Total %@";
+"Gelöscht werden nur die Liste und die Vorschaubilder. Deine Fotos auf dem Laufwerk bleiben, wie sie sind." = "This only deletes the list and previews. Your photos on the drive stay as they are.";
+"%lld Fotos · %@ · Stand %@" = "%lld photos · %@ · as of %@";
+"Angehalten, ein Teil der Vorschaubilder fehlt." = "Paused, some previews are missing.";
+"Diesen Ordner gibt es auf dem Laufwerk nicht mehr." = "This folder no longer exists on the drive.";
+"Steckt auch in „%@“, ist also doppelt gespeichert." = "Also part of “%@”, so it is saved twice.";
+"Entfernen …" = "Remove…";
+"Speicherort" = "Location";
+"Auf diesem Mac (Standard)" = "On this Mac (default)";
+"Dieser Ort ist gerade nicht erreichbar. Schließe das Laufwerk an, sonst sind die gespeicherten Ordner nicht zu sehen." = "This location is not available right now. Connect the drive, otherwise the saved folders cannot be shown.";
+"Offline-Daten ziehen um … %lld %%" = "Moving offline data… %lld%%";
+"Anderen Ort wählen …" = "Choose Another Location…";
+"Zurück auf diesen Mac" = "Back to This Mac";
+"Hier speichern" = "Save Here";
+"Die App legt dort den Ordner „%@“ an und zieht mit den vorhandenen Daten um." = "The app creates the folder “%@” there and moves the existing data.";
+"„%@“ offline verfügbar machen" = "Make “%@” Available Offline";
+"„%@“ ist offline verfügbar" = "“%@” Is Available Offline";
+"Im Ordner" = "In this folder";
+"ungefähr %@" = "about %@";
+"Wird gebraucht" = "Needed";
+"Das wird knapp. Die App lässt immer %@ frei und hört vorher auf." = "This will be tight. The app always leaves %@ free and stops before that.";
+"Stand" = "As of";
+"Jedes Mal, wenn du den Ordner mit Laufwerk öffnest, bringt die App Liste und Vorschaubilder auf den neuesten Stand." = "Each time you open the folder with the drive connected, the app updates the list and previews.";
+"Speichern" = "Save";
+"Entfernen" = "Remove";
+"Offline-Daten entfernen …" = "Remove Offline Data…";
+"Offline-Daten von „%@“ entfernen?" = "Remove the offline data for “%@”?";
+"Vorschaubilder speichern … %lld von %lld" = "Saving previews… %lld of %lld";
+"Fortsetzen" = "Resume";
+"Vorschaubilder angehalten. Ein Teil fehlt noch." = "Previews paused. Some are still missing.";
+"Vorschaubilder angehalten: Das Laufwerk ist nicht mehr da." = "Previews paused: the drive is no longer available.";
+"Vorschaubilder angehalten: Sie ließen sich nicht speichern." = "Previews paused: they could not be saved.";
+
+/* Library+Markierungen.swift */
+"Die Markierungen von unterwegs ließen sich nicht lesen. Ohne sie kann die App hier nichts Neues vormerken. Entfernst du die Offline-Daten dieses Ordners, beginnt sie neu." = "The marks you made on the go could not be read. Without them the app cannot note anything new here. Removing the offline data for this folder starts afresh.";
+"1 Markierung noch nicht auf das Laufwerk übertragen" = "1 mark not yet transferred to the drive";
+"%lld Markierungen noch nicht auf das Laufwerk übertragen" = "%lld marks not yet transferred to the drive";
+"Die Markierungen konnten nicht gespeichert werden: %@" = "The marks could not be saved: %@";
+"Der Ordner ließ sich nicht ganz lesen. Bitte zuerst mit ⌘R neu einlesen." = "The folder could not be read completely. Please rescan with ⌘R first.";
+"Markierungen von unterwegs" = "Marks made on the go";
+"1 Markierung übernommen. Rückgängig mit ⌘Z." = "1 mark applied. Undo with ⌘Z.";
+"%lld Markierungen übernommen. Rückgängig mit ⌘Z." = "%lld marks applied. Undo with ⌘Z.";
+"%lld sind noch offen." = "%lld still pending.";
+
+/* MarksSheet.swift */
+"Markierungen von unterwegs übernehmen?" = "Apply the marks you made on the go?";
+"Mit Sternen" = "With stars";
+"1 Kopie bleibt: Ihr Original fehlt, wurde geändert oder soll selbst weg." = "1 copy stays: its original is missing, was changed, or is rejected itself.";
+"%lld Kopien bleiben: Ihr Original fehlt, wurde geändert oder soll selbst weg." = "%lld copies stay: their originals are missing, were changed, or are rejected themselves.";
+"1 Foto gibt es so nicht mehr. Seine Markierung fällt weg." = "1 photo no longer exists in this form. Its mark is dropped.";
+"%lld Fotos gibt es so nicht mehr. Ihre Markierungen fallen weg." = "%lld photos no longer exist in this form. Their marks are dropped.";
+"Gelöscht wird dabei nichts. Aussortierte Fotos löschst du danach wie gewohnt mit Rückfrage." = "Nothing is deleted. You delete rejected photos afterwards as usual, with confirmation.";
+"Verwerfen …" = "Discard…";
+"Markierungen verwerfen?" = "Discard marks?";
+"Verwerfen" = "Discard";
+"Alles, was du unterwegs markiert hast, geht verloren. Die Fotos bleiben, wie sie sind." = "Everything you marked on the go is lost. The photos stay as they are.";
+"Übernehmen" = "Apply";
+"Auf dem Laufwerk inzwischen anders bewertet" = "Rated differently on the drive in the meantime";
+"Alle vom Laufwerk" = "All from drive";
+"Alle von unterwegs" = "All from the go";
+"Was soll gelten? Ohne deine Wahl bleibt der Stand auf dem Laufwerk." = "Which should apply? Unless you choose, the rating on the drive stays.";
+"Was soll gelten?" = "Which should apply?";
+"Laufwerk: %@" = "Drive: %@";
+"Unterwegs: %@" = "On the go: %@";
+"aussortiert" = "rejected";
+
+/* Library+Nachlesen.swift */
+"Sterne werden gelesen … %lld von %lld" = "Reading stars… %lld of %lld";
+"Die Sterne werden noch vom Netzlaufwerk gelesen. Das geht erst danach." = "The stars are still being read from the network drive. This will work afterwards.";
+"Die Sterne ließen sich hier nicht lesen. Bitte mit ⌘R neu einlesen." = "The stars could not be read here. Please press ⌘R to read the folder again.";
+"Die Sterne dieses Fotos werden gerade gelesen. Bitte gleich noch einmal." = "The stars of this photo are being read right now. Please try again in a moment.";
+"Bei %lld Fotos werden die Sterne gerade gelesen. Bitte gleich noch einmal." = "The stars of %lld photos are being read right now. Please try again in a moment.";

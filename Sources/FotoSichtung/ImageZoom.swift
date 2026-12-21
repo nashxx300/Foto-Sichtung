@@ -118,6 +118,7 @@ struct ZoomableImage: View {
     var fullResolutionOnlyWhenZoomed = false
     /// Doppelklick; nil = zwischen eingepasst und 100 % wechseln
     var onDoubleClick: (() -> Void)?
+    @Environment(Library.self) private var lib
     @State private var image: NSImage?
     @State private var loadingHiRes = false
     @State private var onlyInCloud = false
@@ -174,6 +175,8 @@ struct ZoomableImage: View {
             .overlay(alignment: .bottomTrailing) {
                 if loadingHiRes {
                     ProgressView().controlSize(.mini).padding(6).help("Lade volle Auflösung …")
+                } else if lib.isOffline && zoom.isZoomed {
+                    TagCapsule(text: String(localized: "Vorschau – volle Schärfe nur mit Laufwerk"), systemImage: "externaldrive", tint: .orange, filled: true).padding(6)
                 } else if onlyInCloud && zoom.isZoomed {
                     TagCapsule(text: String(localized: "Vorschau – Foto liegt nur in der Cloud"), systemImage: "icloud", tint: .orange, filled: true).padding(6)
                 }
@@ -205,12 +208,13 @@ struct ZoomableImage: View {
         image = preview ?? thumbs.cached(for: url, size: Thumbnails.gridSize)
         if fullResolutionOnlyWhenZoomed {
             if image == nil { image = await thumbs.image(for: url, size: Thumbnails.gridSize) }
+            if preview == nil, let good = await thumbs.savedImage(for: url, size: Thumbnails.loupeSize), !Task.isCancelled { image = good }
             if preview == nil, let better = await thumbs.image(for: url, size: Thumbnails.loupeSize), !Task.isCancelled { image = better }
         } else if image == nil {
             image = await thumbs.image(for: url, size: Thumbnails.loupeSize)
         }
         if !Task.isCancelled { failed = image == nil }
-        guard wantsFull, !Task.isCancelled else { return }
+        guard wantsFull, !lib.isOffline, !Task.isCancelled else { return }
         if fullResolutionOnlyWhenZoomed {
             // Nur in der Cloud: die Vorschau genügt, sonst lädt macOS das Foto herunter und belegt Platz
             let url = url

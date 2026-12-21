@@ -21,6 +21,29 @@ final class Thumbnails: @unchecked Sendable {
     /// Hochaufgelöste, voll dekodierte Bilder (bis ~100 MB je Bild) - Kosten = Bytes
     private let hiResCache = NSCache<NSString, NSImage>()
 
+    /// Auf diesem Mac gespeicherte Vorschaubilder des geöffneten Ordners (`Library+Offline`): Dateipfad -> Schlüssel
+    typealias Saved = (store: PreviewStore, keys: [String: PreviewStore.Key])
+    private let savedLock = NSLock()
+    private var saved: Saved?
+
+    func useSaved(_ new: Saved?) { savedLock.withLock { saved = new } }
+
+    /// Bis zu dieser Größe reicht das gespeicherte Bild
+    private var savedEdge: Int { savedLock.withLock { saved?.store.edge } ?? PreviewStore.large }
+
+    /// Gespeichertes Bild, ohne das Original zu öffnen. Für die Großansicht (`loupeSize`) etwas kleiner als verlangt.
+    func savedImage(for url: URL, size: CGFloat) async -> NSImage? {
+        guard let s = savedLock.withLock({ saved }), let key = s.keys[url.path] else { return nil }
+        guard let cg = await Task.detached(priority: .userInitiated, operation: { s.store.image(key, edge: Int(size)) }).value else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+    }
+
+    /// Gespeicherte Angaben für die Info-Spalte; die Sterne darin können überholt sein
+    func savedInfo(for url: URL) async -> MediaMetadata? {
+        guard let s = savedLock.withLock({ saved }), let key = s.keys[url.path] else { return nil }
+        return await Task.detached(priority: .userInitiated) { s.store.info(key) }.value
+    }
+
     init() {
         cache.countLimit = 4000
         // Große Vorschauen belegen je rund 15 MB - ohne Grenze füllt langes Blättern den Speicher
@@ -65,6 +88,10 @@ final class Thumbnails: @unchecked Sendable {
     func image(for url: URL, size: CGFloat) async -> NSImage? {
         let key = "\(url.path)#\(Int(size))" as NSString
         if let img = cache.object(forKey: key) { return img }
+        if Int(size) <= savedEdge, let img = await savedImage(for: url, size: size) {
+            cache.setObject(img, forKey: key, cost: Int(img.size.width * img.size.height * 4))
+            return img
+        }
         let request = QLThumbnailGenerator.Request(
             fileAt: url, size: CGSize(width: size, height: size), scale: 1, representationTypes: .thumbnail)
         if let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) {
@@ -73,7 +100,10 @@ final class Thumbnails: @unchecked Sendable {
             return img
         }
         // macOS liefert für manche DNGs keine Vorschau (z.B. manche Panoramen): dann selbst dekodieren
-        guard !Task.isCancelled, let cg = await fallback.decode(url, size: Int(size)) else { return nil }
+        guard !Task.isCancelled, let cg = await fallback.decode(url, size: Int(size)) else {
+            // Original nicht erreichbar: lieber die kleinere gespeicherte Fassung als nichts
+            return Task.isCancelled ? nil : await savedImage(for: url, size: size)
+        }
         let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
         cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
         return img
@@ -131,6 +161,8 @@ struct ThumbnailView: View {
             if size != Thumbnails.gridSize, image == nil {
                 image = await Thumbnails.shared.image(for: url, size: Thumbnails.gridSize)
             }
+            if Int(size) > PreviewStore.large, Thumbnails.shared.cached(for: url, size: size) == nil,
+               let good = await Thumbnails.shared.savedImage(for: url, size: size), !Task.isCancelled { image = good }
             if let big = await Thumbnails.shared.image(for: url, size: size) { image = big }
             if !Task.isCancelled { failed = image == nil }
         }

@@ -72,3 +72,49 @@ private func d(_ s: String) -> Data { Data(s.utf8) }
     task.cancel()
     #expect(await task.value == 0)
 }
+
+/// Viele Gruppen laufen gleichzeitig: Es darf keine fehlen und die Reihenfolge bleibt gleich
+@Test func manyCopiesAreFoundInParallel() throws {
+    var files: [String: Data] = [:]
+    for i in 0..<300 {
+        files["a/IMG_\(i).jpg"] = d("foto \(i)")
+        // Jedes dritte ist nur gleich groß, aber ein anderes Foto
+        files["b/IMG_\(i) 2.jpg"] = d(i % 3 == 0 ? "bild \(i)" : "foto \(i)")
+    }
+    try withFiles(files) { base in
+        let sets = Scanner.scan(root: base, recursive: true)
+        var steps: [Int] = []
+        let found = DuplicateDetector.findCopies(in: sets) { done, total in
+            #expect(total == 300)
+            steps.append(done)
+        }
+        #expect(Set(found.map(\.duplicate.stem)) == Set((0..<300).filter { $0 % 3 != 0 }.map { "IMG_\($0) 2" }))
+        #expect(found.allSatisfy { $0.original.stem + " 2" == $0.duplicate.stem })
+        #expect(found == DuplicateDetector.findCopies(in: sets.shuffled()))
+        #expect(steps == steps.sorted() && steps.first == 0 && steps.last == 300)
+        #expect(pairs(base) == pairs(base, anyName: false))
+    }
+}
+
+/// Zum Löschen vorgesehene Fotos, solange die Suche noch läuft: nur ihre Verwandten prüfen
+@Test func relativesShareTheName() throws {
+    try withFiles(["a/IMG_1.jpg": d("x"), "b/IMG_1 2.jpg": d("x"), "b/20250503_232705_IMG_1.jpg": d("x"), "b/IMG_2.jpg": d("x")]) { base in
+        let sets = Scanner.scan(root: base, recursive: true)
+        let one = sets.filter { $0.stem == "IMG_1 2" }
+        #expect(Set(DuplicateDetector.relatives(of: one, in: sets).map(\.stem)) == ["IMG_1", "IMG_1 2", "20250503_232705_IMG_1"])
+    }
+}
+
+/// Muss genau dasselbe liefern wie `key` je Foto, auch hinter einem verlinkten Ordner
+@Test func keysOfManyMatchSingleKeys() throws {
+    try withFiles(["echt/a/IMG_1.jpg": d("x"), "echt/a/IMG_2.jpg": d("y"), "echt/Ä b/IMG_3.jpg": d("z")]) { base in
+        let link = base.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: base.appendingPathComponent("echt"))
+        for root in [base.appendingPathComponent("echt"), link] {
+            let sets = Scanner.scanDirectory(root.appendingPathComponent("a")) + Scanner.scanDirectory(root.appendingPathComponent("Ä b"))
+            #expect(sets.count == 3)
+            let keys = Proposals.keys(of: sets)
+            for s in sets { #expect(keys[s.id] == Proposals.key(s.primary.path)) }
+        }
+    }
+}

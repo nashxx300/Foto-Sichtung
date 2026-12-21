@@ -57,7 +57,7 @@ extension Library {
 
     /// Id des Sets zu einem Pfad, falls es in der aktuellen Ansicht liegt
     func visibleID(for path: String) -> String? {
-        guard let id = idByKey[Proposals.key(path)], shown(id) != nil else { return nil }
+        guard let id = idByKey[resolvedKey(path)], shown(id) != nil else { return nil }
         return id
     }
 
@@ -148,6 +148,7 @@ extension Library {
     func snoopyStatus(for set: PhotoSet) async -> Bool {
         guard Self.hasArchive else { return false }
         if let cached = snoopyCache[set.id] { return cached }
+        if isOffline { return false }
         let knownShot = screenshotCache[set.id]
         let url = set.primary
         let (shot, snoopy) = await Task.detached(priority: .userInitiated) { () -> (Bool, Bool) in

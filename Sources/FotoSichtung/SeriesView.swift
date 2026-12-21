@@ -171,7 +171,7 @@ struct SeriesView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.reject)
-                .disabled(model.working || lib.isBusy)
+                .disabled(model.working || lib.isBusy || lib.isOffline)
                 .fixedSize()
                 .help("Zeigt zuerst, was gelöscht wird. Nur Fotos aus Serien, von denen mindestens eines bleibt.")
             }
@@ -299,7 +299,7 @@ private struct SeriesDetail: View {
                 }
                 .contextMenu {
                     Button("Informationen") { lib.inspect(s) }
-                    Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([s.primary]) }
+                    Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([s.primary]) }.disabled(lib.isOffline)
                 }
         } else {
             Color.clear

@@ -410,4 +410,16 @@ public enum Proposals {
     public static func key(_ path: String) -> String {
         URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
     }
+
+    /// `key` der Hauptdateien vieler Fotos, Schlüssel = `PhotoSet.id`. Löst nur jeden Ordner einmal auf: Der Scan nimmt keine
+    /// Symlinks auf, die Dateien selbst können also keine sein. Greift auf die Platte zu - im Hintergrund aufrufen.
+    public static func keys(of sets: [PhotoSet]) -> [String: String] {
+        var dirs: [URL: URL] = [:]
+        return Dictionary(sets.map { s in
+            let dir = s.primary.deletingLastPathComponent()
+            let real = dirs[dir] ?? URL(fileURLWithPath: key(dir.path), isDirectory: true)
+            dirs[dir] = real
+            return (s.id, real.appendingPathComponent(s.primary.lastPathComponent, isDirectory: false).path)
+        }, uniquingKeysWith: { a, _ in a })
+    }
 }

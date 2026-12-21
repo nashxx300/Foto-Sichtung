@@ -29,7 +29,7 @@ extension Library {
     }
 
     var canCopyGreenSelection: Bool {
-        greenSession != nil && sessionCopy == nil && !isBusy && deletePlan == nil && pipelineStep == nil && inspectingSet == nil
+        greenSession != nil && !isOffline && sessionCopy == nil && !isBusy && deletePlan == nil && pipelineStep == nil && inspectingSet == nil
             && comparisonID == nil && !toolOpen && !confirmAcceptAll
     }
 
@@ -57,7 +57,7 @@ extension Library {
     /// Auf Netzlaufwerken liest der Scanner teure Farbquellen nur, wenn die XMP nichts sagt. Für den Filter
     /// „Grün markiert“ den Rest nachlesen. Das Ergebnis gilt nur für den Stand, für den es gelesen wurde.
     func completeColorsIfNeeded() {
-        guard greenOnly, !isCompletingColors, !isScanning else { return }
+        guard greenOnly, !isCompletingColors, !isScanning, !contentPending, !isOffline else { return }
         let todo = sets.filter { !$0.color.isComplete }
         guard !todo.isEmpty else { return }
         isCompletingColors = true

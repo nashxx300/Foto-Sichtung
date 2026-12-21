@@ -4,7 +4,7 @@ import SwiftUI
 /// Vergleichsansichten: Kopien groß vergleichen und Ordnervergleich öffnen
 extension Library {
     func openFolderCompare() {
-        guard !toolOpen, sessionCopy == nil, !isBusy else { return }
+        guard !toolOpen, sessionCopy == nil, !isBusy, !refusesOffline() else { return }
         loupeOpen = false
         comparisonID = nil
         deleteSummary = nil
@@ -59,13 +59,13 @@ extension Library {
     /// Vergleichsgruppe, zu der das Set gehört - als Vorschlag mit Original oder als Original selbst
     func comparisonGroup(for set: PhotoSet?) -> ComparisonGroup? {
         guard let set else { return nil }
-        let k = keyByID[set.id] ?? Proposals.key(set.primary.path)
+        let k = keyByID[set.id] ?? resolvedKey(set.primary.path)
         if let gid = groupIDByKey[k], let g = groupsByID[gid] {
             return g
         }
         // Fallback: Prüfen ob das Set ein Vorschlag mit bekanntem Original ist
         if let p = proposals[set.id], let orig = p.original, !orig.isEmpty {
-            let origKey = Proposals.key(orig)
+            let origKey = resolvedKey(orig)
             if let g = groupsByID[origKey] {
                 return g
             }
@@ -88,10 +88,15 @@ extension Library {
     /// Falls kein Original für die Auswahl existiert, wird ein erklärender Hinweis angezeigt,
     /// statt stumm zu einem fremden Bild aus der Mediathek zu springen.
     func openComparison() {
+        // Er liest beide Fotos frisch von der Platte; „Nebeneinander“ geht auch ohne Laufwerk
+        guard !isOffline else {
+            notice = String(localized: "Den großen Vergleich gibt es nur mit Laufwerk. „Nebeneinander“ (⌘2) geht auch so.")
+            return
+        }
         if let g = comparisonGroup(for: cursorSet) {
             comparisonID = g.id
         } else if let s = cursorSet, let p = proposals[s.id], let orig = p.original, !orig.isEmpty {
-            let origKey = Proposals.key(orig)
+            let origKey = resolvedKey(orig)
             if groupsByID[origKey] == nil {
                 comparisonGroups.append(ComparisonGroup(original: orig, id: origKey, proposals: [p]))
             }

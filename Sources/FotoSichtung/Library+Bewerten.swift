@@ -7,7 +7,10 @@ extension Library {
 
     func rate(_ rating: Int) {
         let ids = targetIDs
+        // Hinweis gibt `rate(_:ids:)`; dann auch nicht weiterspringen
+        let isRefused = ids.contains { loaded($0)?.isRead == false }
         rate(rating, ids: ids)
+        if isRefused { return }
         guard autoAdvance, ids.count == 1 else { return }
         if viewMode == .pairs {
             if let next = pairNavigation.nextCopy(after: ids[0]) { activate(next) }
@@ -19,9 +22,9 @@ extension Library {
     /// Knopf „Aussortieren“ und ⌫. Geht es nur um vorgeschlagene Kopien o.ä., wie „Vorschlag übernehmen“: prüft das
     /// Original und erledigt den Vorschlag. Sonst wie Taste X.
     func reject() {
-        guard sessionCopy == nil else { return }
+        guard sessionCopy == nil, !refusesMarking() else { return }
         let ids = targetIDs
-        guard !ids.isEmpty else { return }
+        guard !ids.isEmpty, !refusesUnread(ids) else { return }
         if ids.allSatisfy({ proposals[$0]?.stars == 1 }) {
             acceptProposals()
         } else {
@@ -65,7 +68,7 @@ extension Library {
 
     /// Bewertet genau diese Sets (Kontextmenü, Klick auf Sterne) - ohne Weiterspringen
     func rate(_ rating: Int, ids: [String]) {
-        guard sessionCopy == nil else { return }
+        guard sessionCopy == nil, !refusesMarking(), !refusesUnread(ids) else { return }
         grouped(Self.ratingLabel(rating)) {
             for id in ids { write(rating, to: id) }
         }
@@ -130,7 +133,7 @@ extension Library {
     /// Wiederholt den zuletzt rückgängig gemachten Schritt (⇧⌘Z): dieselben Bewertungen, dieselben Vorschläge erledigt.
     /// Läuft über `write`/`setRating`/`dropProposals`, ist also selbst wieder rückgängig zu machen.
     func redo() async {
-        guard openStep == nil, !isUndoing, !isRedoing, !isBusy, sessionCopy == nil, deletePlan == nil, !confirmAcceptAll else { return }
+        guard openStep == nil, !isUndoing, !isRedoing, !isBusy, sessionCopy == nil, deletePlan == nil, !confirmAcceptAll, !refusesMarking(), !refusesUnread() else { return }
         guard let step = redoStack.popLast() else {
             notice = String(localized: "Nichts zum Wiederholen.")
             return
@@ -165,7 +168,7 @@ extension Library {
     /// Nimmt den letzten Schritt zurück: alte Sterne und erledigte Vorschläge. Gelöschte Fotos holt man aus
     /// dem Papierkorb zurück.
     func undo() async {
-        guard openStep == nil, !isUndoing, !isBusy, sessionCopy == nil, deletePlan == nil, !confirmAcceptAll else { return }
+        guard openStep == nil, !isUndoing, !isBusy, sessionCopy == nil, deletePlan == nil, !confirmAcceptAll, !refusesMarking(), !refusesUnread() else { return }
         guard let step = undoStack.popLast() else {
             notice = String(localized: "Nichts zum Rückgängigmachen.")
             return
@@ -182,6 +185,7 @@ extension Library {
                 errorMessage = String(localized: "Vorschläge konnten nicht wiederhergestellt werden: \(error.localizedDescription)")
             }
         }
+        if isOffline { unsettleMarks(Array(step.proposals.keys)) }
         let present = Set(sets.map(\.id))
         for (id, p) in step.proposals {
             discardedProposalIDs.remove(id)
@@ -198,6 +202,7 @@ extension Library {
             let live = loaded(r.set.id)
             guard live != nil || FileManager.default.fileExists(atPath: r.set.primary.path) else { gone += 1; continue }
             let new = r.old ?? 0
+            if isOffline { mark(new, id: r.set.id); continue }
             let before = live.map { markPending(new, id: $0.id) } ?? 1
             todo.append((live ?? r.set, live?.id, new, before))
         }
@@ -220,7 +225,13 @@ extension Library {
     }
 
     func write(_ rating: Int, to id: String) {
-        guard let s = loaded(id), s.rating != (rating == 0 ? nil : rating) else { return }
+        guard let s = loaded(id), s.isRead, s.rating != (rating == 0 ? nil : rating) else { return }
+        if isOffline {
+            guard canMark else { return }
+            record(UndoStep(label: Self.ratingLabel(rating), ratings: [(s, s.rating)], news: [s.id: rating]))
+            mark(rating, id: id)
+            return
+        }
         let old = markPending(rating, id: id)
         record(UndoStep(label: Self.ratingLabel(rating), ratings: [(s, old)], news: [s.id: rating]))
         enqueue(RatingJob(rating: rating, set: s, id: id, old: old))
@@ -249,7 +260,7 @@ extension Library {
     }
 
     /// Wird noch etwas geschrieben, das beim Beenden verloren ginge bzw. halb fertig bliebe?
-    var hasUnfinishedWork: Bool { !pendingRatings.isEmpty || isDeleting }
+    var hasUnfinishedWork: Bool { !pendingRatings.isEmpty || isDeleting || marksSaver != nil }
 
     /// Vor dem Beenden: Bewertungen fertig schreiben, laufendes Löschen abwarten
     func finishWork() async {
@@ -263,7 +274,7 @@ extension Library {
     /// `chosenRoots`: Ordner, die der Nutzer gerade selbst im Ordnervergleich gewählt hat - nie Pfade aus einer Datei
     @discardableResult
     func setRating(_ rating: Int, for s: PhotoSet, chosenRoots: [URL] = []) async -> PhotoSet? {
-        guard sessionCopy == nil else { return nil }
+        guard sessionCopy == nil, !refusesOffline() else { return nil }
         // Nur Sets im geöffneten Ordner oder in den erlaubten Vorschlagsordnern (Pfade kommen hier
         // aus vorschlaege.json)
         let inRoot = Proposals.isAllowed(s.primary.path, roots: chosenRoots + [root].compactMap { $0 })
@@ -273,6 +284,7 @@ extension Library {
             return nil
         }
         let id = loaded(s.id) != nil ? s.id : idByKey[Proposals.key(s.primary.path)]
+        guard !refusesUnread([id ?? s.id]) else { return nil }
         let old = id.map { markPending(rating, id: $0) } ?? s.rating
         let result = await persist(rating, for: s, id: id, old: old)
         if result != nil, old != (rating == 0 ? nil : rating) {
@@ -314,6 +326,7 @@ extension Library {
             // Liegt es in einem abgewählten Ordner, soll es beim Wiederaufnehmen den neuen Stand zeigen
             if id == nil { update(s.id) { $0.rating = result.rating; $0.sidecars = result.sidecars } }
             if let id, pendingRatings[id] == rating { pendingRatings[id] = nil }
+            saveOfflineList()
             return result
         case .failure(let error):
             // Nur zurücksetzen, wenn nicht inzwischen neu bewertet wurde

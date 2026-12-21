@@ -76,7 +76,8 @@ Applications folder. Your ratings and settings are kept; you may need to allow i
 | **⌘I** | Show capture details |
 | **⌘Z** / **⇧⌘Z** | Undo / Redo |
 
-Everything else is explained in the app under **Help → Foto-Sichtung Help**.
+Everything else is explained in the app under **Help → Foto-Sichtung Help**. What changed from version to version is in
+[What's new](CHANGELOG.en.md).
 
 ## What the app can do
 
@@ -86,6 +87,8 @@ Everything else is explained in the app under **Help → Foto-Sichtung Help**.
 - **Deselect subfolders:** folders without a checkmark are skipped everywhere.
 - **Compare two folders** and delete redundant copies of entire folders.
 - **Share photos:** drag them into other apps or share them.
+- **Work offline:** make folders on an external drive or a NAS available offline. Without the drive you can then view
+  and mark the photos; the marks are applied the next time you connect it.
 
 Supported formats are JPG, HEIC, PNG, TIFF, PSD, the common RAW formats (NEF, CR3, ARW, RAF, ORF, DNG …) and videos.
 

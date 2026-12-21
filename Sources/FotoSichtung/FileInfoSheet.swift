@@ -173,6 +173,12 @@ struct FileInfoSheet: View {
     private func loadMetadata() async {
         if metadataID != set.id { metadata = nil }
         let current = set
+        if lib.isOffline, let saved = await Thumbnails.shared.savedInfo(for: current.primary) {
+            guard !Task.isCancelled, current.id == set.id else { return }
+            metadata = saved
+            metadataID = current.id
+            return
+        }
         let isSnoopy = await lib.snoopyStatus(for: current)
         let meta = await Task.detached(priority: .userInitiated) {
             MediaMetadataReader.read(for: current, snoopyDetected: isSnoopy)
@@ -295,7 +301,7 @@ struct FileInfoSheet: View {
                     .help("Pfad kopieren")
 
                     Button {
-                        NSWorkspace.shared.activateFileViewerSelecting([meta.primaryURL])
+                        lib.withFiles { NSWorkspace.shared.activateFileViewerSelecting([meta.primaryURL]) }
                     } label: {
                         Label("Im Finder", systemImage: "folder")
                     }
@@ -375,7 +381,7 @@ struct FileInfoSheet: View {
                         .monospacedDigit()
 
                     Button {
-                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)])
+                        lib.withFiles { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.path)]) }
                     } label: {
                         Image(systemName: "folder")
                     }

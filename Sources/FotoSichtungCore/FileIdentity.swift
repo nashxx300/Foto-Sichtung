@@ -8,7 +8,9 @@ public enum FileIdentity {
     static let chunk = 1 << 20
 
     public static func size(_ url: URL) -> Int64? {
-        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value
+        // Nicht `attributesOfItem`: das liest auch alle erweiterten Attribute, auf dem NAS weitere Anfragen je Datei
+        var st = stat()
+        return lstat(url.path, &st) == 0 ? Int64(st.st_size) : nil
     }
 
     /// SHA-256 über Größe, erstes und letztes MiB - gleich heißt nur "vermutlich identisch"

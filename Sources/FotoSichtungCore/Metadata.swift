@@ -47,7 +47,12 @@ public enum Metadata {
 
     /// Bewertung und Farbmarkierung (`xmp:Label`) in einem Lesevorgang
     static func fields(xmpFile: URL) -> (rating: Int?, label: String?) {
-        guard let data = try? Data(contentsOf: xmpFile) else { return (nil, nil) }
+        (try? readFields(xmpFile: xmpFile)) ?? (nil, nil)
+    }
+
+    /// Wie `fields`, unterscheidet aber „keine Sterne“ von „nicht lesbar“
+    static func readFields(xmpFile: URL) throws -> (rating: Int?, label: String?) {
+        let data = try Data(contentsOf: xmpFile)
         let s = String(decoding: data, as: UTF8.self)
         func first(_ regex: NSRegularExpression) -> String? {
             guard let m = regex.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
@@ -57,9 +62,13 @@ public enum Metadata {
     }
 
     /// Im Bild eingebettete Bewertung (z.B. In-Kamera-Bewertung, JPGs aus Fotoprogrammen) und Farbe
-    static func embeddedFields(image: URL) -> (rating: Int?, label: String?) {
+    static func embeddedFields(image: URL) -> (rating: Int?, label: String?) { embedded(image: image) ?? (nil, nil) }
+
+    /// Wie `embeddedFields`; nil = Datei nicht lesbar oder ohne Metadaten
+    static func embedded(image: URL) -> (rating: Int?, label: String?)? {
+        // Nicht nur den Anfang der Datei lesen: Bei abgeschnittenen JPGs liefert ImageIO manchmal ohne Fehler keine Sterne
         guard let src = CGImageSourceCreateWithURL(image as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let md = CGImageSourceCopyMetadataAtIndex(src, 0, nil) else { return (nil, nil) }
+              let md = CGImageSourceCopyMetadataAtIndex(src, 0, nil) else { return nil }
         func value(_ path: String) -> String? { CGImageMetadataCopyStringValueWithPath(md, nil, path as CFString) as String? }
         let n = value("xmp:Rating").flatMap { v in Int(v) ?? Double(v).map { Int($0) } }
         return (n == 0 ? nil : n, value("xmp:Label"))

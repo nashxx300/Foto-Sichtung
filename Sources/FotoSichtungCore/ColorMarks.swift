@@ -2,8 +2,8 @@ import Foundation
 
 /// Grüne Markierung eines Sets, getrennt nach der Quelle, aus der sie stammt. Die App liest sie nur.
 /// `true` = grün, `false` = ausdrücklich keine oder eine andere Farbe, nil = keine Aussage.
-public struct ColorMarks: Hashable, Sendable {
-    public struct Aussage: Hashable, Sendable {
+public struct ColorMarks: Hashable, Sendable, Codable {
+    public struct Aussage: Hashable, Sendable, Codable {
         public let quelle: String
         public let gruen: Bool
     }

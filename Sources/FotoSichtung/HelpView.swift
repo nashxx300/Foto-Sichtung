@@ -112,7 +112,7 @@ struct HelpView: View {
             HelpText("Alles davon steht auch im Menü „Foto“. Du kannst auch direkt auf die Sterne unter einem Foto klicken. Fotos mit 1 Stern werden im Raster abgedunkelt und rot markiert.")
             HelpNote("Faustregel: 1★ = weg, 2★ = geht so, 3★ = gut, 4★ = sehr gut, 5★ = Lieblingsfoto.", icon: "lightbulb", tint: .yellow)
         case .filter:
-            HelpText("Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf.")
+            HelpText("Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Dann gelten die Zahlen nur für ihn, bis du auf „Alle Ordner zeigen“ klickst. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf.")
             HelpText("**Ordner abwählen:** Nimm links das Häkchen vor einem Unterordner weg, dann lässt die App ihn überall aus: bei den Zahlen, doppelten Fotos, Serien, beim Aussortieren und Löschen. An den Dateien ändert sich nichts. Das Häkchen bei „Alle Ordner“ wählt alle auf einmal ab oder wieder an, und ein Rechtsklick auf einen Ordner bietet „Nur diesen Ordner mitnehmen“. Die App merkt sich die Auswahl für diesen Ordner.")
             HelpText("Feiner eingrenzen geht mit dem Filter-Knopf oben (Trichter-Symbol, gefüllt solange ein Filter wirkt):")
             HelpBullets([
@@ -231,6 +231,8 @@ struct HelpView: View {
                     "Apple Fotos verwaltet seine Bilder in einer eigenen Mediathek. Foto-Sichtung fasst sie bewusst nicht an. Bitte dort aufräumen: In der Seitenleiste der Fotos-App gibt es „Duplikate“ und „Videos“.")
             HelpFAQ("Es steht „Laufwerk nicht verbunden“.",
                     "Das Netzlaufwerk (NAS) ist gerade nicht verbunden. Im Finder unter „Netzwerk“ verbinden oder einen Ordner auf dem Mac wählen.")
+            HelpFAQ("Kann ich Fotos ansehen, wenn die Platte nicht angesteckt ist?",
+                    "Ja. Öffne den Ordner einmal mit Laufwerk und klicke links unter dem Ordnernamen auf „Offline verfügbar machen …“. Danach steht er links unter „Offline verfügbar“. Ohne Laufwerk kannst du ansehen, bewerten und aussortieren, zum Beispiel im Flugzeug. Steckt das Laufwerk wieder, lies den Ordner neu ein: Dann fragt die App, ob sie deine Markierungen übernehmen soll. Löschen geht nur mit Laufwerk.")
             HelpFAQ("Meine Sterne sind in Apple Fotos nicht zu sehen.",
                     "Apple Fotos liest die Begleitdateien nicht. Die Sterne sieht man in Foto-Sichtung und in den meisten Fotoprogrammen, die XMP-Dateien lesen.")
             HelpFAQ("Neben meinen Fotos liegen plötzlich .xmp-Dateien.",

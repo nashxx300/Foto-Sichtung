@@ -16,6 +16,8 @@ struct PhotoGrid: View {
                 Group {
                     if lib.viewMode == .pairs && !lib.visibleComparisonGroups.isEmpty {
                         DuplicatePairsList { focused = true }
+                    } else if lib.viewMode == .pairs && lib.copiesPending {
+                        SearchingCopiesView()
                     } else if lib.viewMode == .pairs && lib.visibleComparisonGroups.isEmpty {
                         ContentUnavailableView {
                             Label("Keine doppelten Fotos", systemImage: "square.split.2x1")
@@ -209,7 +211,7 @@ struct PhotoGrid: View {
                 .help("Vollständigen Dateipfad kopieren")
 
                 Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([s.primary])
+                    lib.withFiles { NSWorkspace.shared.activateFileViewerSelecting([s.primary]) }
                 } label: {
                     Label("Im Finder", systemImage: "folder")
                 }
@@ -276,7 +278,7 @@ struct PhotoGrid: View {
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.reject)
                 .controlSize(.regular)
-                .disabled(lib.isBusy)
+                .disabled(lib.isBusy || lib.isOffline)
                 .fixedSize()
                 .layoutPriority(2)
                 .help("Zeigt zuerst, was gelöscht wird. Gilt für alle aussortierten Fotos (1★) in dieser Ansicht.")
@@ -426,10 +428,10 @@ struct PhotoCell: View {
             }
             Divider()
             Button("Im Finder zeigen") {
-                NSWorkspace.shared.activateFileViewerSelecting([set.primary])
+                lib.withFiles { NSWorkspace.shared.activateFileViewerSelecting([set.primary]) }
             }
             Button("Öffnen") {
-                NSWorkspace.shared.open(set.primary)
+                lib.withFiles { NSWorkspace.shared.open(set.primary) }
             }
             if let videoURL = (set.isVideo ? set.primary : set.companionVideo) {
                 Button("Video abspielen (P)") {
@@ -439,7 +441,7 @@ struct PhotoCell: View {
                     lib.playing = true
                 }
                 Button("Video in QuickTime öffnen") {
-                    NSWorkspace.shared.open(videoURL)
+                    lib.withFiles { NSWorkspace.shared.open(videoURL) }
                 }
             }
             Divider()
@@ -737,6 +739,7 @@ struct DuplicateCard: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .fixedSize()
+                    .disabled(lib.isOffline)
                     .help("Dieses Foto zum Original machen. Das bisherige Original gilt dann als Kopie.")
                 }
             }

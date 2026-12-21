@@ -46,7 +46,7 @@ final class SeriesModel {
     /// Angesehen und behalten - damit eine Serie nach dem Neustart nicht wieder als offen gilt
     private var decided = SeriesModel.loadDecided()
 
-    @ObservationIgnored private var entries: [String: BurstSeries.Entry] = [:]
+    @ObservationIgnored private(set) var entries: [String: BurstSeries.Entry] = [:]
     @ObservationIgnored private var sets: [PhotoSet] = []
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -74,11 +74,16 @@ final class SeriesModel {
 
     /// Vor dem Öffnen: ist links ein Ordner einer Session gewählt, nur deren Serien zeigen
     func preselect(folder: URL?) {
-        guard let path = folder?.standardizedFileURL.path else { sessionID = nil; return }
-        sessionID = sessions.first { session in
+        sessionID = folder.flatMap { session(containing: $0) }?.id
+    }
+
+    /// Session, in der dieser Ordner liegt
+    func session(containing folder: URL) -> Session? {
+        let path = folder.standardizedFileURL.path
+        return sessions.first { session in
             let own = URL(fileURLWithPath: session.id).standardizedFileURL.path
             return path == own || path.hasPrefix(own + "/")
-        }?.id
+        }
     }
 
     var current: BurstSeries? { openID.flatMap { id in series.first { $0.id == id } } }
@@ -115,12 +120,25 @@ final class SeriesModel {
                 guard generation == mine else { return }
                 searched = true
                 progress = nil
+                lib.saveOfflineList()
             } catch {
                 guard generation == mine else { return }
                 progress = nil
                 if !(error is CancellationError) { problem = error.localizedDescription }
             }
         }
+    }
+
+    /// Ohne Laufwerk: gruppieren, was die gespeicherte Liste an Aufnahmedaten kennt. Gelesen wird nichts.
+    func showStored(_ stored: [String: BurstSeries.Entry], lib: Library) {
+        cancel()
+        problem = nil
+        sets = lib.sets
+        entries = stored
+        rootPath = lib.root?.path ?? "/"
+        searched = !stored.isEmpty
+        let mine = generation
+        Task { await group(mine) }
     }
 
     func cancel() {
@@ -273,7 +291,8 @@ final class SeriesModel {
 
     /// Markierte behalten, alle anderen dieser Serie aussortieren
     func rejectRest(lib: Library) async {
-        guard !working, let s = current, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning else { return }
+        guard !working, let s = current, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning, !lib.contentPending else { return }
+        guard !lib.isOffline || lib.canMark else { notice = lib.offlineHint; return }
         guard lock(s) == nil else { notice = String(localized: "Gesperrt: Das ist vielleicht ein Stapel. Mit „Kein Stapel“ gibst du die Serie frei."); return }
         let keep = kept(s, lib: lib)
         guard !keep.isEmpty else { notice = String(localized: "Markiere zuerst mit V, was bleiben soll."); return }
@@ -284,11 +303,14 @@ final class SeriesModel {
         await lib.ratingsWritten()
         let staying = s.shots.filter { keep.contains($0.id) }.flatMap(\.ids).compactMap(lib.loaded)
         let going = s.shots.filter { !keep.contains($0.id) }.flatMap(\.ids).compactMap(lib.loaded)
+        // Ohne Laufwerk nur vormerken: Vor dem Übertragen werden Sterne und Dateien geprüft
+        let offline = lib.isOffline
         let (safe, starred) = await Task.detached { () -> (Bool, Set<String>) in
-            (staying.contains { FileManager.default.fileExists(atPath: $0.primary.path) },
+            if offline { return (!staying.isEmpty, []) }
+            return (staying.contains { FileManager.default.fileExists(atPath: $0.primary.path) },
              Set(going.filter { (FolderComparison.withFreshRating($0).rating ?? 0) > max($0.rating ?? 0, 1) }.map(\.id)))
         }.value
-        guard lib.seriesOpen, openID == s.id, !lib.isScanning else { return }
+        guard lib.seriesOpen, openID == s.id, !lib.isScanning, !lib.contentPending else { return }
         guard safe else { notice = String(localized: "Nichts aussortiert: Die Fotos, die bleiben sollen, sind nicht mehr da. Bitte neu einlesen."); return }
         let rejected = going.filter { !starred.contains($0.id) && !Self.isRejected($0) }
         lib.grouped(String(localized: "Serie aussortiert")) {
@@ -306,6 +328,7 @@ final class SeriesModel {
     /// Stapel oder Serie, aus der nichts weg soll
     func keepAll(lib: Library) {
         guard !working, let s = current, lib.sessionCopy == nil else { return }
+        guard !lib.isOffline || lib.canMark else { notice = lib.offlineHint; return }
         remember(survivors(s, lib: lib).flatMap(\.ids))
         marks[s.id] = nil
         last = nil
@@ -379,14 +402,23 @@ extension Library {
         }
     }
 
+    /// Offene Serien zum gewählten Ordner, wie `openSeriesView` sie zeigt; nil = dort gibt es keine
+    var openSeriesInFolder: Int? {
+        guard let folder = countedFolder else { return openSeries.series }
+        guard let session = series.session(containing: folder) else { return nil }
+        return cached("seriesFolder-\(session.id)", contentVersion + ratingVersion + series.version) {
+            session.series.filter { !series.isDone($0, lib: self) }.count
+        }
+    }
+
     func searchSeries() {
-        guard !isScanning, !rootIsGreenSelection, sessionCopy == nil else { return }
+        guard !isScanning, !rootIsGreenSelection, sessionCopy == nil, !refusesOffline(), !refusesUnread() else { return }
         series.requested = true
         series.start(lib: self)
     }
 
     func openSeriesView() {
-        guard series.searched, folderCompare == nil, !qualityOpen, sessionCopy == nil, !isBusy else { return }
+        guard series.searched, folderCompare == nil, !qualityOpen, sessionCopy == nil, !isBusy, !refusesUnread() else { return }
         loupeOpen = false
         comparisonID = nil
         deleteSummary = nil

@@ -55,7 +55,7 @@ extension Library {
     /// Fotoprogramme oder ein anderer Mac können sie seit dem Einlesen geändert haben.
     /// `onlyRejected`: gelöscht wird nur, was dann noch 1★ hat; sonst hat der Nutzer die Fotos selbst ausgewählt.
     func prepareDelete(_ candidates: [PhotoSet], target: DeleteTarget, onlyRejected: Bool, folder: URL? = nil) async {
-        guard sessionCopy == nil, !isBusy, deletePlan == nil, !candidates.isEmpty else { return }
+        guard sessionCopy == nil, !isBusy, deletePlan == nil, !candidates.isEmpty, !refusesOffline(), !refusesUnread(candidates.map(\.id)) else { return }
         isBusy = true
         defer {
             isBusy = false
@@ -64,7 +64,7 @@ extension Library {
         let startRoot = root
         await ratingsWritten()
         let onDisk = await Task.detached(priority: .userInitiated) { Metadata.currentRatings(of: candidates) }.value
-        guard root == startRoot, sessionCopy == nil else { return }
+        guard root == startRoot, sessionCopy == nil, !isOffline else { return }
         var wanted: [PhotoSet] = []
         var spared: [PhotoSet] = []
         for c in candidates {
@@ -83,16 +83,20 @@ extension Library {
         guard !wanted.isEmpty else { return }
         let sets = wanted
         let links = knownLinks()
+        // Suche nach Kopien noch nicht fertig: für diese Fotos jetzt nachholen, sonst fehlte die Warnung vor dem letzten Exemplar
+        let all = copiesPending ? self.sets + excludedSets : []
         var plan = await Task.detached(priority: .userInitiated) { () -> DeletePlan in
             // Ganzer Ordner: Die Gegenstücke sind gerade nachgewiesen, `LastCopy` kennt sie aber nicht alle
             if let folder { return Deleter.plan(folder: folder, sets: sets) }
             var plan = Deleter.plan(sets, target: target)
             let names = Dictionary(plan.sets.map { (Proposals.key($0.primary.path), $0.displayName) }, uniquingKeysWith: { first, _ in first })
-            plan.lastCopies = LastCopy.lost(deleting: Set(names.keys), links: links) { FileManager.default.fileExists(atPath: $0) }
+            let more = all.isEmpty ? [] : DuplicateDetector.findCopies(in: DuplicateDetector.relatives(of: sets, in: all))
+                .map { (Proposals.key($0.original.primary.path), Proposals.key($0.duplicate.primary.path)) }
+            plan.lastCopies = LastCopy.lost(deleting: Set(names.keys), links: links + more) { FileManager.default.fileExists(atPath: $0) }
                 .map { $0.compactMap { names[$0] } }
             return plan
         }.value
-        guard root == startRoot, sessionCopy == nil else { return }
+        guard root == startRoot, sessionCopy == nil, !isOffline else { return }
         // Im Session-Trash bleibt alles auf der Platte
         if target == .sessionTrash { plan.lastCopies = [] }
         deletePlan = plan
@@ -150,7 +154,7 @@ extension Library {
             baseIDs.subtract(removed)
             updateTypeCounts()
             // Paare und Vorschläge der gelöschten Dateien entfernen, sonst stehen sie weiter in „Nebeneinander“
-            deletedKeys.formUnion(result.done.map { Proposals.key($0.primary.path) })
+            deletedKeys.formUnion(result.done.map { resolvedKey($0.primary.path) })
             mapProposals()
             applyFilters()
             if (onlyDuplicates || onlyProposals) && (visible.isEmpty || proposals.isEmpty) {
@@ -159,6 +163,7 @@ extension Library {
                 page = .overview
             }
             catchUpRescan()
+            saveOfflineList()
             quality?.sync(with: sets)
             series.sync(with: self)
             lastDeleted = removed

@@ -47,7 +47,7 @@ struct OverviewView: View {
                 if let text = lib.excludedText { Label(text, systemImage: "folder.badge.minus").font(.callout).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 0)
-            if let disk { DiskBar(disk: disk).frame(width: 300) }
+            if let disk, !lib.isOffline { DiskBar(disk: disk).frame(width: 300) }
         }
 
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: Theme.s4)], spacing: Theme.s4) {
@@ -65,17 +65,18 @@ struct OverviewView: View {
             screenshotTile(o)
             SpaceTile(title: String(localized: "Aussortiert"), systemImage: "trash.fill", tint: Theme.reject, total: o.rejected, unit: (String(localized: "1 Foto oder Video"), { String(localized: "\($0) Fotos und Videos") }),
                       detail: String(localized: "Schon aussortiert, aber noch nicht gelöscht."),
-                      empty: String(localized: "Noch nichts aussortiert."), button: String(localized: "Ansehen und löschen")) { lib.show(.rejected) }
+                      empty: String(localized: "Noch nichts aussortiert."), button: lib.isOffline ? String(localized: "Ansehen") : String(localized: "Ansehen und löschen"), progress: lib.contentText) { lib.show(.rejected) }
         }
 
         VStack(alignment: .leading, spacing: Theme.s2) {
-            if !lib.rootIsLocal, !lib.isScanning, lib.renamedSearch == .waiting {
+            if !lib.rootIsLocal, !lib.isScanning, !lib.contentPending, lib.copySearch == nil, lib.renamedSearch == .waiting {
                 HStack {
                     HintRow(systemImage: "doc.on.doc", tint: Theme.proposal,
                             text: String(localized: "Kopien mit ganz anderem Namen sind hier noch nicht gesucht. Auf dem Netzlaufwerk dauert das länger."))
                     Button("Danach suchen") { lib.searchRenamedCopies() }.disabled(lib.isBusy)
                 }
             }
+            if lib.isOffline { HintRow(systemImage: lib.offlineSymbol, tint: .orange, text: lib.offlineHint) }
             if let cloud = lib.rootCloud {
                 HintRow(systemImage: "icloud", tint: .orange,
                         text: String(localized: "Dieser Ordner liegt in \(cloud.name). Was du hier löschst, verschwindet auf allen deinen Geräten."))
@@ -92,6 +93,11 @@ struct OverviewView: View {
         HStack(spacing: Theme.s3) {
             Button { lib.show(.everything) } label: { Label("Alle Fotos ansehen", systemImage: "square.grid.3x3") }
             Button { lib.openFolderCompare() } label: { Label("Zwei Ordner vergleichen …", systemImage: "arrow.left.arrow.right.square") }
+                .disabled(lib.isOffline)
+            if lib.offersOffline {
+                Button { lib.offlineSheet = true } label: { Label("Offline verfügbar machen …", systemImage: "arrow.down.circle") }
+                    .help("Danach kannst du die Fotos auch ohne das Laufwerk ansehen.")
+            }
         }
         .controlSize(.large)
 
@@ -100,9 +106,14 @@ struct OverviewView: View {
     }
 
     private var renamedProgress: String? {
+        if let c = lib.copySearch {
+            return c.total == 0 ? String(localized: "Suche doppelte Fotos …") : String(localized: "Suche doppelte Fotos … \(c.done) von \(c.total)")
+        }
         guard case let .running(done, total) = lib.renamedSearch else { return nil }
         return total == 0 ? String(localized: "Suche auch anders benannte …") : String(localized: "Suche auch anders benannte … \(done) von \(total)")
     }
+
+    private var needsDrive: String { String(localized: "Diese Suche braucht das Laufwerk.") }
 
     @ViewBuilder private var seriesTile: some View {
         let m = lib.series
@@ -111,10 +122,10 @@ struct OverviewView: View {
         SpaceTile(title: String(localized: "Serienaufnahmen"), systemImage: "square.stack.3d.down.right.fill", tint: Theme.series,
                   total: StorageTotal(count: open.series, bytes: open.bytes), unit: (String(localized: "1 Serie · \(open.photos) Fotos"), { String(localized: "\($0) Serien · \(open.photos) Fotos") }),
                   detail: String(localized: "Viele ähnliche Fotos kurz hintereinander. Such dir die besten aus. Die Größe gilt für alle zusammen."),
-                  empty: m.problem ?? (waiting ? (lib.rootIsLocal ? String(localized: "Noch nicht gesucht.") : String(localized: "Auf dem Netzlaufwerk dauert die Suche länger."))
+                  empty: m.problem ?? (waiting && lib.isOffline ? needsDrive : waiting ? (lib.rootIsLocal ? String(localized: "Noch nicht gesucht.") : String(localized: "Auf dem Netzlaufwerk dauert die Suche länger."))
                                        : m.series.isEmpty ? String(localized: "Keine Serien gefunden.") : String(localized: "Alle Serien durchgesehen.")),
                   button: waiting ? String(localized: "Suchen") : String(localized: "Ansehen"),
-                  enabledWhenEmpty: !lib.isScanning && !lib.isBusy && (waiting || m.searched),
+                  enabledWhenEmpty: !lib.isScanning && !lib.isBusy && (waiting ? !lib.isOffline : m.searched),
                   progress: m.progress.map { $0.total == 0 ? String(localized: "Suche …") : String(localized: "Suche … \($0.done) von \($0.total)") }) {
             if waiting { lib.searchSeries() } else { lib.openSeriesView() }
         }
@@ -127,17 +138,17 @@ struct OverviewView: View {
         SpaceTile(title: String(localized: "Gleiches Foto, andere Qualität"), systemImage: "photo.on.rectangle", tint: Theme.original,
                   total: m?.open ?? StorageTotal(), unit: (String(localized: "1 überzählige Fassung"), { String(localized: "\($0) überzählige Fassungen") }),
                   detail: String(localized: "Verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp. Das beste bleibt."),
-                  empty: m?.problem ?? (m?.result == nil ? (lib.rootIsLocal ? String(localized: "Noch nicht gesucht.") : String(localized: "Noch nicht gesucht. Auf dem Netzlaufwerk dauert es lange."))
+                  empty: m?.problem ?? (lib.isOffline ? needsDrive : m?.result == nil ? (lib.rootIsLocal ? String(localized: "Noch nicht gesucht.") : String(localized: "Noch nicht gesucht. Auf dem Netzlaufwerk dauert es lange."))
                                         : hasGroups ? String(localized: "Nichts mehr offen.") : String(localized: "Nichts gefunden.")),
                   button: progress != nil ? String(localized: "Abbrechen") : hasGroups ? String(localized: "Prüfen") : m?.result == nil ? String(localized: "Suchen") : String(localized: "Neu suchen"),
-                  enabledWhenEmpty: !lib.isScanning && !lib.isBusy,
+                  enabledWhenEmpty: !lib.isScanning && !lib.isBusy && !lib.isOffline,
                   progress: progress.map { String(localized: "Vergleiche … \($0.done) von \($0.total)") }) {
             if progress != nil { m?.cancel() } else if hasGroups { lib.openQuality() } else { lib.searchQuality() }
         }
     }
 
     @ViewBuilder private func screenshotTile(_ o: SpaceOverview) -> some View {
-        let waiting = !lib.rootIsLocal && !lib.screenshotsRequested && o.screenshots.count == 0
+        let waiting = !lib.isOffline && !lib.rootIsLocal && !lib.screenshotsRequested && o.screenshots.count == 0
         SpaceTile(title: String(localized: "Bildschirmfotos"), systemImage: "camera.viewfinder", tint: .teal, total: o.screenshots,
                   unit: (String(localized: "1 Bildschirmfoto"), { String(localized: "\($0) Bildschirmfotos") }),
                   detail: String(localized: "Oft nur kurz gebraucht und dann vergessen."),
@@ -222,6 +233,7 @@ struct VideoStage: View {
     /// Standbild, solange nicht abgespielt wird
     let poster: URL
     @Binding var playing: Bool
+    @Environment(Library.self) private var lib
     @State private var player: AVPlayer?
     @State private var unsupported = false
 
@@ -231,7 +243,9 @@ struct VideoStage: View {
                 PlayerView(player: player)
             } else {
                 ThumbnailView(url: poster, size: Thumbnails.loupeSize)
-                if unsupported {
+                if lib.isOffline {
+                    Label("Zum Abspielen braucht es das Laufwerk.", systemImage: "externaldrive").padding(Theme.s3).hudStyle()
+                } else if unsupported {
                     VStack(spacing: Theme.s2) {
                         Text("Dieses Videoformat kann die App nicht abspielen.")
                         Button("Mit anderem Programm öffnen") { NSWorkspace.shared.open(url) }
@@ -253,6 +267,7 @@ struct VideoStage: View {
     }
 
     private func start() {
+        guard !lib.isOffline else { playing = false; return }
         guard player == nil else { return }
         Task {
             let asset = AVURLAsset(url: url)

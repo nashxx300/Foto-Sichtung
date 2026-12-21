@@ -14,7 +14,7 @@ QUELLEN = os.path.join(HIER, "..", "Sources")
 
 # Deutsch, aber keine Oberfläche: Dateiformat der Vorschläge, Ordnernamen, Metadaten-Werte
 ERLAUBT = {"Duplikat", "Duplikat von ", "Version von ", "Kopie von", "Zeitstempel-Kopie", "Exaktes Duplikat", "grün",
-           "Bilder", "Archiv", "Session wird kopiert", "von", " von  (%.1f MB)", "%@ von %@ (%.1f MB)"}
+           "Bilder", "Archiv", "Foto-Sichtung Offline", "Session wird kopiert", "von", " von  (%.1f MB)", "%@ von %@ (%.1f MB)"}
 DEUTSCH = re.compile(r"[äöüÄÖÜß„“]|\b(der|die|das|den|dem|ein|eine|einen|und|oder|nicht|kein|keine|ist|sind|mit|von|vom|zum|zur|"
                      r"auf|aus|bei|noch|nur|schon|wird|werden|wurde|Datei|Dateien|Ordner|Foto|Fotos|Kopie|Kopien|Bild|Abbrechen|"
                      r"Behalten|Aussortiert|Aussortieren|Fertig|Suche|Suchen)\b|^[a-zäöü]+(bewertet|lehnt|ledigt|steigend)$")
