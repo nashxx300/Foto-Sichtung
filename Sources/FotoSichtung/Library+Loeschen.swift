@@ -51,10 +51,22 @@ extension Library {
         Task { await prepareDelete(candidates, target: target, onlyRejected: !selectionOnly) }
     }
 
+    /// Was „Alle löschen“ in den Papierkörben der Sessions erfasst: alles in der Ansicht, außer was man wohl behalten will
+    var trashToDelete: [PhotoSet] {
+        guard trashOnly else { return [] }
+        return cached("trashToDelete", contentVersion + ratingVersion) { visible.filter { !SessionTrash.keeps($0) } }
+    }
+
+    func prepareDeleteSessionTrash() {
+        let candidates = trashToDelete
+        Task { await prepareDelete(candidates, target: .systemTrash, onlyRejected: false, sparesKept: true) }
+    }
+
     /// Vor dem Löschdialog: offene Bewertungen fertig schreiben und die Sterne frisch von der Platte lesen - andere
     /// Fotoprogramme oder ein anderer Mac können sie seit dem Einlesen geändert haben.
     /// `onlyRejected`: gelöscht wird nur, was dann noch 1★ hat; sonst hat der Nutzer die Fotos selbst ausgewählt.
-    func prepareDelete(_ candidates: [PhotoSet], target: DeleteTarget, onlyRejected: Bool, folder: URL? = nil) async {
+    /// `sparesKept`: Was inzwischen Sterne bekommen hat, bleibt liegen (`SessionTrash.keeps`).
+    func prepareDelete(_ candidates: [PhotoSet], target: DeleteTarget, onlyRejected: Bool, folder: URL? = nil, sparesKept: Bool = false) async {
         guard sessionCopy == nil, !isBusy, deletePlan == nil, !candidates.isEmpty, !refusesOffline(), !refusesUnread(candidates.map(\.id)) else { return }
         isBusy = true
         defer {
@@ -75,7 +87,7 @@ extension Library {
                 s.rating = now
                 update(s.id) { $0.rating = now }
             }
-            if onlyRejected, now != 1 { spared.append(s) } else { wanted.append(s) }
+            if (onlyRejected && now != 1) || (sparesKept && SessionTrash.keeps(s)) { spared.append(s) } else { wanted.append(s) }
         }
         if !spared.isEmpty {
             notice = String(localized: "\(MediaCount.text(spared)) nicht mehr aussortiert: Die Bewertung wurde in einem anderen Programm geändert.")
@@ -161,6 +173,10 @@ extension Library {
                 // Alles erledigt: zurück zur Startseite statt einer leeren Ansicht
                 resetFilters()
                 page = .overview
+            }
+            if trashOnly, visible.isEmpty {
+                // Dieser Papierkorb ist leer: die übrigen zeigen, sonst zurück zur Startseite
+                if sessionTrashes.isEmpty { page = .overview } else { showSessionTrash(nil) }
             }
             catchUpRescan()
             saveOfflineList()

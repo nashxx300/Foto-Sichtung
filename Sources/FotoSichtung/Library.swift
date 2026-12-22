@@ -36,7 +36,15 @@ struct UndoStep {
     var entries: [[String: Any]] = []
     /// Neue Bewertung je Set-id (die letzte zählt) - für „Wiederholen“
     var news: [String: Int] = [:]
+    /// Bewusst alle Exemplare aussortiert: „Wiederholen“ verlangt dann kein bleibendes Original
+    var allCopiesGone = false
     var isEmpty: Bool { ratings.isEmpty && proposals.isEmpty && entries.isEmpty }
+}
+
+/// Rückfrage, bevor mit der Kopie auch das letzte Exemplar aussortiert wird (das Original ist es schon)
+struct LastCopyQuestion {
+    let name: String
+    let reject: @MainActor () -> Void
 }
 
 /// Hinweis nach dem Löschen - bleibt stehen, bis man ihn schließt
@@ -168,12 +176,13 @@ final class Library {
     }
     /// Vorschläge, die beim letzten Laden wegen unzulässiger Pfade ignoriert wurden
     var rejectedProposalsCount = 0
-    /// Beim Einlesen gefundene Kopien (im Hintergrund, weil dafür Dateien gelesen werden)
+    /// Gefundene Kopien - gesucht wird erst nach dem Einlesen, im Hintergrund (`copiesPending`)
     var foundCopies: [DuplicateDetector.DuplicateMatch] = []
     /// Suche nach Kopien mit ganz anderem Namen: läuft nach dem Einlesen von selbst, auf Netzlaufwerken erst auf Wunsch
     enum RenamedSearch: Equatable { case waiting, running(done: Int, total: Int), finished }
     var renamedSearch = RenamedSearch.waiting
-    /// Netzlaufwerk: Kopien mit ähnlichem Namen werden erst gesucht, wenn die Fotos schon zu sehen sind; nil = fertig
+    /// Netzlaufwerk: Suche nach Kopien mit ähnlichem Namen. (0, 0) = kommt gleich, auch auf dem Mac (`expectCopies`); nil = fertig
+    /// oder von `renamedSearch` abgelöst
     var copySearch: (done: Int, total: Int)?
     /// Netzlaufwerk: Sterne, Farben und Videolängen werden noch gelesen (`Library+Nachlesen`); nil = fertig
     var contentProgress: (done: Int, total: Int)?
@@ -195,6 +204,7 @@ final class Library {
     @ObservationIgnored var deletedKeys: Set<String> = []
     /// Rückfrage vor "Alle Vorschläge in Ansicht übernehmen"
     var confirmAcceptAll = false
+    var lastCopyQuestion: LastCopyQuestion?
     var proposalsByPath: [String: Proposal] = [:]
     /// Vorschläge zugeordnet zur Set-id im geöffneten Ordner
     var proposals: [String: Proposal] = [:] { didSet { contentVersion += 1 } }
@@ -226,6 +236,8 @@ final class Library {
         public let url: URL
         public let displayName: String
         public let count: Int
+        /// Belegter Speicher der Fotos samt Begleitdateien
+        public let bytes: Int64
         public let duplicateCount: Int
         /// Jedes Foto darin ist eine Kopie, deren Original in einem anderen Ordner liegt: die Originale, sonst leer.
         /// Nur ein Hinweis - vor dem Löschen vergleicht `openFolderCompare(removing:)` den Inhalt.
@@ -254,6 +266,9 @@ final class Library {
         /// Alle bzw. mitgenommene Fotos darin samt Unterordnern
         var total: [String: Int]
         var included: [String: Int]
+        /// Belegter Speicher aller bzw. der mitgenommenen Fotos darin samt Unterordnern
+        var totalBytes: [String: Int64]
+        var includedBytes: [String: Int64]
         /// Kleine Ordner sind ganz aufgeklappt, große Archive zeigen zuerst nur die Sessions
         var startsOpen: Bool
     }
@@ -262,19 +277,12 @@ final class Library {
         cached("tree", contentVersion) {
             let folders = scannedFolders
             let tree = FolderTree(root: root?.standardizedFileURL.path ?? "/", counts: Dictionary(folders.map { ($0.id, $0.count) }, uniquingKeysWith: +))
-            var copies: [String: Int] = [:], total: [String: Int] = [:], included: [String: Int] = [:]
-            for f in folders {
-                let on = folderChoice.includes(f.id)
-                var path = f.id
-                while path != "/", !path.isEmpty {
-                    if f.duplicateCount > 0 { copies[path, default: 0] += f.duplicateCount }
-                    total[path, default: 0] += f.count
-                    if on { included[path, default: 0] += f.count }
-                    path = (path as NSString).deletingLastPathComponent
-                }
-            }
-            return FolderList(tree: tree, byPath: Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), copies: copies,
-                              total: total, included: included,
+            let on = folders.filter { folderChoice.includes($0.id) }
+            return FolderList(tree: tree, byPath: Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }),
+                              copies: FolderTree.withParents(folders.filter { $0.duplicateCount > 0 }.map { ($0.id, $0.duplicateCount) }),
+                              total: FolderTree.withParents(folders.map { ($0.id, $0.count) }), included: FolderTree.withParents(on.map { ($0.id, $0.count) }),
+                              totalBytes: FolderTree.withParents(folders.map { ($0.id, $0.bytes) }),
+                              includedBytes: FolderTree.withParents(on.map { ($0.id, $0.bytes) }),
                               startsOpen: tree.size <= 25)
         }
     }
@@ -300,12 +308,12 @@ final class Library {
     func countFolders() -> [ScannedFolder] {
         guard let root else { return [] }
         let rootStd = root.standardizedFileURL.path
-        var countsByDir: [URL: Int] = [:]
+        var countsByDir: [URL: StorageTotal] = [:]
         var dupCountsByDir: [URL: Int] = [:]
         var originalsByDir: [URL: [URL]] = [:]
 
         for s in sets {
-            countsByDir[s.dir, default: 0] += 1
+            countsByDir[s.dir, default: .init()].add(s)
             // Nur die Kopien zählen - die Originale bleiben ja
             if proposals[s.id]?.kind == .duplicate {
                 dupCountsByDir[s.dir, default: 0] += 1
@@ -315,7 +323,7 @@ final class Library {
                 }
             }
         }
-        for s in excludedSets { countsByDir[s.dir, default: 0] += 1 }
+        for s in excludedSets { countsByDir[s.dir, default: .init()].add(s) }
 
         let sortedDirs = countsByDir.keys.sorted { a, b in
             let pa = a.standardizedFileURL.path
@@ -338,9 +346,10 @@ final class Library {
             return ScannedFolder(
                 url: dir,
                 displayName: name,
-                count: countsByDir[dir] ?? 0,
+                count: countsByDir[dir]?.count ?? 0,
+                bytes: countsByDir[dir]?.bytes ?? 0,
                 duplicateCount: dupCountsByDir[dir] ?? 0,
-                originals: dirStd != rootStd && originalsByDir[dir]?.count == countsByDir[dir] ? originalsByDir[dir] ?? [] : []
+                originals: dirStd != rootStd && originalsByDir[dir]?.count == countsByDir[dir]?.count ? originalsByDir[dir] ?? [] : []
             )
         }
     }
@@ -355,6 +364,10 @@ final class Library {
             applyFilters()
         }
     }
+    /// Nur Fotos aus den Papierkörben der Sessions (`SessionTrash`)
+    var trashOnly = false { didSet { applyFilters() } }
+    /// Papierkörbe im geöffneten Ordner, in denen noch Fotos liegen
+    var sessionTrashes: [SessionTrash] { cached("trashes", contentVersion) { SessionTrash.all(in: sets) } }
     /// Netzlaufwerk: Farben werden gerade nachgelesen
     var isCompletingColors = false
 
@@ -406,8 +419,10 @@ final class Library {
             // Die Übersicht zählt den ganzen Ordner - stehen gebliebene Filter würden etwas anderes behaupten
             let wasSettingUp = settingUp
             settingUp = true
-            resetFilters()
-            restoreSort()
+            filterOnce {
+                resetFilters()
+                restoreSort()
+            }
             settingUp = wasSettingUp
             analyzeScreenshotsIfNeeded()
         }
@@ -419,10 +434,11 @@ final class Library {
     /// Filter werden gerade von der App gesetzt (Einlesen) - dann bleibt die Übersicht offen
     @ObservationIgnored var settingUp = false
     @ObservationIgnored var lastFilter: FilterState?
+    @ObservationIgnored var filterBatch = Batch()
     @ObservationIgnored var sortBeforeTopic: (SortField, Bool)?
 
     struct FilterState: Equatable {
-        /// Nur Vorschläge, nur Kopien, nur Grüne
+        /// Nur Vorschläge, nur Kopien, nur Grüne, nur Papierkörbe
         let flags: [Bool], folder: URL?, name: String, rating: RatingFilter, sizes: [Double?], kind: MediaKindFilter, types: Set<String>
     }
 
@@ -440,7 +456,7 @@ final class Library {
     var playing = false
 
     /// Aufräum-Themen: Kacheln der Startseite und Zeilen der Seitenleiste
-    enum Topic: Hashable { case largeVideos, videos, copies, proposals, screenshots, green, rejected, everything }
+    enum Topic: Hashable { case largeVideos, videos, copies, proposals, screenshots, green, sessionTrash, rejected, everything }
 
     var overview: SpaceOverview {
         // Alle Zähler steigen nur - ihre Summe ist nach jeder Änderung neu
@@ -452,7 +468,26 @@ final class Library {
 
     /// Öffnet die zum Thema passende Ansicht, beim Aufräumen das Größte zuerst. Ein gewählter Unterordner bleibt gewählt -
     /// außer von „Platz schaffen“ aus, denn dort gelten die Zahlen für alle Ordner.
-    func show(_ topic: Topic) {
+    func show(_ topic: Topic) { show { setFilters(for: topic) } pairs: { topic == .copies || topic == .proposals } }
+
+    /// Papierkörbe der Sessions, nil = alle. Ein anderer gewählter Unterordner gilt hier nicht: Man will alle finden.
+    func showSessionTrash(_ folder: URL?) {
+        show {
+            setFilters(for: .sessionTrash)
+            selectedFolderURL = folder
+        } pairs: { false }
+    }
+
+    private func show(_ filters: () -> Void, pairs: () -> Bool) {
+        filterOnce(filters)
+        viewMode = pairs() ? .pairs : .grid
+        showOverview = false
+        cursor = visible.first?.id
+        selection = cursor.map { [$0] } ?? []
+        ensurePairCursor()
+    }
+
+    private func setFilters(for topic: Topic) {
         resetFilters(keepFolder: !showOverview)
         if topic == .everything || topic == .green {
             restoreSort()
@@ -470,14 +505,10 @@ final class Library {
         case .proposals: onlyProposals = true
         case .screenshots: mediaKindFilter = .screenshotsOnly
         case .green: greenOnly = true
+        case .sessionTrash: trashOnly = true
         case .rejected: ratingFilter = .stars(1)
         case .everything: break
         }
-        viewMode = topic == .copies || topic == .proposals ? .pairs : .grid
-        showOverview = false
-        cursor = visible.first?.id
-        selection = cursor.map { [$0] } ?? []
-        ensurePairCursor()
     }
 
     /// Thema, zu dem die Filter gerade genau passen (für die Markierung in der Seitenleiste), nil = eigene Filterung.
@@ -488,6 +519,7 @@ final class Library {
         if onlyDuplicates { found.append(.copies) }
         if onlyProposals { found.append(.proposals) }
         if greenOnly { found.append(.green) }
+        if trashOnly { found.append(.sessionTrash) }
         switch ratingFilter {
         case .all: break
         case .stars(1): found.append(.rejected)
@@ -558,7 +590,9 @@ final class Library {
     var autoAdvance = true
     var selection: Set<String> = []
     var cursor: String? { didSet { if cursor != oldValue { playing = false; readAhead() } } }
-    var loupeOpen = false { didSet { playing = false } }
+    var loupeOpen = false { didSet { playing = false; if loupeOpen != oldValue { preloadLoupe() } } }
+    /// Vorgeladene Bilder der Großansicht, die noch unterwegs sind
+    @ObservationIgnored var loupePreloads: [URL: Task<Void, Never>] = [:]
     /// Zoom der Großansicht (Tasten + und − kommen aus `PhotoGrid`)
     let loupeZoom = ImageZoom()
     /// Geöffnete Vergleichsansicht (id = Schlüssel des Originals), nil = geschlossen

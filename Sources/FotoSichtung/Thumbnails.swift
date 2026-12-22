@@ -94,7 +94,14 @@ final class Thumbnails: @unchecked Sendable {
         }
         let request = QLThumbnailGenerator.Request(
             fileAt: url, size: CGSize(width: size, height: size), scale: 1, representationTypes: .thumbnail)
-        if let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request) {
+        guard !Task.isCancelled else { return nil }
+        // QuickLook merkt von selbst nicht, dass weitergescrollt wurde: Ohne Abbruch wartet das sichtbare Bild hinter allen alten
+        let rep = await withTaskCancellationHandler {
+            try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
+        } onCancel: {
+            QLThumbnailGenerator.shared.cancel(request)
+        }
+        if let rep {
             let img = rep.nsImage
             cache.setObject(img, forKey: key, cost: Int(img.size.width * img.size.height * 4))
             return img
@@ -159,12 +166,17 @@ struct ThumbnailView: View {
             failed = false
             image = Thumbnails.shared.cached(for: url, size: size) ?? Thumbnails.shared.cached(for: url, size: Thumbnails.gridSize)
             if size != Thumbnails.gridSize, image == nil {
-                image = await Thumbnails.shared.image(for: url, size: Thumbnails.gridSize)
+                let small = await Thumbnails.shared.image(for: url, size: Thumbnails.gridSize)
+                // Abgebrochen: Hier kann schon das nächste Foto stehen
+                guard !Task.isCancelled else { return }
+                image = small
             }
             if Int(size) > PreviewStore.large, Thumbnails.shared.cached(for: url, size: size) == nil,
                let good = await Thumbnails.shared.savedImage(for: url, size: size), !Task.isCancelled { image = good }
-            if let big = await Thumbnails.shared.image(for: url, size: size) { image = big }
-            if !Task.isCancelled { failed = image == nil }
+            let big = await Thumbnails.shared.image(for: url, size: size)
+            guard !Task.isCancelled else { return }
+            if let big { image = big }
+            failed = image == nil
         }
     }
 }

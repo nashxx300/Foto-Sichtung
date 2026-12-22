@@ -112,8 +112,9 @@ struct HelpView: View {
             HelpText("Alles davon steht auch im Menü „Foto“. Du kannst auch direkt auf die Sterne unter einem Foto klicken. Fotos mit 1 Stern werden im Raster abgedunkelt und rot markiert.")
             HelpNote("Faustregel: 1★ = weg, 2★ = geht so, 3★ = gut, 4★ = sehr gut, 5★ = Lieblingsfoto.", icon: "lightbulb", tint: .yellow)
         case .filter:
-            HelpText("Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Dann gelten die Zahlen nur für ihn, bis du auf „Alle Ordner zeigen“ klickst. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf.")
+            HelpText("Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Rechts daneben stehen die Anzahl und der Speicher seiner Fotos und Videos. Dann gelten die Zahlen nur für ihn, bis du auf „Alle Ordner zeigen“ klickst. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf.")
             HelpText("**Ordner abwählen:** Nimm links das Häkchen vor einem Unterordner weg, dann lässt die App ihn überall aus: bei den Zahlen, doppelten Fotos, Serien, beim Aussortieren und Löschen. An den Dateien ändert sich nichts. Das Häkchen bei „Alle Ordner“ wählt alle auf einmal ab oder wieder an, und ein Rechtsklick auf einen Ordner bietet „Nur diesen Ordner mitnehmen“. Die App merkt sich die Auswahl für diesen Ordner.")
+            HelpText("**Session-Papierkörbe:** Manche Fotoprogramme verschieben Gelöschtes nur in den Ordner „Trash“ der Session. Dort belegt es weiter Platz. Der Punkt links zeigt alle diese Ordner, die größten zuerst. Gib Fotos, die du behalten willst, 2 oder mehr Sterne, und lösche den Rest unten rechts auf einmal.")
             HelpText("Feiner eingrenzen geht mit dem Filter-Knopf oben (Trichter-Symbol, gefüllt solange ein Filter wirkt):")
             HelpBullets([
                 "**Aufnahmeart:** Alle, nur Fotos, Videos, Live-Fotos oder Screenshots.",
@@ -143,7 +144,7 @@ struct HelpView: View {
             HelpBullets([
                 "**Aussortierte löschen …** (unten rechts) verschiebt alle aussortierten Fotos der Ansicht in den Papierkorb. Von dort kannst du sie zurücklegen, solange du ihn nicht leerst.",
                 "**Platz wird erst frei, wenn du den Papierkorb leerst.**",
-                "Steht im Dialog eine **rote Warnung**, würdest du Original und Kopien zusammen löschen. Brich dann ab und behalte eines davon.",
+                "Steht im Dialog eine **rote Warnung**, würdest du Original und Kopien zusammen löschen. Willst du eines behalten, brich ab.",
                 "**Löschen …** (Rechtsklick auf ein Foto oder ⌘⌫) verschiebt nur die gerade ausgewählten Fotos.",
                 "Zu jedem Foto gehören oft Begleitdateien (gleicher Name, andere Endung). Die App verschiebt sie immer gemeinsam.",
                 "Bei iPhone-Live-Fotos gehören Foto und kurzes Video zusammen und werden zusammen verschoben.",
@@ -172,6 +173,8 @@ struct HelpView: View {
                 "Die **aktive Karte** hat einen kräftigen Rahmen. Nur auf sie wirken 1–5, X, A und V. Wechseln: Klick oder Pfeiltasten (↑ ↓ = Gruppe).",
                 "Das **Original** ist blau markiert und bleibt erhalten.",
                 "**Als Original** macht eine andere Kopie zum Original. Das geht nur, wenn die Kopie alles enthält, zum Beispiel auch das RAW.",
+                "**Welches ist das Original?** Unter den Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der ursprüngliche Dateiname. Mit T wird das gewählte Foto zum Original, danach kannst du die Kopie gleich mit A aussortieren.",
+                "**Beide aussortieren (⇧X)** nimmst du, wenn du das Foto gar nicht mehr brauchst. Vor dem Löschen warnt die App noch einmal, dass kein Exemplar bleibt.",
                 "**Vergleichen (C)** zeigt links das Original und rechts die Kopie des gewählten Fotos, danach die nächsten doppelten Fotos der Ansicht. Oben steht, warum sie verglichen werden und wann sie gefunden wurden. Mit dem Mausrad wird überall gleichzeitig gezoomt, so siehst du kleinste Unterschiede.",
                 "Abweichende Werte (z.B. Größe oder Datum) sind orange hinterlegt.",
             ])
@@ -185,6 +188,7 @@ struct HelpView: View {
             HelpText("Tasten in der großen Vergleichsansicht:")
             HelpKeys([
                 ("A", "Alle Kopien aussortieren, weiter zur nächsten Gruppe"),
+                ("⇧X", "Original und Kopien aussortieren, weiter zur nächsten Gruppe"),
                 ("V", "Alle Kopien behalten, weiter zur nächsten Gruppe"),
                 ("← →", "Nur blättern, nichts entscheiden"),
                 ("T", "Original und Kopie tauschen"),

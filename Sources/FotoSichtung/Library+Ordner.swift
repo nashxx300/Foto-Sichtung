@@ -48,6 +48,7 @@ extension Library {
         onlyProposals = false
         onlyDuplicates = false
         greenOnly = false
+        trashOnly = false
         nameFilter = ""
         ratingFilter = .all
         minMB = nil
@@ -158,7 +159,6 @@ extension Library {
         renamedSearch = .waiting
         scannedDirs = 0
         notice = nil
-        let preferred = preferredOriginals
         let choice = folderChoice
         let wanted = offlineWanted
         offlineWanted = nil
@@ -166,9 +166,10 @@ extension Library {
             // Gleich werden sie von der Platte gelesen
             await marksSaved()
             guard generation == scanGeneration else { return }
-            // Auf dem Netzlaufwerk zuerst nur auflisten, damit die Fotos gleich da sind. Sterne und Kopien kommen danach.
+            // Auf dem Netzlaufwerk zuerst nur auflisten, damit die Fotos gleich da sind. Die Sterne kommen danach, und überall
+            // zuletzt die Kopien: Ihre Suche dauert auch auf einer Platte mit 30.000 Fotos über eine Minute.
             let isLocal = rootIsLocal
-            let (report, split, copies, swapped, offline, stored, external, keys) = await Task.detached(priority: .userInitiated) {
+            let (report, split, offline, stored, external, keys) = await Task.detached(priority: .userInitiated) {
                 // Laufwerk weg: den gespeicherten Stand nehmen. Verschwindet es erst beim Einlesen, ebenso.
                 var stored = StoredFolder(root: root, wanted: wanted)
                 var report = FotoSichtungCore.Scanner.Report()
@@ -185,16 +186,14 @@ extension Library {
                     report.sets = Self.withMarks(stored.content.sets, stored.marks ?? [:], root: root)
                 }
                 let split = choice.split(report.sets)
-                let copies = stored == nil && isLocal ? DuplicateDetector.findCopies(in: split.included) : []
-                return (report, split, copies, DuplicateDetector.prefer(preferred, in: copies),
-                        stored == nil ? OfflineState(root: root, recursive: recursive, report: report) : nil, stored,
+                return (report, split, stored == nil ? OfflineState(root: root, recursive: recursive, report: report) : nil, stored,
                         OfflineStore.isExternal(root), Proposals.keys(of: report.sets))
             }.value
             guard generation == scanGeneration else { return }
             let result = report.sets
             isScanning = false
-            foundCopies = copies
-            copyMatches = swapped
+            foundCopies = []
+            copyMatches = []
             forgetChangedImages(result)
             settingUp = true
             defer { settingUp = false }
@@ -212,8 +211,8 @@ extension Library {
             reindexSets()
             updateTypeCounts()
             // Vor `attachOffline`: Die gespeicherte Liste behält ihre Kopien, bis die neuen gefunden sind
-            if stored == nil, !isLocal {
-                copySearch = (0, 0)
+            if stored == nil {
+                expectCopies()
                 let open = report.sets.reduce(0) { $0 + ($1.isRead ? 0 : 1) }
                 if open > 0 { contentProgress = (0, open) }
             }
@@ -244,7 +243,8 @@ extension Library {
         }
     }
 
-    /// Kopien mit ganz anderem Namen dazusuchen - die Fotos sind währenddessen schon zu sehen
+    /// Alle Kopien suchen, auch mit ganz anderem Namen - die Fotos sind währenddessen schon zu sehen. Auf dem Mac die einzige
+    /// Suche, auf dem Netzlaufwerk nur auf Wunsch.
     func searchRenamedCopies() {
         guard !isScanning, !sets.isEmpty, !refusesOffline(), !refusesUnread() else { return }
         if case .running = renamedSearch { return }
@@ -281,11 +281,24 @@ extension Library {
         }
     }
 
-    /// Netzlaufwerk: Die Suche nach Kopien läuft noch, `foundCopies` ist also vielleicht unvollständig
+    /// Die Suche nach Kopien läuft noch oder kommt gleich, `foundCopies` ist also vielleicht unvollständig
     var copiesPending: Bool {
         if copySearch != nil { return true }
-        if case .running = renamedSearch { return !rootIsLocal }
+        if case .running = renamedSearch { return true }
         return false
+    }
+
+    /// Stand der laufenden Suche nach Kopien; total 0 = noch unbekannt, nil = es läuft keine
+    var copyProgress: (done: Int, total: Int)? {
+        if let copySearch { return copySearch }
+        if case let .running(done, total) = renamedSearch { return (done, total) }
+        return nil
+    }
+
+    /// Gleich wird nach Kopien gesucht: bis dahin nie „keine Kopien“ anzeigen
+    func expectCopies() {
+        // Ohne Fotos sucht auf dem Mac niemand, dann bliebe der Hinweis stehen
+        copySearch = rootIsLocal && sets.isEmpty ? nil : (0, 0)
     }
 
     /// Netzlaufwerk: nur Kopien mit ähnlichem Namen, die Fotos sind währenddessen schon zu sehen

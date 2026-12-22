@@ -106,7 +106,8 @@ struct OverviewView: View {
     }
 
     private var renamedProgress: String? {
-        if let c = lib.copySearch {
+        // Auf dem Mac gibt es nur eine Suche für alle Kopien
+        if let c = lib.rootIsLocal ? lib.copyProgress : lib.copySearch {
             return c.total == 0 ? String(localized: "Suche doppelte Fotos …") : String(localized: "Suche doppelte Fotos … \(c.done) von \(c.total)")
         }
         guard case let .running(done, total) = lib.renamedSearch else { return nil }

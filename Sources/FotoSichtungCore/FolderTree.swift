@@ -52,6 +52,19 @@ public struct FolderTree: Sendable {
         nodes = make(top, prefix)
     }
 
+    /// Werte je Ordner (Pfad), aufsummiert für jeden Ordner darüber
+    public static func withParents<N: AdditiveArithmetic>(_ values: [(path: String, value: N)]) -> [String: N] {
+        var out: [String: N] = [:]
+        for v in values {
+            var path = v.path
+            while path != "/", !path.isEmpty {
+                out[path, default: .zero] += v.value
+                path = (path as NSString).deletingLastPathComponent
+            }
+        }
+        return out
+    }
+
     /// Sichtbare Zeilen; `isOpen` entscheidet, was aufgeklappt ist
     public func rows(isOpen: (Node) -> Bool) -> [Row] {
         var out: [Row] = []

@@ -73,6 +73,8 @@ Applications folder. Your ratings and settings are kept; you may need to allow i
 | **X** or **⌫** | Reject (1 star) |
 | **1–5**, **0** | Give stars, remove rating |
 | **C** | Compare copy and original |
+| **T** | Duplicate photos: make original |
+| **⇧X** | Duplicate photos: reject the original and its copies |
 | **⌘I** | Show capture details |
 | **⌘Z** / **⇧⌘Z** | Undo / Redo |
 
@@ -85,6 +87,7 @@ Everything else is explained in the app under **Help → Foto-Sichtung Help**. W
 - **Review burst shots** as a stack and choose what stays.
 - **Recognize the same photo in a different quality**, for example a picture that was sent through a messenger.
 - **Deselect subfolders:** folders without a checkmark are skipped everywhere.
+- **Empty Session Trashes:** review and delete photos in the “Trash” folders of photo apps.
 - **Compare two folders** and delete redundant copies of entire folders.
 - **Share photos:** drag them into other apps or share them.
 - **Work offline:** make folders on an external drive or a NAS available offline. Without the drive you can then view

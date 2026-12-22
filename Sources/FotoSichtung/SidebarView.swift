@@ -83,6 +83,8 @@ private struct SidebarRow<Accessory: View>: View {
     let systemImage: String?
     var tint: Color = .accentColor
     var count: Int?
+    /// Belegter Speicher, steht rechts neben der Anzahl
+    var bytes: Int64?
     var selected = false
     var busy = false
     var help: String?
@@ -106,6 +108,15 @@ private struct SidebarRow<Accessory: View>: View {
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
                 }
+                if let bytes {
+                    // Feste Breite, damit die Größen untereinander stehen
+                    Text(formatBytes(bytes))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                        .lineLimit(1)
+                        .frame(minWidth: 56, alignment: .trailing)
+                        .fixedSize()
+                }
             }
             .padding(.vertical, 4)
             .padding(.horizontal, 6)
@@ -116,7 +127,7 @@ private struct SidebarRow<Accessory: View>: View {
         .buttonStyle(.plain)
         .help(help ?? title)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(count.map { "\(title), \($0)" } ?? title)
+        .accessibilityLabel([title, count.map { "\($0)" }, bytes.map(formatBytes)].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -250,9 +261,9 @@ private struct TopicRows: View {
         SidebarRow(String(localized: "Alle Fotos und Videos"), systemImage: "square.grid.3x3", count: counts.all,
                    selected: active == .everything) { lib.show(.everything) }
 
-        if all.copies > 0 || active == .copies || lib.copySearch != nil {
-            SidebarRow(String(localized: "Doppelte Fotos"), systemImage: "doc.on.doc", tint: Theme.proposal, count: lib.copySearch == nil ? counts.copies : nil,
-                       selected: active == .copies, busy: lib.copySearch != nil,
+        if all.copies > 0 || active == .copies || lib.copiesPending {
+            SidebarRow(String(localized: "Doppelte Fotos"), systemImage: "doc.on.doc", tint: Theme.proposal, count: lib.copySearch != nil || (lib.copiesPending && counts.copies == 0) ? nil : counts.copies,
+                       selected: active == .copies, busy: lib.copiesPending,
                        help: String(localized: "Kopien und ihre Originale nebeneinander. Die Zahl zählt die Kopien.")) { lib.show(.copies) }
         }
         // Sind alle Vorschläge Kopien, wäre das zweimal dasselbe
@@ -293,6 +304,26 @@ private struct TopicRows: View {
                 .controlSize(.small)
                 .disabled(!lib.canCopyGreenSelection)
                 .help("Kopiert die grünen Fotos mit Bearbeitungen und Exporten in eine eigene Session. Hier ändert sich nichts.")
+            }
+        }
+        let trashes = lib.sessionTrashes
+        if !trashes.isEmpty || active == .sessionTrash {
+            let sum = trashes.reduce(into: StorageTotal()) { $0.count += $1.total.count; $0.bytes += $1.total.bytes }
+            let open = active == .sessionTrash
+            SidebarRow(title: String(localized: "Session-Papierkörbe"), systemImage: "trash.square", tint: .orange, count: sum.count, bytes: sum.bytes,
+                       selected: open && lib.selectedFolderURL == nil,
+                       help: String(localized: "Fotos in den Trash-Ordnern der Sessions. Sie sind noch nicht gelöscht und belegen weiter Platz."),
+                       action: { lib.showSessionTrash(nil) }) {}
+            if open {
+                ForEach(trashes) { t in
+                    SidebarRow(title: Library.folderName(t.session), systemImage: nil, count: t.total.count, bytes: t.total.bytes,
+                               selected: lib.selectedFolderURL?.standardizedFileURL.path == t.id, help: t.id,
+                               action: { lib.showSessionTrash(t.folder) }) {}
+                        .contextMenu {
+                            Button("Im Finder zeigen") { lib.withFiles { NSWorkspace.shared.activateFileViewerSelecting([t.folder]) } }
+                        }
+                }
+                .padding(.leading, 28)
             }
         }
         if all.rejected > 0 || active == .rejected {
@@ -393,11 +424,11 @@ private struct SubfolderRows: View {
         let nested = list.tree.nodes.contains { !$0.children.isEmpty }
         HStack(spacing: 0) {
             FolderCheckbox(name: String(localized: "Alle Ordner"), share: lib.excludedSets.isEmpty ? .all : lib.sets.isEmpty ? .none : .some) { lib.includeAll($0) }
-            SidebarRow(title: String(localized: "Alle Ordner"), systemImage: nil, count: lib.sets.count, selected: current == .some(nil),
+            SidebarRow(title: String(localized: "Alle Ordner"), systemImage: nil, count: lib.sets.count, bytes: lib.folderTotal.bytes, selected: current == .some(nil),
                        help: String(localized: "Alle Ordner mit Häkchen zeigen"), action: { lib.showFolder(nil) }) {}
         }
         if let root = lib.root, let own = list.byPath[root.standardizedFileURL.path] {
-            row(own.id, top: own.id, name: own.displayName, folder: own, copies: own.duplicateCount, count: own.count, selected: current == .some(own.id))
+            row(own.id, top: own.id, name: own.displayName, folder: own, copies: own.duplicateCount, count: own.count, bytes: own.bytes, selected: current == .some(own.id))
                 .padding(.leading, nested ? 16 : 0)
         }
         ForEach(list.tree.rows { list.startsOpen != lib.toggledFolders.contains($0.id) }) { r in
@@ -417,7 +448,8 @@ private struct SubfolderRows: View {
                 }
                 row(r.id, top: r.node.top, name: r.node.parts.map { Library.folderName($0) }.joined(separator: "/"),
                     folder: r.node.children.isEmpty ? list.byPath[r.id] : nil, copies: list.copies[r.id] ?? 0,
-                    count: list.included[r.id] ?? r.node.count, selected: current == .some(r.id))
+                    count: list.included[r.id] ?? r.node.count, bytes: list.includedBytes[r.id] ?? list.totalBytes[r.id] ?? 0,
+                    selected: current == .some(r.id))
             }
             .padding(.leading, CGFloat(r.depth) * 14)
         }
@@ -425,19 +457,21 @@ private struct SubfolderRows: View {
 
     /// `folder`: nur wenn genau dieser Ordner gemeint ist, ohne Unterordner (nur dann lässt er sich als Ganzes löschen)
     /// `top`: Ordner, für den das Häkchen gilt (bei „Session/Capture“ die ganze Session)
-    private func row(_ path: String, top: String, name: String, folder: Library.ScannedFolder?, copies: Int, count: Int, selected: Bool) -> some View {
+    private func row(_ path: String, top: String, name: String, folder: Library.ScannedFolder?, copies: Int, count: Int, bytes: Int64,
+                     selected: Bool) -> some View {
         let share = lib.share(of: path)
         return HStack(spacing: 0) {
             FolderCheckbox(name: name, share: share) { lib.include($0, folder: top) }
-            title(path, top: top, name: name, folder: folder, copies: copies, count: count, selected: selected, off: share == .none)
+            title(path, top: top, name: name, folder: folder, copies: copies, count: count, bytes: bytes, selected: selected, off: share == .none)
         }
     }
 
-    private func title(_ path: String, top: String, name: String, folder: Library.ScannedFolder?, copies: Int, count: Int, selected: Bool,
+    private func title(_ path: String, top: String, name: String, folder: Library.ScannedFolder?, copies: Int, count: Int, bytes: Int64, selected: Bool,
                        off: Bool) -> some View {
         let url = folder?.url ?? URL(fileURLWithPath: path, isDirectory: true)
         let onlyCopies = folder?.onlyCopies == true
-        return SidebarRow(title: name, systemImage: nil, count: count, selected: selected, help: off ? String(localized: "\(name) (abgewählt)") : name,
+        return SidebarRow(title: name, systemImage: nil, count: count, bytes: bytes, selected: selected,
+                          help: off ? String(localized: "\(name) (abgewählt)") : String(localized: "\(name)\nSpeicher der Fotos und Videos darin, mit Begleitdateien: \(formatBytes(bytes))"),
                           action: {
             if off { lib.notice = String(localized: "„\(name)“ ist abgewählt. Setz das Häkchen davor, um den Ordner wieder mitzunehmen.") } else { lib.showFolder(url) }
         }) {

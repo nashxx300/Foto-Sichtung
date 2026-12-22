@@ -207,11 +207,17 @@ struct ZoomableImage: View {
         let preview = thumbs.cached(for: url, size: Thumbnails.loupeSize)
         image = preview ?? thumbs.cached(for: url, size: Thumbnails.gridSize)
         if fullResolutionOnlyWhenZoomed {
-            if image == nil { image = await thumbs.image(for: url, size: Thumbnails.gridSize) }
+            if image == nil {
+                let small = await thumbs.image(for: url, size: Thumbnails.gridSize)
+                guard !Task.isCancelled else { return }
+                image = small
+            }
             if preview == nil, let good = await thumbs.savedImage(for: url, size: Thumbnails.loupeSize), !Task.isCancelled { image = good }
             if preview == nil, let better = await thumbs.image(for: url, size: Thumbnails.loupeSize), !Task.isCancelled { image = better }
         } else if image == nil {
-            image = await thumbs.image(for: url, size: Thumbnails.loupeSize)
+            let good = await thumbs.image(for: url, size: Thumbnails.loupeSize)
+            guard !Task.isCancelled else { return }
+            image = good
         }
         if !Task.isCancelled { failed = image == nil }
         guard wantsFull, !lib.isOffline, !Task.isCancelled else { return }

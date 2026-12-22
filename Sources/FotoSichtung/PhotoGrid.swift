@@ -129,6 +129,10 @@ struct PhotoGrid: View {
             if lib.loupeOpen, zoomLoupe(press) { return .handled }
             if let n = c.wholeNumberValue, (0...5).contains(n) {
                 lib.rate(n)
+            } else if pairs, !lib.loupeOpen, c == "x", shift {
+                if press.phase == .down { lib.rejectSelectedGroup() }
+            } else if pairs, !lib.loupeOpen, c == "t" {
+                if press.phase == .down { Task { await lib.makeSelectedOriginal() } }
             } else if c == "x" {
                 lib.rate(1)
             } else if c == "a" {
@@ -268,7 +272,21 @@ struct PhotoGrid: View {
             .help("X aussortieren · 1–5 Sterne (auch für die Auswahl) · ⌘Z rückgängig · ⌘A Alle · ⌘I Info · C vergleichen · Leertaste Großansicht")
 
             let one = lib.oneStarInView
-            if one.count > 0 {
+            if lib.trashOnly {
+                let trash = lib.trashToDelete
+                if !trash.isEmpty {
+                    Button { lib.prepareDeleteSessionTrash() } label: {
+                        Label("\(trash.count) aus dem Session-Papierkorb löschen … (\(formatBytes(StorageStats.total(trash).bytes)))", systemImage: "trash")
+                            .monospacedDigit()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.reject)
+                    .disabled(lib.isBusy || lib.isOffline)
+                    .fixedSize()
+                    .layoutPriority(2)
+                    .help("Zeigt zuerst, was gelöscht wird. Fotos mit 2 oder mehr Sternen und grün markierte bleiben liegen.")
+                }
+            } else if one.count > 0 {
                 Button {
                     lib.prepareDelete(.systemTrash, selectionOnly: false)
                 } label: {
@@ -622,6 +640,15 @@ struct DuplicatePairRow: View {
                     .truncationMode(.middle)
                 TagCapsule(text: group.proposals.count == 1 ? String(localized: "1 Kopie") : String(localized: "\(group.proposals.count) Kopien"), systemImage: "doc.on.doc", tint: .secondary)
                 Spacer()
+                // Liegt ein Exemplar außerhalb des Ordners, geht es nur im großen Vergleich
+                if lib.members(of: group) != nil, !lib.isOffline {
+                    Button { lib.rejectGroup(group.id) } label: {
+                        Label(group.proposals.count == 1 ? "Beide aussortieren" : "Alle \(group.proposals.count + 1) aussortieren", systemImage: "trash")
+                    }
+                    .controlSize(.small)
+                    .disabled(lib.isBusy)
+                    .help("Original und Kopien aussortieren, es bleibt kein Exemplar (⇧X). Gelöscht wird erst später und nur mit Rückfrage.")
+                }
             }
             // Groß vergleichen, Behalten und Aussortieren stehen in der Aktionsleiste (für die gewählte Karte)
 
@@ -654,6 +681,12 @@ struct DuplicateCard: View {
 
     /// Von der Platte gelesen - nur für Sets außerhalb des geöffneten Ordners nötig
     @State private var loaded: PhotoSet?
+    /// Was dafür spricht, dieses Exemplar zu behalten
+    @State private var hints: [OriginalHints.Hint] = []
+
+    /// Sterne ändern sich beim Sichten, dann gelten die Hinweise nicht mehr
+    private struct HintKey: Equatable { let group: ComparisonGroup, ratings: [Int?] }
+    private var members: [PhotoSet] { ([group.original] + group.proposals.map(\.path)).compactMap { lib.librarySet(for: $0) } }
 
     var body: some View {
         // Stand der Mediathek zuerst, damit Bewertungen per Taste sofort auf der Karte erscheinen
@@ -734,17 +767,24 @@ struct DuplicateCard: View {
                     Button {
                         Task { await lib.changeOriginal(in: group.id, to: path) }
                     } label: {
-                        Label("Als Original", systemImage: "arrow.triangle.swap")
+                        Label("Als Original", systemImage: "checkmark.shield")
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .fixedSize()
                     .disabled(lib.isOffline)
-                    .help("Dieses Foto zum Original machen. Das bisherige Original gilt dann als Kopie.")
+                    .tint(Theme.original)
+                    .help("Dieses Foto zum Original machen (T). Das bisherige Original gilt dann als Kopie.")
                 }
             }
             // Gleich hoch, ob mit oder ohne Knopf
             .frame(minHeight: 22)
+            if !hints.isEmpty {
+                Label("Dafür spricht: \(hints.map(\.text).joined(separator: ", "))", systemImage: "hand.thumbsup")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
         }
         // Original und Kopien gleich hoch, auch wenn nur die Kopie „Als Original“ hat
         .frame(maxHeight: .infinity, alignment: .top)
@@ -771,6 +811,12 @@ struct DuplicateCard: View {
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .task {
             if lib.librarySet(for: path) == nil { loaded = Scanner.set(containing: URL(fileURLWithPath: path)) }
+        }
+        .task(id: HintKey(group: group, ratings: members.map(\.rating))) {
+            // Nur, wenn alle Exemplare bekannt sind - sonst spräche vielleicht mehr für das fehlende
+            guard let all = lib.members(of: group), let own = lib.librarySet(for: path), !lib.isOffline else { hints = []; return }
+            let found = await Task.detached(priority: .utility) { OriginalHints.hints(for: own, comparedTo: all.filter { $0.id != own.id }) }.value
+            if !Task.isCancelled { hints = found }
         }
     }
 

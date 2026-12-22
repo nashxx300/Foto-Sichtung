@@ -2,6 +2,24 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.3.0
+
+### New
+
+- **Reject both.** If you no longer need a duplicate photo at all, **⇧X** rejects the original and its copies together.
+  Before deleting, the app warns you again that none will remain.
+- **Easier to spot the original.** Below duplicate photos you see what speaks for one of them, for example more stars or
+  the original file name. **T** makes the selected photo the original.
+- **Storage per subfolder.** Next to the number of photos, the sidebar shows how much space a folder uses.
+- **Session Trashes.** Some photo apps only move deleted photos to the session’s “Trash” folder. The app now shows these
+  photos in one place and deletes them if you want. Photos with 2 or more stars and photos marked green stay.
+
+### Faster
+
+- Photos are already visible while the app is still searching for copies.
+- Preview images appear faster while scrolling, because the app puts those no longer visible aside.
+- Switching between topics in the sidebar is quicker in large folders.
+
 ## 1.2.0
 
 ### New

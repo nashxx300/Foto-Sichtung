@@ -141,13 +141,14 @@ extension Library {
         isRedoing = true
         defer { isRedoing = false }
         // Kopien wieder aussortieren nur, wenn ihr Original weiter sicher da ist (wie beim ersten Mal)
-        let copies = step.news.filter { $0.value == 1 && proposals[$0.key]?.stars == 1 }.keys.sorted()
+        let copies = step.allCopiesGone ? [] : step.news.filter { $0.value == 1 && proposals[$0.key]?.stars == 1 }.keys.sorted()
         if !copies.isEmpty, !(await rejectProblems(for: copies, bulk: copies.count > 1)).isEmpty {
             redoStack.removeAll()
             notice = String(localized: "Nicht wiederholt: Das Original ist nicht mehr sicher vorhanden.")
             return
         }
         await groupedAsync(step.label) {
+            openStep?.allCopiesGone = step.allCopiesGone
             let open = step.proposals.keys.filter { proposals[$0] != nil }
             let paths = Set(step.entries.compactMap { $0["path"] as? String })
             if !open.isEmpty || !paths.isEmpty { dropProposals(open.sorted(), extraPaths: paths) }

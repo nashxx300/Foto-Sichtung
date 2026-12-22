@@ -101,8 +101,7 @@ extension Library {
         // Änderte sich nur die Ansicht durch die neuen Angaben, bleibt die Startseite trotzdem offen
         let before = settingUp
         settingUp = true
-        reindexSets()
-        updateTypeCounts()
+        // Reihenfolge und Dateitypen hängen nicht an den neuen Angaben: `sets` nicht neu sortieren und zählen, das ruckelt
         applyFilters()
         settingUp = before
         ratingVersion += 1

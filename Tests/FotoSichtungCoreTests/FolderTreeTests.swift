@@ -12,6 +12,11 @@ import Testing
     #expect(FolderTree(root: "/", counts: ["/x": 1]).nodes.map(\.id) == ["/x"])
 }
 
+@Test func folderValuesAddUpToParents() {
+    let sums = FolderTree.withParents([("/A", 5), ("/A/S1/Capture", 10), ("/A/S1/Output", 3), ("/A/S2", 7)] as [(String, Int64)])
+    #expect(sums == ["/A": 25, "/A/S1": 13, "/A/S1/Capture": 10, "/A/S1/Output": 3, "/A/S2": 7])
+}
+
 @Test func shotDataStoreRoundTrip() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("Merken-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: dir) }

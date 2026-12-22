@@ -112,6 +112,7 @@
 "Als Original" = "Make Original";
 
 /* ContentView.swift */
+"Das kann etwas dauern. Du kannst inzwischen schon alle Fotos durchsehen." = "This can take a while. You can already go through all photos in the meantime.";
 "Auf dem Netzlaufwerk dauert das etwas. Du kannst inzwischen schon alle Fotos durchsehen." = "This takes a while on a network drive. You can already go through all photos in the meantime.";
 "%lld Vorschläge auf einmal übernehmen?" = "Apply %lld suggestions at once?";
 "Fehler" = "Error";
@@ -455,7 +456,7 @@
 "Mehrere Fotos nacheinander auswählen" = "Select several photos one after another";
 "Alles davon steht auch im Menü „Foto“. Du kannst auch direkt auf die Sterne unter einem Foto klicken. Fotos mit 1 Stern werden im Raster abgedunkelt und rot markiert." = "All of this is also in the “Photo” menu. You can also click the stars below a photo. Photos with 1 star are dimmed and marked red in the grid.";
 "Faustregel: 1★ = weg, 2★ = geht so, 3★ = gut, 4★ = sehr gut, 5★ = Lieblingsfoto." = "Rule of thumb: 1★ = out, 2★ = so-so, 3★ = good, 4★ = very good, 5★ = favorite.";
-"Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Dann gelten die Zahlen nur für ihn, bis du auf „Alle Ordner zeigen“ klickst. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf." = "The sidebar on the left lists the clean-up topics: Duplicate Photos, Videos, Screenshots, Marked Green, Rejected and more. Click one to see only these photos, or “All Photos and Videos” to see everything again. Below that you can choose a subfolder. The numbers then apply to that folder only, until you click “Show All Folders”. Click a heading to collapse or expand its section.";
+"Links in der Seitenleiste stehen die Themen zum Aufräumen: Doppelte Fotos, Videos, Bildschirmfotos, Grün markiert, Aussortiert und mehr. Ein Klick zeigt nur diese Fotos, „Alle Fotos und Videos“ wieder alles. Darunter kannst du einen Unterordner wählen. Rechts daneben stehen die Anzahl und der Speicher seiner Fotos und Videos. Dann gelten die Zahlen nur für ihn, bis du auf „Alle Ordner zeigen“ klickst. Ein Klick auf eine Überschrift klappt den Abschnitt zu oder wieder auf." = "The sidebar on the left lists the clean-up topics: Duplicate Photos, Videos, Screenshots, Marked Green, Rejected and more. Click one to see only these photos, or “All Photos and Videos” to see everything again. Below that you can choose a subfolder. Next to it are the number of its photos and videos and the storage they use. The numbers then apply to that folder only, until you click “Show All Folders”. Click a heading to collapse or expand its section.";
 "**Ordner abwählen:** Nimm links das Häkchen vor einem Unterordner weg, dann lässt die App ihn überall aus: bei den Zahlen, doppelten Fotos, Serien, beim Aussortieren und Löschen. An den Dateien ändert sich nichts. Das Häkchen bei „Alle Ordner“ wählt alle auf einmal ab oder wieder an, und ein Rechtsklick auf einen Ordner bietet „Nur diesen Ordner mitnehmen“. Die App merkt sich die Auswahl für diesen Ordner." = "**Leaving out folders:** Uncheck a subfolder on the left and the app leaves it out everywhere: in the numbers, duplicate photos and bursts, and when rejecting and deleting. Nothing changes in the files. The checkbox next to “All Folders” unchecks or checks all of them at once, and right-clicking a folder offers “Include Only This Folder”. The app remembers your choice for this folder.";
 "Feiner eingrenzen geht mit dem Filter-Knopf oben (Trichter-Symbol, gefüllt solange ein Filter wirkt):" = "To narrow things down, use the filter button at the top (funnel icon, filled while a filter is active):";
 "**Aufnahmeart:** Alle, nur Fotos, Videos, Live-Fotos oder Screenshots." = "**Kind:** all, photos only, videos, Live Photos or screenshots.";
@@ -481,7 +482,7 @@
 "Gelöscht wird nur nach einer Rückfrage, die dir alle betroffenen Bilder zeigt." = "Nothing is deleted until you confirm it in a dialog that shows all the pictures concerned.";
 "**Aussortierte löschen …** (unten rechts) verschiebt alle aussortierten Fotos der Ansicht in den Papierkorb. Von dort kannst du sie zurücklegen, solange du ihn nicht leerst." = "**Delete Rejected …** (bottom right) moves all rejected photos in the view to the Trash. You can put them back from there as long as you don’t empty it.";
 "**Platz wird erst frei, wenn du den Papierkorb leerst.**" = "**Space is only freed once you empty the Trash.**";
-"Steht im Dialog eine **rote Warnung**, würdest du Original und Kopien zusammen löschen. Brich dann ab und behalte eines davon." = "If the dialog shows a **red warning**, you would be deleting the original and its copies together. In that case, cancel and keep one of them.";
+"Steht im Dialog eine **rote Warnung**, würdest du Original und Kopien zusammen löschen. Willst du eines behalten, brich ab." = "If the dialog shows a **red warning**, you would be deleting the original and its copies together. If you want to keep one, cancel.";
 "**Löschen …** (Rechtsklick auf ein Foto oder ⌘⌫) verschiebt nur die gerade ausgewählten Fotos." = "**Delete …** (right-click a photo or ⌘⌫) moves only the currently selected photos.";
 "Zu jedem Foto gehören oft Begleitdateien (gleicher Name, andere Endung). Die App verschiebt sie immer gemeinsam." = "Many photos have companion files (same name, different extension). The app always moves them together.";
 "Bei iPhone-Live-Fotos gehören Foto und kurzes Video zusammen und werden zusammen verschoben." = "With iPhone Live Photos, the photo and the short video belong together and are moved together.";
@@ -819,7 +820,6 @@
 "Live-Photo" = "Live Photo";
 "1 Kopie" = "1 copy";
 "%lld Kopien" = "%lld copies";
-"Dieses Foto zum Original machen. Das bisherige Original gilt dann als Kopie." = "Make this photo the original. The previous original then counts as a copy.";
 "Dieses Foto liegt außerhalb der aktuellen Ansicht. Mit Doppelklick siehst du es im großen Vergleich und kannst es dort bearbeiten." = "This photo is outside the current view. Double-click to see it in the large comparison, where you can work with it.";
 "Alles darin liegt genau gleich auch im verglichenen Ordner und bleibt dort. Der Ordner kommt als Ganzes in den Papierkorb." = "Everything in it is also in the compared folder, exactly the same, and stays there. The folder goes to the Trash as a whole.";
 "Nur die Fotos werden gelöscht, der Ordner „%@“ bleibt. Darin liegt noch:" = "Only the photos are deleted, the folder “%@” stays. It still contains:";
@@ -1156,6 +1156,12 @@
 "Alle Ordner mit Häkchen zeigen" = "Show all checked folders";
 "Zuklappen" = "Collapse";
 "Aufklappen" = "Expand";
+"%@\nSpeicher der Fotos und Videos darin, mit Begleitdateien: %@" = "%@\nStorage used by the photos and videos inside, including companion files: %@";
+"Session-Papierkörbe" = "Session Trashes";
+"Fotos in den Trash-Ordnern der Sessions. Sie sind noch nicht gelöscht und belegen weiter Platz." = "Photos in the sessions’ Trash folders. They are not deleted yet and still take up space.";
+"%lld aus dem Session-Papierkorb löschen … (%@)" = "Delete %lld from Session Trash … (%@)";
+"Zeigt zuerst, was gelöscht wird. Fotos mit 2 oder mehr Sternen und grün markierte bleiben liegen." = "First shows what will be deleted. Photos with 2 or more stars and photos marked green stay where they are.";
+"**Session-Papierkörbe:** Manche Fotoprogramme verschieben Gelöschtes nur in den Ordner „Trash“ der Session. Dort belegt es weiter Platz. Der Punkt links zeigt alle diese Ordner, die größten zuerst. Gib Fotos, die du behalten willst, 2 oder mehr Sterne, und lösche den Rest unten rechts auf einmal." = "**Session Trashes:** Some photo apps only move deleted photos to the session’s “Trash” folder, where they still take up space. The item on the left shows all these folders, largest first. Give photos you want to keep 2 or more stars, then delete the rest at once at the bottom right.";
 "%@ (abgewählt)" = "%@ (unchecked)";
 "„%@“ ist abgewählt. Setz das Häkchen davor, um den Ordner wieder mitzunehmen." = "“%@” is unchecked. Check the box in front of it to include the folder again.";
 "Jedes Foto in diesem Ordner gibt es auch woanders. Klick zeigt sie nebeneinander, Rechtsklick auf den Ordner kann ihn ganz löschen." = "Every photo in this folder also exists elsewhere. Click to see them side by side; right-click the folder to delete it entirely.";
@@ -1338,3 +1344,29 @@
 "Die Sterne ließen sich hier nicht lesen. Bitte mit ⌘R neu einlesen." = "The stars could not be read here. Please press ⌘R to read the folder again.";
 "Die Sterne dieses Fotos werden gerade gelesen. Bitte gleich noch einmal." = "The stars of this photo are being read right now. Please try again in a moment.";
 "Bei %lld Fotos werden die Sterne gerade gelesen. Bitte gleich noch einmal." = "The stars of %lld photos are being read right now. Please try again in a moment.";
+
+/* Original wählen, alle Exemplare aussortieren */
+"mehr Sterne" = "more stars";
+"bearbeitet" = "edited";
+"mehr zugehörige Bilddateien" = "more image files belong to it";
+"liegt in einer Session" = "is in a session";
+"ursprünglicher Dateiname" = "original file name";
+"ältere Datei" = "older file";
+"Dafür spricht: %@" = "Reasons to keep it: %@";
+"Beide aussortieren" = "Reject Both";
+"Alle %lld aussortieren" = "Reject All %lld";
+"Beide (⇧X)" = "Both (⇧X)";
+"Alle %lld (⇧X)" = "All %lld (⇧X)";
+"Original und Kopien aussortieren (⇧X)" = "Reject Original and Copies (⇧X)";
+"Zum Original machen (T)" = "Make Original (T)";
+"Dieses Foto zum Original machen (T). Das bisherige Original gilt dann als Kopie." = "Make this photo the original (T). The previous original then counts as a copy.";
+"Original und Kopien aussortieren, es bleibt kein Exemplar (⇧X). Gelöscht wird erst später und nur mit Rückfrage." = "Reject the original and its copies, so none remains (⇧X). Nothing is deleted until later, and only after asking.";
+"Das ist schon das Original. Wähle die Kopie, die es werden soll." = "This is already the original. Select the copy that should become it.";
+"Ein Exemplar liegt außerhalb des geöffneten Ordners. Im großen Vergleich (C) kannst du trotzdem alle aussortieren." = "One of them is outside the open folder. You can still reject all of them in the large comparison (C).";
+"Alle Exemplare aussortiert" = "Original and Copies Rejected";
+"%@ aussortiert, davon bleibt kein Exemplar. Rückgängig mit ⌘Z." = "%@ rejected, none of them remains. Undo with ⌘Z.";
+"Auch das letzte Exemplar aussortieren?" = "Reject the last one too?";
+"Das Original ist schon aussortiert. Kommt „%@“ auch weg, bleibt von diesem Foto keines. Gelöscht wird erst später und nur mit Rückfrage." = "The original is already rejected. If “%@” goes too, nothing remains of this photo. Nothing is deleted until later, and only after asking.";
+"**Welches ist das Original?** Unter den Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der ursprüngliche Dateiname. Mit T wird das gewählte Foto zum Original, danach kannst du die Kopie gleich mit A aussortieren." = "**Which one is the original?** Below the photos you see what speaks for one of them, for example more stars or the original file name. T makes the selected photo the original; you can then reject the copy right away with A.";
+"**Beide aussortieren (⇧X)** nimmst du, wenn du das Foto gar nicht mehr brauchst. Vor dem Löschen warnt die App noch einmal, dass kein Exemplar bleibt." = "Use **Reject Both (⇧X)** if you no longer need the photo at all. Before deleting, the app warns you again that none will remain.";
+"Original und Kopien aussortieren, weiter zur nächsten Gruppe" = "Reject the original and its copies, go to the next group";

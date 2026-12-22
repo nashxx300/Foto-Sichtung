@@ -177,6 +177,14 @@ struct ContentView: View {
         } message: {
             Text("Kopien und andere Vorschläge werden nur aussortiert, noch nicht gelöscht. Original-RAWs und Live-Fotos werden zur Sicherheit übersprungen. Rückgängig geht mit ⌘Z.")
         }
+        .confirmationDialog("Auch das letzte Exemplar aussortieren?",
+                            isPresented: Binding(get: { lib.lastCopyQuestion != nil }, set: { if !$0 { lib.lastCopyQuestion = nil } }),
+                            titleVisibility: .visible, presenting: lib.lastCopyQuestion) { q in
+            Button("Aussortieren", role: .destructive) { q.reject() }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { q in
+            Text("Das Original ist schon aussortiert. Kommt „\(q.name)“ auch weg, bleibt von diesem Foto keines. Gelöscht wird erst später und nur mit Rückfrage.")
+        }
         .alert("Fehler", isPresented: Binding(get: { lib.errorMessage != nil }, set: { if !$0 { lib.errorMessage = nil } })) {
             Button("OK") { lib.errorMessage = nil }
         } message: {
@@ -253,7 +261,7 @@ private struct EmptyFolderView: View {
     }
 }
 
-/// Netzlaufwerk: Doppelte Fotos werden erst gesucht, wenn die Fotos schon zu sehen sind
+/// Doppelte Fotos werden erst gesucht, wenn die Fotos schon zu sehen sind
 struct SearchingCopiesView: View {
     @Environment(Library.self) private var lib
 
@@ -261,9 +269,10 @@ struct SearchingCopiesView: View {
         ContentUnavailableView {
             Label("Suche doppelte Fotos …", systemImage: "doc.on.doc")
         } description: {
-            Text("Auf dem Netzlaufwerk dauert das etwas. Du kannst inzwischen schon alle Fotos durchsehen.")
+            Text(lib.rootIsLocal ? "Das kann etwas dauern. Du kannst inzwischen schon alle Fotos durchsehen."
+                 : "Auf dem Netzlaufwerk dauert das etwas. Du kannst inzwischen schon alle Fotos durchsehen.")
         } actions: {
-            if let c = lib.copySearch, c.total > 0 {
+            if let c = lib.copyProgress, c.total > 0 {
                 ProgressView(value: Double(c.done), total: Double(c.total)).frame(width: 220)
             } else {
                 ProgressView().controlSize(.small)

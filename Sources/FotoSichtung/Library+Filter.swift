@@ -20,10 +20,20 @@ extension Library {
     // MARK: - Filter
 
     /// Alle Filter aufheben (der geöffnete Ordner bleibt, mit `keepFolder` auch der gewählte Unterordner)
-    func resetFilters(keepFolder: Bool = false) {
+    func resetFilters(keepFolder: Bool = false) { filterOnce { clearFilters(keepFolder: keepFolder) } }
+
+    /// Setzt `body` mehrere Filter oder die Sortierung, wird danach nur einmal gefiltert statt nach jedem einzelnen Wert
+    func filterOnce(_ body: () -> Void) {
+        filterBatch.begin()
+        body()
+        if filterBatch.end() { applyFilters() }
+    }
+
+    private func clearFilters(keepFolder: Bool) {
         onlyProposals = false
         onlyDuplicates = false
         greenOnly = false
+        trashOnly = false
         if !keepFolder { selectedFolderURL = nil }
         nameFilter = ""
         ratingFilter = .all
@@ -112,7 +122,8 @@ extension Library {
     }
 
     func applyFilters() {
-        let state = FilterState(flags: [onlyProposals, onlyDuplicates, greenOnly], folder: selectedFolderURL, name: nameFilter, rating: ratingFilter,
+        guard filterBatch.runsNow() else { return }
+        let state = FilterState(flags: [onlyProposals, onlyDuplicates, greenOnly, trashOnly], folder: selectedFolderURL, name: nameFilter, rating: ratingFilter,
                                 sizes: [minMB, maxMB], kind: mediaKindFilter, types: enabledTypes)
         // In der Seitenleiste gefiltert: dann will man die Fotos sehen, nicht die Übersicht
         if let lastFilter, lastFilter != state, !settingUp { showOverview = false }
@@ -156,9 +167,15 @@ extension Library {
         var base: Set<String> = []
         var v: [PhotoSet] = []
         let inFolder = folderCheck()
+        var inTrash: [URL: Bool] = [:]
 
         for s in sortedSets() where filter.matches(s, ignoringType: true) {
             guard inFolder(s.dir) else { continue }
+            if trashOnly {
+                let hit = inTrash[s.dir] ?? (SessionTrash.folder(of: s.dir) != nil)
+                inTrash[s.dir] = hit
+                guard hit else { continue }
+            }
             base.insert(s.id)
             if enabledTypes.contains(s.typeLabel) { v.append(s) }
         }

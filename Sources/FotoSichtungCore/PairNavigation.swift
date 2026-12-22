@@ -45,6 +45,13 @@ public struct PairNavigation: Equatable, Sendable {
         return copies.isEmpty ? rows[target].ids.first : copies[min(col, copies.count - 1)]
     }
 
+    /// Nach dem Aussortieren einer ganzen Gruppe: nächste Kopie einer anderen, sonst die letzte davor
+    public func nextCopy(outside gone: Set<String>, after current: String?) -> String? {
+        let here = rows.firstIndex { row in current.map(row.ids.contains) ?? false } ?? 0
+        let order = rows.isEmpty ? [] : rows[here...] + rows[..<here].reversed()
+        return order.lazy.flatMap(\.copies).first { !gone.contains($0) }
+    }
+
     /// Automatisches Weiterspringen nach einer Bewertung: nur auf Kopien, damit wiederholtes X nie
     /// auf einem Original landet. nil = keine weitere Kopie.
     public func nextCopy(after current: String) -> String? {

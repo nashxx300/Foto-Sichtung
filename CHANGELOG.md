@@ -2,6 +2,24 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.3.0
+
+### Neu
+
+- **Beide aussortieren.** Brauchst du ein doppeltes Foto gar nicht mehr, sortierst du mit **⇧X** Original und Kopien
+  zusammen aus. Vor dem Löschen warnt die App noch einmal, dass kein Exemplar bleibt.
+- **Original leichter erkennen.** Unter doppelten Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der
+  ursprüngliche Dateiname. Mit **T** wird das gewählte Foto zum Original.
+- **Speicher je Unterordner.** In der Seitenleiste steht neben der Anzahl, wie viel Platz ein Ordner belegt.
+- **Session-Papierkörbe.** Manche Fotoprogramme verschieben Gelöschtes nur in den Ordner „Trash“ der Session. Die App zeigt
+  diese Fotos jetzt gesammelt und löscht sie auf Wunsch. Fotos ab 2 Sternen und grün markierte bleiben liegen.
+
+### Schneller
+
+- Die Fotos sind schon zu sehen, während die App noch nach Kopien sucht.
+- Beim Scrollen erscheinen die Vorschaubilder schneller, weil die App nicht mehr sichtbare zurückstellt.
+- Das Wechseln zwischen den Themen in der Seitenleiste geht in großen Ordnern flotter.
+
 ## 1.2.0
 
 ### Neu

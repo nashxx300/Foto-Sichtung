@@ -94,7 +94,7 @@ extension Library {
             series.showStored(series.entries, lib: self)
             return
         }
-        if !rootIsLocal { copySearch = (0, 0) }
+        expectCopies()
         // Oft werden mehrere Häkchen nacheinander gesetzt: erst danach neu suchen
         Task {
             try? await Task.sleep(for: .milliseconds(700))

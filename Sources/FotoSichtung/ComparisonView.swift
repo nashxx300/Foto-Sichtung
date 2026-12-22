@@ -121,7 +121,25 @@ final class ComparisonModel {
 
     /// 1★ für ein Foto (Vorschlag übernehmen bzw. Löschkandidat)
     func rateOneStar(_ id: String, lib: Library) async {
+        if id != original.id, original.set?.rating == 1, let s = columns.first(where: { $0.id == id })?.set {
+            // Das Original ist schon aussortiert: nachfragen statt ablehnen
+            lib.lastCopyQuestion = LastCopyQuestion(name: s.displayName) { [weak self, weak lib] in
+                guard let self, let lib, !busy else { return }
+                Task { await self.rate([id], lib: lib, allCopiesGone: true) }
+            }
+            return
+        }
         await rate([id], lib: lib)
+    }
+
+    /// Fehlt ein Exemplar (Laufwerk nicht verbunden), hieße „alle“ etwas anderes, als man sieht
+    var canRejectAll: Bool { !busy && columns.allSatisfy { $0.set != nil } && columns.contains { $0.set?.rating != 1 || $0.proposalOpen } }
+
+    /// Ausdrücklich gewollt: Original und alle Kopien. true = alle sind jetzt aussortiert
+    func rejectAll(lib: Library) async -> Bool {
+        guard canRejectAll else { return false }
+        await rate(columns.map(\.id), lib: lib, allCopiesGone: true)
+        return columns.allSatisfy { $0.set?.rating == 1 }
     }
 
     /// Original fehlt (gelöscht oder Laufwerk nicht verbunden) - dann keine Kopie als überflüssig behandeln
@@ -164,19 +182,21 @@ final class ComparisonModel {
         await lib.changeOriginal(in: group.id, to: path)
     }
 
-    private func rate(_ ids: [String], lib: Library) async {
+    /// `allCopiesGone`: Der Nutzer will ausdrücklich kein Exemplar behalten, das Original wird nicht geprüft
+    private func rate(_ ids: [String], lib: Library, allCopiesGone: Bool = false) async {
         busy = true
         defer { busy = false }
         var done: [String] = []
         var blocked: [String: Int] = [:]
         // Das Original frisch von der Platte: fehlt es, ist es aussortiert oder liegt es im Trash, bleibt die Kopie
-        let fresh = ids.contains(where: { $0 != original.id }) ? await lib.freshOriginal(path: original.path) : nil
+        let fresh = !allCopiesGone && ids.contains(where: { $0 != original.id }) ? await lib.freshOriginal(path: original.path) : nil
         var relied = Set<String>()
-        await lib.groupedAsync(String(localized: "Aussortiert")) {
+        await lib.groupedAsync(allCopiesGone ? String(localized: "Alle Exemplare aussortiert") : String(localized: "Aussortiert")) {
+            if allCopiesGone { lib.openStep?.allCopiesGone = true }
             for id in ids {
                 guard let i = columns.firstIndex(where: { $0.id == id }),
                       let s = columns[i].set else { continue }
-                if id != original.id, s.rating != 1 {
+                if !allCopiesGone, id != original.id, s.rating != 1 {
                     if let why = RejectGuard.blocker(copy: s, original: fresh, rejectedNow: Set(done), reliedOn: relied) {
                         blocked[why, default: 0] += 1
                         continue
@@ -299,6 +319,12 @@ struct ComparisonView: View {
         }
     }
 
+    /// ⇧X: Original und Kopien 1★, dann weiter
+    private func rejectAll(_ m: ComparisonModel) {
+        guard m.canRejectAll else { return }
+        Task { if await m.rejectAll(lib: lib) { goOrClose() } }
+    }
+
     /// V: alle Kopien der Gruppe behalten, dann weiter
     private func discardGroup(_ m: ComparisonModel) {
         guard !m.busy else { return }
@@ -335,6 +361,8 @@ struct ComparisonView: View {
             case "v": if let model { discardGroup(model) }
             case "t": if let model, !model.busy { Task { await model.swapRoles(lib: lib) } }
             case "i": model?.inspect(lib: lib)
+            case "x" where press.modifiers.contains(.shift):
+                if press.phase == .down, let model { rejectAll(model) }
             case "1", "x":
                 if let model, model.original.set != nil, let col = model.proposalColumns.first {
                     Task { await model.rateOneStar(col.id, lib: lib) }
@@ -414,6 +442,11 @@ struct ComparisonView: View {
             .tint(Theme.reject)
             .disabled(m.busy || m.original.set == nil || !m.proposalColumns.contains { $0.set != nil && ($0.set?.rating != 1 || $0.proposalOpen) })
             .help("Alle Kopien dieser Gruppe aussortieren (1★), das Original bleibt. Gelöscht wird erst später mit Rückfrage.")
+            Button { rejectAll(m) } label: {
+                Label(m.columns.count == 2 ? "Beide (⇧X)" : "Alle \(m.columns.count) (⇧X)", systemImage: "trash.fill")
+            }
+            .disabled(!m.canRejectAll)
+            .help("Original und Kopien aussortieren, es bleibt kein Exemplar (⇧X). Gelöscht wird erst später und nur mit Rückfrage.")
             Button("Schließen (C)") { close() }
                 .keyboardShortcut("c", modifiers: [])
                 .keyboardShortcut(.cancelAction)

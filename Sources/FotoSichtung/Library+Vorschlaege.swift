@@ -198,8 +198,72 @@ extension Library {
             }
         }
         if let i = comparisonQueue.firstIndex(of: groupID), !comparisonQueue.contains(newID) { comparisonQueue[i] = newID }
-        comparisonID = newID
         notice = String(localized: "Original geändert: \(newName) bleibt.")
+        if comparisonID != nil {
+            comparisonID = newID
+        } else if viewMode == .pairs, let old = idByKey[group.id], shown(old) != nil {
+            // Das bisherige Original ist jetzt die Kopie: gleich darauf wirkt „Aussortieren“
+            activate(old)
+        }
+    }
+
+    /// Taste T in „Nebeneinander“: Das gewählte Foto wird zum Original. Ist es das schon, tauscht es mit seiner einzigen Kopie.
+    func makeSelectedOriginal() async {
+        guard viewMode == .pairs, let s = cursorSet, let g = comparisonGroup(for: s) else { return }
+        if resolvedKey(s.primary.path) != g.id {
+            await changeOriginal(in: g.id, to: s.primary.path)
+        } else if g.proposals.count == 1 {
+            await changeOriginal(in: g.id, to: g.proposals[0].path)
+        } else {
+            notice = String(localized: "Das ist schon das Original. Wähle die Kopie, die es werden soll.")
+        }
+    }
+
+    /// Alle Exemplare einer Gruppe, wenn sie im geöffneten Ordner liegen; nil = eines liegt anderswo
+    func members(of group: ComparisonGroup) -> [PhotoSet]? {
+        let paths = [group.original] + group.proposals.map(\.path)
+        let found = paths.compactMap { librarySet(for: $0) }
+        return found.count == paths.count ? found : nil
+    }
+
+    /// „Beide aussortieren“: Original und Kopien einer Gruppe, ausdrücklich gewollt - deshalb ohne Prüfung, ob ein Exemplar
+    /// bleibt. Immer nur für eine Gruppe; vor dem Löschen warnt der Dialog noch einmal (`LastCopy`).
+    func rejectGroup(_ id: String) {
+        guard let g = groupsByID[id], sessionCopy == nil, !isBusy, !acceptingProposals, !refusesOffline() else { return }
+        guard let all = members(of: g) else {
+            notice = String(localized: "Ein Exemplar liegt außerhalb des geöffneten Ordners. Im großen Vergleich (C) kannst du trotzdem alle aussortieren.")
+            return
+        }
+        let ids = all.map(\.id)
+        guard !refusesUnread(ids) else { return }
+        // Vor dem Entfernen bestimmen - die erledigte Gruppe verschwindet aus der Ansicht
+        let next = pairNavigation.nextCopy(outside: Set(ids), after: cursor)
+        grouped(String(localized: "Alle Exemplare aussortiert")) {
+            openStep?.allCopiesGone = true
+            for id in ids { write(1, to: id) }
+            dropProposals(ids.filter { proposals[$0] != nil })
+        }
+        notice = String(localized: "\(label(ids)) aussortiert, davon bleibt kein Exemplar. Rückgängig mit ⌘Z.")
+        if viewMode == .pairs, let next { activate(next) }
+    }
+
+    /// Taste ⇧X in „Nebeneinander“
+    func rejectSelectedGroup() {
+        guard viewMode == .pairs, let g = comparisonGroup(for: cursorSet) else { return }
+        rejectGroup(g.id)
+    }
+
+    /// Kopie, deren Original im geöffneten Ordner schon aussortiert ist: nachfragen statt ablehnen. false = nicht dieser Fall
+    private func asksForLastCopy(_ id: String) -> Bool {
+        guard !isOffline, let s = loaded(id), let p = proposals[id], p.stars == 1,
+              let original = p.original.flatMap({ librarySet(for: $0) }), original.id != id, original.rating == 1 else { return false }
+        let startRoot = root
+        lastCopyQuestion = LastCopyQuestion(name: s.displayName) { [weak self] in
+            guard let self, root == startRoot, sessionCopy == nil, !isBusy, proposals[id] != nil,
+                  !refusesOffline(), !refusesUnread([id]) else { return }
+            finishAccept(wanted: [id], ids: [id], allCopiesGone: true)
+        }
+        return true
     }
 
     /// Ids, auf die Bewerten/Übernehmen wirkt: in der Großansicht der Cursor, sonst die Auswahl
@@ -413,11 +477,12 @@ extension Library {
             // Ohne erreichbares, bleibendes Original wäre die „Kopie“ vielleicht das letzte Exemplar
             let problems = await rejectProblems(for: wanted)
             guard root == startRoot, sessionCopy == nil else { return }
+            if wanted.count == 1, problems[wanted[0]] != nil, asksForLastCopy(wanted[0]) { return }
             finishAccept(wanted: wanted, ids: wanted.filter { proposals[$0] != nil && problems[$0] == nil })
         }
     }
 
-    func finishAccept(wanted: [String], ids: [String]) {
+    func finishAccept(wanted: [String], ids: [String], allCopiesGone: Bool = false) {
         guard !ids.isEmpty else {
             if !wanted.isEmpty { notice = Self.missingOriginalHint }
             return
@@ -428,6 +493,7 @@ extension Library {
         let nextPair = viewMode == .pairs ? advanceFrom.flatMap { pairNavigation.nextCopy(after: $0) } : nil
         let onlyRejects = ids.allSatisfy { proposals[$0]?.stars == 1 }
         grouped(onlyRejects ? String(localized: "Aussortiert") : String(localized: "Vorschlag übernommen")) {
+            if allCopiesGone { openStep?.allCopiesGone = true }
             for id in ids {
                 if let p = proposals[id] { write(p.stars, to: id) }
             }

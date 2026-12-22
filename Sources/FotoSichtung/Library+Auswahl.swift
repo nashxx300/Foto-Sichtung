@@ -91,9 +91,23 @@ extension Library {
         let id = visible[next].id
         cursor = id
         if extend { selection.insert(id) } else { selection = [id] }
-        // Großansicht der nächsten Bilder vorladen
-        for url in visible[next..<min(next + 3, visible.count)].map(\.primary) {
-            Task { _ = await Thumbnails.shared.image(for: url, size: Thumbnails.loupeSize) }
+        preloadLoupe()
+    }
+
+    /// Lädt in der Großansicht die nächsten zwei Bilder vor und bricht ab, was beim schnellen Blättern liegen blieb. Im Raster
+    /// nichts vorladen: Die großen Bilder verdrängten dort die kleinen aus dem Speicher.
+    func preloadLoupe() {
+        var wanted: [URL] = []
+        if loupeOpen, viewMode == .grid, let c = cursor, let i = visibleIndex.position(of: c, in: visible) {
+            wanted = visible[i..<min(i + 3, visible.count)].map(\.primary)
+        }
+        for (url, task) in loupePreloads where !wanted.contains(url) {
+            task.cancel()
+            loupePreloads[url] = nil
+        }
+        // Das gezeigte Bild lädt die Ansicht selbst
+        for url in wanted.dropFirst() where loupePreloads[url] == nil {
+            loupePreloads[url] = Task { _ = await Thumbnails.shared.image(for: url, size: Thumbnails.loupeSize) }
         }
     }
 

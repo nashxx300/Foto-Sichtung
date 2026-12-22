@@ -69,6 +69,8 @@ struct FotoSichtungApp: App {
                     .keyboardShortcut("i")
                 Button("Großansicht (Leertaste)") { photoAction { library.loupeOpen.toggle() } }
                 Button("Mit Kopie vergleichen (C)") { photoAction { library.openComparison() } }
+                Button("Zum Original machen (T)") { photoAction { pairAction { Task { await library.makeSelectedOriginal() } } } }
+                Button("Original und Kopien aussortieren (⇧X)") { photoAction { pairAction { library.rejectSelectedGroup() } } }
                 Divider()
                 Button("Behalten (V)") { photoAction { library.keepSelected() } }
                 Button("Aussortieren (X)") { photoAction { library.reject() } }
@@ -127,6 +129,12 @@ struct FotoSichtungApp: App {
         let blocked = library.root == nil || library.showOverview || library.comparisonID != nil
             || library.toolOpen || library.sessionCopy != nil || library.isBusy
         guard !blocked, !needsPhoto || library.cursorSet != nil else { NSSound.beep(); return }
+        action()
+    }
+
+    /// Nur in „Nebeneinander“, wo man alle Exemplare sieht
+    private func pairAction(_ action: () -> Void) {
+        guard library.viewMode == .pairs, !library.loupeOpen, library.comparisonGroup(for: library.cursorSet) != nil else { NSSound.beep(); return }
         action()
     }
 

@@ -72,6 +72,8 @@ Danach startet sie wie jede andere App. Wer ihr nicht vertrauen möchte, kann de
 | **X** oder **⌫** | Aussortieren (1 Stern) |
 | **1–5**, **0** | Sterne vergeben, Bewertung entfernen |
 | **C** | Kopie und Original vergleichen |
+| **T** | Bei doppelten Fotos: zum Original machen |
+| **⇧X** | Bei doppelten Fotos: Original und Kopien aussortieren |
 | **⌘I** | Aufnahmedaten zeigen |
 | **⌘Z** / **⇧⌘Z** | Rückgängig / Wiederholen |
 
@@ -84,6 +86,7 @@ Alles Weitere steht in der App unter **Hilfe → Foto-Sichtung Hilfe**. Was sich
 - **Serienaufnahmen** als Stapel durchsehen und aussuchen, was bleibt.
 - **Gleiches Foto in anderer Qualität** erkennen, zum Beispiel ein per Messenger verschicktes Bild.
 - **Unterordner abwählen:** Ordner ohne Häkchen lässt die App überall aus.
+- **Session-Papierkörbe leeren:** Fotos in den „Trash“-Ordnern von Fotoprogrammen sichten und löschen.
 - **Zwei Ordner vergleichen** und überflüssige Kopien ganzer Ordner löschen.
 - **Fotos weitergeben:** in andere Programme ziehen oder teilen.
 - **Offline arbeiten:** Ordner auf einer externen Platte oder einem NAS offline verfügbar machen. Ohne das Laufwerk
