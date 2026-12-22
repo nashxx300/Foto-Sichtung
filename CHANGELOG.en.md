@@ -2,6 +2,14 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.4.1
+
+### New
+
+- **Reject a whole burst.** Until now, at least one photo of a burst had to stay. The new button “Reject Whole Burst”
+  rejects the complete burst, always only the one you have open. If photos are marked to keep, green, edited or have more
+  stars than others, the app asks first. Nothing is deleted, and ⌘Z brings the burst back.
+
 ## 1.4.0
 
 ### New

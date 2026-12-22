@@ -2,6 +2,15 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.4.1
+
+### Neu
+
+- **Ganze Serie aussortieren.** Bei den Serienaufnahmen musste bisher mindestens ein Foto bleiben. Mit dem neuen Knopf
+  „Ganze Serie aussortieren“ geht auch die komplette Serie weg, immer nur die gerade geöffnete. Sind Fotos zum Behalten
+  markiert, grün oder bearbeitet oder haben sie mehr Sterne als andere, fragt die App vorher nach. Gelöscht wird dabei
+  nichts, ⌘Z holt die Serie zurück.
+
 ## 1.4.0
 
 ### Neu

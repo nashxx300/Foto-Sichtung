@@ -173,7 +173,7 @@ struct SeriesView: View {
                 .tint(Theme.reject)
                 .disabled(model.working || lib.isBusy || lib.isOffline)
                 .fixedSize()
-                .help("Zeigt zuerst, was gelöscht wird. Nur Fotos aus Serien, von denen mindestens eines bleibt.")
+                .help("Zeigt zuerst, was gelöscht wird. Nur Fotos aus Serien, von denen mindestens eines bleibt, und Serien, die du hier ganz aussortiert hast.")
             }
         }
         .font(.callout)
@@ -275,6 +275,15 @@ private struct SeriesDetail: View {
             strip(kept)
             actions(kept, done: done)
         }
+        .confirmationDialog("Wirklich die ganze Serie aussortieren?",
+                            isPresented: Binding(get: { model.wholeQuestion?.seriesID == series.id }, set: { if !$0 { model.wholeQuestion = nil } }),
+                            presenting: model.wholeQuestion) { q in
+            Button("Ganze Serie aussortieren", role: .destructive) { Task { await model.rejectWhole(lib: lib, confirmed: q) } }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { q in
+            Text(q.count == 1 ? "1 Foto davon ist zum Behalten markiert, grün, bearbeitet oder hat mehr Sterne als andere. Auch dieses wird aussortiert. Rückgängig geht mit ⌘Z."
+                 : "\(q.count) Fotos davon sind zum Behalten markiert, grün, bearbeitet oder haben mehr Sterne als andere. Auch diese werden aussortiert. Rückgängig geht mit ⌘Z.")
+        }
     }
 
     @ViewBuilder private func bigImage(_ kept: Set<String>) -> some View {
@@ -355,6 +364,9 @@ private struct SeriesDetail: View {
             } else {
                 Button("Zusammen behalten") { model.keepAll(lib: lib) }.help("Alle Fotos dieser Serie bleiben, sie gilt als erledigt")
             }
+            Button { Task { await model.rejectWhole(lib: lib) } } label: { Label("Ganze Serie aussortieren", systemImage: "xmark.bin") }
+                .disabled(model.survivors(series, lib: lib).isEmpty || model.lock(series) != nil || lib.isBusy)
+                .help("Kein Foto dieser Serie behalten, dann weiter zur nächsten. Gelöscht wird dabei noch nichts.")
             Button { Task { await model.rejectRest(lib: lib) } } label: {
                 Label(rest.isEmpty || kept.isEmpty ? "Rest aussortieren" : "Rest aussortieren: \(rest.count) (\(formatBytes(bytes)))", systemImage: "trash").monospacedDigit()
             }

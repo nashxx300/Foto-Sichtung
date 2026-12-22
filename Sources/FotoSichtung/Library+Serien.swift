@@ -37,6 +37,9 @@ final class SeriesModel {
     var cursor: String?
     var notice: String?
     private(set) var working = false
+    /// „Ganze Serie aussortieren“ fragt nach, weil etwas Markiertes oder Besonderes dabei ist
+    var wholeQuestion: WholeQuestion?
+    struct WholeQuestion: Equatable { let seriesID: String, count: Int }
     /// Was bleiben soll, je Serie (Ids der Auslösungen) - geschrieben wird erst mit „Rest aussortieren“
     private var marks: [String: Set<String>] = [:]
     /// Von Hand als „kein Stapel“ freigegeben
@@ -50,6 +53,8 @@ final class SeriesModel {
     @ObservationIgnored private var sets: [PhotoSet] = []
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
+    /// Mit „Ganze Serie aussortieren“ bewusst komplett aussortiert (Set-Ids) - nur solche Serien darf „löschen“ hier mitnehmen
+    @ObservationIgnored private var rejectedWhole = Set<String>()
     /// Zuletzt erledigte Serie: ⌘Z führt dorthin zurück
     @ObservationIgnored private var last: (id: String, marks: Set<String>)?
 
@@ -167,6 +172,8 @@ final class SeriesModel {
         entries = [:]
         sets = []
         last = nil
+        rejectedWhole = []
+        wholeQuestion = nil
         version += 1
     }
 
@@ -297,6 +304,36 @@ final class SeriesModel {
         let keep = kept(s, lib: lib)
         guard !keep.isEmpty else { notice = String(localized: "Markiere zuerst mit V, was bleiben soll."); return }
         guard keep.count < s.shots.count else { notice = String(localized: "Es sind alle markiert. Sollen alle bleiben, klicke auf „Zusammen behalten“."); return }
+        await reject(s, keep: keep, lib: lib)
+    }
+
+    /// Was „Ganze Serie aussortieren“ nicht ohne Rückfrage nimmt: zum Behalten Markiertes, mehr Sterne, Grünes, Bearbeitetes
+    func special(_ s: BurstSeries, lib: Library) -> [BurstSeries.Shot] {
+        let keep = kept(s, lib: lib), lowest = lowestRating(s, lib: lib)
+        return survivors(s, lib: lib).filter { keep.contains($0.id) || reasonToKeep($0, lowest: lowest, lib: lib) != nil }
+    }
+
+    /// Kein Foto dieser Serie soll bleiben. Ausdrücklicher Wunsch für genau die geöffnete Serie, nie für mehrere.
+    func rejectWhole(lib: Library, confirmed: WholeQuestion? = nil) async {
+        wholeQuestion = nil
+        guard !working, let s = current, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning, !lib.contentPending else { return }
+        guard !lib.isOffline || lib.canMark else { notice = lib.offlineHint; return }
+        guard lock(s) == nil else { notice = String(localized: "Gesperrt: Das ist vielleicht ein Stapel. Mit „Kein Stapel“ gibst du die Serie frei."); return }
+        guard !survivors(s, lib: lib).isEmpty else { return }
+        let count = special(s, lib: lib).count
+        // Die Zustimmung gilt nur für das, wonach gefragt wurde
+        let question = WholeQuestion(seriesID: s.id, count: count)
+        guard count == 0 || confirmed == question else {
+            wholeQuestion = question
+            return
+        }
+        await reject(s, keep: [], lib: lib)
+    }
+
+    /// Leeres `keep` = die ganze Serie
+    private func reject(_ s: BurstSeries, keep: Set<String>, lib: Library) async {
+        let whole = keep.isEmpty
+        let before = kept(s, lib: lib)
         working = true
         defer { working = false }
         // Offene Bewertungen abwarten, dann direkt vor dem Aussortieren nachsehen, was wirklich auf der Platte steht
@@ -306,8 +343,8 @@ final class SeriesModel {
         // Ohne Laufwerk nur vormerken: Vor dem Übertragen werden Sterne und Dateien geprüft
         let offline = lib.isOffline
         let (safe, starred) = await Task.detached { () -> (Bool, Set<String>) in
-            if offline { return (!staying.isEmpty, []) }
-            return (staying.contains { FileManager.default.fileExists(atPath: $0.primary.path) },
+            if offline { return (whole || !staying.isEmpty, []) }
+            return (whole || staying.contains { FileManager.default.fileExists(atPath: $0.primary.path) },
              Set(going.filter { (FolderComparison.withFreshRating($0).rating ?? 0) > max($0.rating ?? 0, 1) }.map(\.id)))
         }.value
         guard lib.seriesOpen, openID == s.id, !lib.isScanning, !lib.contentPending else { return }
@@ -317,10 +354,16 @@ final class SeriesModel {
             for x in staying where Self.isRejected(x) { lib.write(0, to: x.id) }
             for x in rejected { lib.write(1, to: x.id) }
         }
+        if whole {
+            // Nach ⌘Z gilt die Serie wieder als offen, auch wenn sie vorher schon erledigt war
+            decided.subtract(s.ids)
+            rejectedWhole.formUnion(s.ids)
+        }
         remember(staying.map(\.id))
-        last = (s.id, keep)
+        last = (s.id, before)
         marks[s.id] = nil
-        notice = String(localized: "\(MediaCount.text(rejected)) aussortiert, \(keep.count) behalten. Rückgängig mit ⌘Z.")
+        notice = (whole ? String(localized: "Ganze Serie aussortiert (\(MediaCount.text(rejected))). Rückgängig mit ⌘Z.")
+                  : String(localized: "\(MediaCount.text(rejected)) aussortiert, \(keep.count) behalten. Rückgängig mit ⌘Z."))
             + (starred.isEmpty ? "" : " " + String(localized: "\(starred.count) übersprungen, weil sie inzwischen mehr Sterne haben."))
         if starred.isEmpty { openNext(after: s, lib: lib) }
     }
@@ -355,9 +398,9 @@ final class SeriesModel {
         notice = lib.notice
     }
 
-    /// Hier aussortiert, und aus derselben Serie bleibt mindestens ein Foto
+    /// Hier aussortiert: Aus derselben Serie bleibt mindestens ein Foto, oder der Nutzer wollte ausdrücklich keines behalten
     func rejected(lib: Library) -> [PhotoSet] {
-        series.filter { !survivors($0, lib: lib).isEmpty }.flatMap(\.ids).compactMap(lib.loaded).filter { $0.rating == 1 }
+        series.filter { !survivors($0, lib: lib).isEmpty || $0.ids.allSatisfy(rejectedWhole.contains) }.flatMap(\.ids).compactMap(lib.loaded).filter { $0.rating == 1 }
     }
 
     // MARK: Merken
