@@ -2,6 +2,19 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.4.0
+
+### Neu
+
+- **Alle Kopien auf einmal aussortieren.** In der Ansicht „Nebeneinander“ gibt es dafür den Knopf „Alle Kopien
+  aussortieren …“. Du wählst, was weg soll:
+  - **Überall die Kopien:** Von jedem doppelten Foto bleibt das Original.
+  - **Alles aus einem Ordner,** zum Beispiel aus einer alten Sicherung: Es geht nur weg, was es außerhalb dieses Ordners
+    genau gleich gibt. Fotos, die nur dort liegen, bleiben.
+- **Mehrere Fotos in „Nebeneinander“ markieren:** mit ⌘-Klick einzelne, mit ⇧-Klick alle bis dorthin, mit ⌘A alle Kopien.
+- Bei beidem vergleicht die App vorher den ganzen Inhalt, und von jedem Foto bleibt eines. Gelöscht wird dabei nichts,
+  ⌘Z nimmt alles in einem Schritt zurück.
+
 ## 1.3.0
 
 ### Neu

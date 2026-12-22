@@ -30,7 +30,7 @@ extension Library {
 
     var canCopyGreenSelection: Bool {
         greenSession != nil && !isOffline && sessionCopy == nil && !isBusy && deletePlan == nil && pipelineStep == nil && inspectingSet == nil
-            && comparisonID == nil && !toolOpen && !confirmAcceptAll
+            && comparisonID == nil && !toolOpen && !asksBeforeBulk
     }
 
     func openSessionCopy() {

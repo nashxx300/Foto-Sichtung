@@ -83,6 +83,8 @@ Alles Weitere steht in der App unter **Hilfe → Foto-Sichtung Hilfe**. Was sich
 ## Was die App kann
 
 - **Doppelte Fotos** finden, auch mit anderem Namen. Als Kopie gilt nur, was im Inhalt übereinstimmt.
+- **Alle Kopien auf einmal aussortieren,** überall oder nur aus einem Ordner, zum Beispiel einer alten Sicherung. Von jedem
+  Foto bleibt eines.
 - **Serienaufnahmen** als Stapel durchsehen und aussuchen, was bleibt.
 - **Gleiches Foto in anderer Qualität** erkennen, zum Beispiel ein per Messenger verschicktes Bild.
 - **Unterordner abwählen:** Ordner ohne Häkchen lässt die App überall aus.

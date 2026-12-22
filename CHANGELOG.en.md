@@ -2,6 +2,18 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.4.0
+
+### New
+
+- **Reject all copies at once.** The “Side by Side” view has a new button, “Reject All Copies …”. You choose what goes:
+  - **The copies everywhere:** the original of every duplicate photo stays.
+  - **Everything in one folder,** for example an old backup: only photos that also exist outside this folder with exactly
+    the same content are rejected. Photos that exist only there stay.
+- **Select several photos in “Side by Side”:** ⌘-click for single photos, ⇧-click for all up to that one, ⌘A for all copies.
+- In both cases the app first compares the entire content, and one of every photo stays. Nothing is deleted, and ⌘Z undoes
+  everything in one step.
+
 ## 1.3.0
 
 ### New

@@ -361,6 +361,7 @@ private struct TopicRows: View {
         if lib.proposalsInViewCount > 1 {
             Menu {
                 Button("Alle \(lib.proposalsInViewCount) Vorschläge übernehmen …") { lib.withFiles { lib.confirmAcceptAll = true } }
+                Button("Kopien nach Ordner aussortieren …") { lib.withFiles { lib.copyCleanupOpen = true } }
                 Button("Alle \(lib.proposalsInViewCount) behalten") { lib.discardAllProposalsInView() }
             } label: {
                 Label("Alle \(lib.proposalsInViewCount) auf einmal", systemImage: "square.stack.3d.up")

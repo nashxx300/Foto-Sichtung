@@ -84,6 +84,7 @@ Everything else is explained in the app under **Help → Foto-Sichtung Help**. W
 ## What the app can do
 
 - **Find duplicate photos**, even with a different name. Only files whose content matches count as copies.
+- **Reject all copies at once,** everywhere or only in one folder, for example an old backup. One of every photo stays.
 - **Review burst shots** as a stack and choose what stays.
 - **Recognize the same photo in a different quality**, for example a picture that was sent through a messenger.
 - **Deselect subfolders:** folders without a checkmark are skipped everywhere.

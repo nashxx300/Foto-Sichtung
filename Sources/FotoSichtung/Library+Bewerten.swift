@@ -6,6 +6,7 @@ extension Library {
     // MARK: - Bewerten
 
     func rate(_ rating: Int) {
+        if rating == 1, rejectPairSelection() { return }
         let ids = targetIDs
         // Hinweis gibt `rate(_:ids:)`; dann auch nicht weiterspringen
         let isRefused = ids.contains { loaded($0)?.isRead == false }
@@ -22,6 +23,7 @@ extension Library {
     /// Knopf „Aussortieren“ und ⌫. Geht es nur um vorgeschlagene Kopien o.ä., wie „Vorschlag übernehmen“: prüft das
     /// Original und erledigt den Vorschlag. Sonst wie Taste X.
     func reject() {
+        if rejectPairSelection() { return }
         guard sessionCopy == nil, !refusesMarking() else { return }
         let ids = targetIDs
         guard !ids.isEmpty, !refusesUnread(ids) else { return }
@@ -133,7 +135,7 @@ extension Library {
     /// Wiederholt den zuletzt rückgängig gemachten Schritt (⇧⌘Z): dieselben Bewertungen, dieselben Vorschläge erledigt.
     /// Läuft über `write`/`setRating`/`dropProposals`, ist also selbst wieder rückgängig zu machen.
     func redo() async {
-        guard openStep == nil, !isUndoing, !isRedoing, !isBusy, sessionCopy == nil, deletePlan == nil, !confirmAcceptAll, !refusesMarking(), !refusesUnread() else { return }
+        guard openStep == nil, !isUndoing, !isRedoing, !isBusy, sessionCopy == nil, deletePlan == nil, !asksBeforeBulk, !refusesMarking(), !refusesUnread() else { return }
         guard let step = redoStack.popLast() else {
             notice = String(localized: "Nichts zum Wiederholen.")
             return
@@ -169,7 +171,7 @@ extension Library {
     /// Nimmt den letzten Schritt zurück: alte Sterne und erledigte Vorschläge. Gelöschte Fotos holt man aus
     /// dem Papierkorb zurück.
     func undo() async {
-        guard openStep == nil, !isUndoing, !isBusy, sessionCopy == nil, deletePlan == nil, !confirmAcceptAll, !refusesMarking(), !refusesUnread() else { return }
+        guard openStep == nil, !isUndoing, !isBusy, sessionCopy == nil, deletePlan == nil, !asksBeforeBulk, !refusesMarking(), !refusesUnread() else { return }
         guard let step = undoStack.popLast() else {
             notice = String(localized: "Nichts zum Rückgängigmachen.")
             return

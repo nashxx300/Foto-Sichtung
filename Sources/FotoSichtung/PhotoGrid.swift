@@ -599,6 +599,28 @@ struct DuplicatePairsList: View {
 
     var body: some View {
         let activeGroup = lib.comparisonGroup(for: lib.cursorSet)?.id
+        VStack(spacing: 0) {
+            HStack(spacing: Theme.s2) {
+                Text("Mehrere wählen: ⌘-Klick oder ⇧-Klick, alle Kopien mit ⌘A.").foregroundStyle(.secondary).lineLimit(1)
+                Spacer(minLength: Theme.s2)
+                Button { lib.withFiles { lib.copyCleanupOpen = true } } label: {
+                    Label("Alle Kopien aussortieren …", systemImage: "square.stack.3d.up")
+                }
+                .disabled(lib.isBusy || lib.isOffline)
+                .fixedSize()
+                .help("Alle Kopien auf einmal oder nur die aus einem bestimmten Ordner. Von jedem Foto bleibt eines.")
+            }
+            .font(.callout)
+            .padding(.horizontal, Theme.s4)
+            .padding(.vertical, Theme.s2)
+            Divider()
+            list(activeGroup)
+        }
+        // Eine Auswahl aus dem Raster gilt hier nicht: Darin wären oft Original und Kopie zugleich
+        .onAppear { if lib.selection.count > 1, let id = lib.pairNavigation.entry(lib.cursor) { lib.activate(id) } }
+    }
+
+    private func list(_ activeGroup: String?) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: Theme.s3) {
@@ -692,6 +714,7 @@ struct DuplicateCard: View {
         // Stand der Mediathek zuerst, damit Bewertungen per Taste sofort auf der Karte erscheinen
         let set = lib.librarySet(for: path) ?? loaded
         let isActive = set != nil && lib.cursor == set?.id
+        let isSelected = set.map { lib.selection.contains($0.id) } ?? false
         VStack(alignment: .leading, spacing: 6) {
             // Bild so breit wie die Karte (3:2 wie die meisten Kameras), Original/Kopie und Aussortiert liegen darauf
             let thumbShape = RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous)
@@ -790,25 +813,25 @@ struct DuplicateCard: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .padding(Theme.s2)
         .cardStyle(tint: isOriginal ? Theme.original : nil)
-        // Aktive Karte: darauf wirken 1–5, X, A, V und C
+        // Aktive Karte: darauf wirken 1–5, X, A, V und C. Weitere ausgewählte mit dünnerem Rahmen
         .overlay {
-            if isActive {
+            if isActive || isSelected {
                 RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous)
                     .inset(by: -3)
-                    .strokeBorder(Color.accentColor, lineWidth: 3)
+                    .strokeBorder(Color.accentColor.opacity(isActive ? 1 : 0.7), lineWidth: isActive ? 3 : 2)
             }
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { lib.comparisonID = group.id }
         .onTapGesture {
             if let id = lib.visibleID(for: path) {
-                lib.activate(id)
+                lib.clickPair(id)
             } else {
                 lib.notice = String(localized: "Dieses Foto liegt außerhalb der aktuellen Ansicht. Mit Doppelklick siehst du es im großen Vergleich und kannst es dort bearbeiten.")
             }
             takeFocus()
         }
-        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityAddTraits(isActive || isSelected ? .isSelected : [])
         .task {
             if lib.librarySet(for: path) == nil { loaded = Scanner.set(containing: URL(fileURLWithPath: path)) }
         }

@@ -467,6 +467,7 @@ extension Library {
     /// Das Original wird dafür frisch von der Platte gelesen; Rückgabe: laufende Aufgabe (für Tests)
     @discardableResult
     func acceptProposals() -> Task<Void, Never>? {
+        if rejectPairSelection() { return nil }
         guard sessionCopy == nil, !acceptingProposals, !refusesMarking() else { return nil }
         let wanted = targetIDs.filter { proposals[$0] != nil }
         guard !wanted.isEmpty, !refusesUnread(wanted) else { return nil }

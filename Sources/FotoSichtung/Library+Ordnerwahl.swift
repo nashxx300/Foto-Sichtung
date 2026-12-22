@@ -20,7 +20,7 @@ extension Library {
         UserDefaults.standard.set(all, forKey: Self.choicesKey)
     }
 
-    var canChooseFolders: Bool { !isScanning && !isBusy && sessionCopy == nil && deletePlan == nil && !confirmAcceptAll && !toolOpen }
+    var canChooseFolders: Bool { !isScanning && !isBusy && sessionCopy == nil && deletePlan == nil && !asksBeforeBulk && !toolOpen }
 
     /// Ordner samt Unterordnern mitnehmen oder nicht; der Hauptordner meint nur die Fotos direkt darin
     func include(_ on: Bool, folder path: String) {

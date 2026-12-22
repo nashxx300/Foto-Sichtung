@@ -204,6 +204,10 @@ final class Library {
     @ObservationIgnored var deletedKeys: Set<String> = []
     /// Rückfrage vor "Alle Vorschläge in Ansicht übernehmen"
     var confirmAcceptAll = false
+    /// Dialog „Alle Kopien aussortieren …“
+    var copyCleanupOpen = false
+    /// Eine Rückfrage zu einer Massenaktion ist offen
+    var asksBeforeBulk: Bool { confirmAcceptAll || copyCleanupOpen }
     var lastCopyQuestion: LastCopyQuestion?
     var proposalsByPath: [String: Proposal] = [:]
     /// Vorschläge zugeordnet zur Set-id im geöffneten Ordner

@@ -171,6 +171,8 @@ struct HelpView: View {
             HelpText("Wenn es dasselbe Foto mehrfach gibt, zeigt die App die Kopien nebeneinander. Umschalten oben mit „Raster“ / „Nebeneinander“ (⌘1 / ⌘2).")
             HelpBullets([
                 "Die **aktive Karte** hat einen kräftigen Rahmen. Nur auf sie wirken 1–5, X, A und V. Wechseln: Klick oder Pfeiltasten (↑ ↓ = Gruppe).",
+                "**Mehrere auf einmal:** Mit ⌘-Klick nimmst du einzelne Karten dazu, mit ⇧-Klick alle bis dorthin, mit ⌘A alle Kopien. Beim Aussortieren bleibt von jedem Foto mindestens eines, das du nicht gewählt hast.",
+                "**Alle Kopien aussortieren …** erledigt alles in einem Schritt. Du kannst auch einen Ordner wählen, zum Beispiel eine alte Sicherung: Dann geht nur weg, was es außerhalb davon genau gleich gibt.",
                 "Das **Original** ist blau markiert und bleibt erhalten.",
                 "**Als Original** macht eine andere Kopie zum Original. Das geht nur, wenn die Kopie alles enthält, zum Beispiel auch das RAW.",
                 "**Welches ist das Original?** Unter den Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der ursprüngliche Dateiname. Mit T wird das gewählte Foto zum Original, danach kannst du die Kopie gleich mit A aussortieren.",

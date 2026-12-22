@@ -19,6 +19,29 @@ extension Library {
         cursor = id
     }
 
+    /// Klick auf eine Karte in „Nebeneinander“, mit ⌘ und ⇧ mehrere
+    func clickPair(_ id: String) {
+        let mods = NSEvent.modifierFlags
+        if mods.contains(.command) { togglePair(id) } else if mods.contains(.shift) { extendPairs(to: id) } else { activate(id) }
+    }
+
+    func togglePair(_ id: String) {
+        guard selection.contains(id) else {
+            selection.insert(id)
+            cursor = id
+            return
+        }
+        // Eine Karte bleibt immer gewählt; die aktive muss dazugehören, sonst wirkten die Tasten auf sie allein
+        guard selection.count > 1 else { return }
+        selection.remove(id)
+        if cursor == id { cursor = pairNavigation.ids.first { selection.contains($0) } }
+    }
+
+    func extendPairs(to id: String) {
+        selection.formUnion(pairNavigation.range(from: cursor ?? id, to: id))
+        cursor = id
+    }
+
     /// Genau dieses Set aktiv machen (Cursor und Auswahl)
     func activate(_ id: String) {
         cursor = id
@@ -43,10 +66,15 @@ extension Library {
         })
     }
 
-    /// In „Nebeneinander“ muss das aktive Set sichtbar und die einzige Auswahl sein, sonst wirken
+    /// In „Nebeneinander“ müssen das aktive Set und die Auswahl als Karten zu sehen sein, sonst wirken
     /// 1–5/X/A/V auf Fotos, die man gar nicht sieht
     func ensurePairCursor() {
         guard viewMode == .pairs, let id = pairNavigation.entry(cursor) else { return }
+        if cursor == id, selection.count > 1, selection.contains(id) {
+            let shown = selection.intersection(pairNavigation.ids)
+            if shown != selection { selection = shown }
+            return
+        }
         if cursor != id || selection != [id] { activate(id) }
     }
 
@@ -62,8 +90,12 @@ extension Library {
     }
 
     func selectAll() {
-        guard viewMode == .grid else {
-            notice = String(localized: "„Alle auswählen“ gibt es nur im Raster (⌘1).")
+        if viewMode == .pairs {
+            // Nur die Kopien: Mit den Originalen zusammen bliebe von keinem Foto etwas übrig
+            let copies = pairNavigation.copies
+            guard let first = copies.first else { return }
+            selection = Set(copies)
+            if cursor.map(selection.contains) != true { cursor = first }
             return
         }
         selection = Set(visible.map(\.id))

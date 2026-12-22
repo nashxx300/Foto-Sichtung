@@ -18,6 +18,17 @@ public struct PairNavigation: Equatable, Sendable {
     public let rows: [Row]
     public var ids: [String] { rows.flatMap(\.ids) }
 
+    public var copies: [String] { rows.flatMap(\.copies) }
+
+    /// ⇧-Klick: alles von der einen bis zur anderen Karte, aber nur Karten derselben Art wie die erste. Sonst nähme man
+    /// zwischen zwei Kopien ungefragt die Originale mit.
+    public func range(from: String, to: String) -> [String] {
+        let all = ids
+        guard let a = all.firstIndex(of: from), let b = all.firstIndex(of: to) else { return [to] }
+        let originals = Set(rows.compactMap(\.original))
+        return all[min(a, b)...max(a, b)].filter { $0 == to || originals.contains($0) == originals.contains(from) }
+    }
+
     public init(rows: [Row]) { self.rows = rows.filter { !$0.ids.isEmpty } }
 
     /// Aktive Karte: die bisherige, falls sie hier vorkommt, sonst die erste Kopie (nie ungefragt

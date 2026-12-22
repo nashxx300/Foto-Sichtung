@@ -565,7 +565,6 @@
 "Lade volle Auflösung …" = "Loading full resolution …";
 
 /* Library+Auswahl.swift */
-"„Alle auswählen“ gibt es nur im Raster (⌘1)." = "“Select All” only works in the grid (⌘1).";
 "Pfad kopiert: %@" = "Path copied: %@";
 
 /* Library+Bewerten.swift */
@@ -1370,3 +1369,24 @@
 "**Welches ist das Original?** Unter den Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der ursprüngliche Dateiname. Mit T wird das gewählte Foto zum Original, danach kannst du die Kopie gleich mit A aussortieren." = "**Which one is the original?** Below the photos you see what speaks for one of them, for example more stars or the original file name. T makes the selected photo the original; you can then reject the copy right away with A.";
 "**Beide aussortieren (⇧X)** nimmst du, wenn du das Foto gar nicht mehr brauchst. Vor dem Löschen warnt die App noch einmal, dass kein Exemplar bleibt." = "Use **Reject Both (⇧X)** if you no longer need the photo at all. Before deleting, the app warns you again that none will remain.";
 "Original und Kopien aussortieren, weiter zur nächsten Gruppe" = "Reject the original and its copies, go to the next group";
+
+/* Viele Kopien auf einmal aussortieren */
+"**Mehrere auf einmal:** Mit ⌘-Klick nimmst du einzelne Karten dazu, mit ⇧-Klick alle bis dorthin, mit ⌘A alle Kopien. Beim Aussortieren bleibt von jedem Foto mindestens eines, das du nicht gewählt hast." = "**Several at once:** ⌘-click adds single cards, ⇧-click all cards up to that one, ⌘A all copies. When you reject them, at least one that you did not select stays of every photo.";
+"**Alle Kopien aussortieren …** erledigt alles in einem Schritt. Du kannst auch einen Ordner wählen, zum Beispiel eine alte Sicherung: Dann geht nur weg, was es außerhalb davon genau gleich gibt." = "**Reject All Copies …** does everything in one step. You can also choose a folder, for example an old backup: then only photos go that also exist outside it with exactly the same content.";
+"Was soll aussortiert werden?" = "What do you want to reject?";
+"In dieser Ansicht gibt es keine genau gleichen Fotos zum Aussortieren." = "There are no identical photos to reject in this view.";
+"Von jedem Foto bleibt eines: Vor dem Aussortieren vergleicht die App den ganzen Inhalt. Gelöscht wird noch nichts, rückgängig geht mit ⌘Z." = "One of every photo stays: before rejecting, the app compares the entire content. Nothing is deleted yet, and you can undo with ⌘Z.";
+"Zeigt auch, welche Fotos es nur in einem der beiden Ordner gibt" = "Also shows which photos exist in only one of the two folders";
+"Prüfen und aussortieren" = "Check and Reject";
+"Alles aus „%@“" = "Everything in “%@”";
+"Nur, was es außerhalb dieses Ordners auch gibt" = "Only what also exists outside this folder";
+"Überall die Kopien" = "The copies everywhere";
+"Die Originale bleiben, egal in welchem Ordner" = "The originals stay, whichever folder they are in";
+"Nichts aussortiert: Hier gibt es kein Foto, von dem ein genau gleiches bleibt." = "Nothing rejected: there is no photo here of which an identical one would stay.";
+"keine genau gleiche Kopie" = "no identical copy";
+"es bliebe kein Exemplar" = "none would remain";
+"Kopien aussortiert" = "Copies Rejected";
+"Mehrere wählen: ⌘-Klick oder ⇧-Klick, alle Kopien mit ⌘A." = "Select several: ⌘-click or ⇧-click, all copies with ⌘A.";
+"Alle Kopien aussortieren …" = "Reject All Copies …";
+"Alle Kopien auf einmal oder nur die aus einem bestimmten Ordner. Von jedem Foto bleibt eines." = "All copies at once or only those in one folder. One of every photo stays.";
+"Kopien nach Ordner aussortieren …" = "Reject Copies by Folder …";
