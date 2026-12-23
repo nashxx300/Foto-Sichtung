@@ -69,16 +69,45 @@ public struct BurstSeries: Identifiable, Hashable, Sendable {
         public var id: String { ids[0] }
     }
 
+    /// Wofür die Fotos wahrscheinlich gedacht sind. `time`: Zeitraffer und lange Belichtungen
+    public enum Kind: String, Hashable, Sendable, CaseIterable { case burst, exposure, focus, panorama, time }
+
     public var shots: [Shot]
+    /// Was sich allein aus den Aufnahmedaten ergibt; `kind(_:)` nimmt dazu, was `SeriesLook` gefunden hat
+    public var kind = Kind.burst
     /// Warum die Fotos vielleicht zusammengehören (Fokus-Stapel, Belichtungsreihe, Zeitraffer), sonst nil
     public var stack: String?
     public var id: String { shots[0].id }
     public var ids: [String] { shots.flatMap(\.ids) }
     public var duration: Double { (shots.last?.time ?? 0) - (shots.first?.time ?? 0) }
 
-    public init(shots: [Shot], stack: String? = nil) {
+    public init(shots: [Shot], kind: Kind = .burst, stack: String? = nil) {
         self.shots = shots
+        self.kind = kind
         self.stack = stack
+    }
+
+    /// Die Notizen der Kamera sind am sichersten, dann ein erkannter Schwenk, dann die Aufnahmedaten
+    public func kind(_ look: SeriesLook?) -> Kind {
+        guard let look else { return kind }
+        return look.focus ? .focus : look.exposure ? .exposure : look.panorama ? .panorama : kind
+    }
+
+    /// Woran `kind(_:)` das erkennt, nil = eine normale Serie
+    public func why(_ look: SeriesLook?) -> String? {
+        if look?.focus == true { return String(localized: "die Kamera hat den Fokus von Foto zu Foto verstellt") }
+        if look?.exposure == true { return String(localized: "sie sind verschieden belichtet") }
+        if look?.panorama == true, kind != .panorama { return String(localized: "die Kamera schwenkt von Foto zu Foto in eine Richtung") }
+        return stack
+    }
+
+    private static let panoramaName = try! NSRegularExpression(pattern: #"[-_ ](HDR[-_ ]?)?pano(rama)?([-_ ]?\d+)?$"#, options: .caseInsensitive)
+
+    /// „foto_0050_Panorama“ -> „foto_0050“: Bearbeitungsprogramme benennen ein fertiges Panorama nach einem seiner Einzelbilder
+    static func panoramaSource(_ stem: String) -> String? {
+        let all = NSRange(stem.startIndex..., in: stem)
+        guard let m = panoramaName.firstMatch(in: stem, range: all), let r = Range(m.range, in: stem), r.lowerBound > stem.startIndex else { return nil }
+        return String(stem[..<r.lowerBound])
     }
 
     /// Weniger Fotos sind keine Serie
@@ -168,7 +197,14 @@ public struct BurstSeries: Identifiable, Hashable, Sendable {
     /// `stacks`: Bilder, die Landscape Post gemeinsam verwendet (`Deleter.stacks`)
     public static func find(in sets: [PhotoSet], info: [String: ShotInfo], gap: Double, stacks: [Set<String>] = []) -> [BurstSeries] {
         struct Item { let set: PhotoSet, info: ShotInfo }
-        let items = sets.compactMap { s in info[s.id].map { Item(set: s, info: $0) } }.filter { isCandidate($0.set) }
+        // Ein fertiges Panorama gehört nicht zu den Einzelbildern, es verrät aber, wofür sie waren
+        var panoramas = Set<String>(), finished = Set<String>()
+        for s in sets {
+            guard let source = panoramaSource(s.stem) else { continue }
+            finished.insert(s.id)
+            panoramas.insert(s.dir.path + "/" + source)
+        }
+        let items = sets.compactMap { s in info[s.id].map { Item(set: s, info: $0) } }.filter { isCandidate($0.set) && !finished.contains($0.set.id) }
         // Etwas Spielraum: „alle 2 Sekunden“ sind bei der Kamera auch einmal 2,03
         let limit = gap * 1.05 + 0.005
         var result: [BurstSeries] = []
@@ -182,7 +218,10 @@ public struct BurstSeries: Identifiable, Hashable, Sendable {
                 defer { shots = [] }
                 guard shots.count >= minShots else { return }
                 let paths = shots.map { $0.items.flatMap { $0.set.images.map(\.standardizedFileURL.path) } }
-                result.append(BurstSeries(shots: shots.map(\.shot), stack: reason(shots.map { $0.items[0].info }, paths: paths, stacks: stacks)))
+                let why = shots.contains { $0.items.contains { panoramas.contains($0.set.dir.path + "/" + $0.set.stem) } }
+                    ? (.panorama, String(localized: "es gibt daraus schon ein fertiges Panorama"))
+                    : reason(shots.map { $0.items[0].info }, paths: paths, stacks: stacks)
+                result.append(BurstSeries(shots: shots.map(\.shot), kind: why?.0 ?? .burst, stack: why?.1))
             }
             for x in ordered {
                 if let i = shots.lastIndex(where: { $0.shot.time == x.info.time && x.info.hasFraction && isVersion(x.set, of: $0.items[0].set) }) {
@@ -204,24 +243,24 @@ public struct BurstSeries: Identifiable, Hashable, Sendable {
         a.typeLabel != b.typeLabel || a.stem.hasPrefix(b.stem) || b.stem.hasPrefix(a.stem)
     }
 
-    private static func reason(_ info: [ShotInfo], paths: [[String]], stacks: [Set<String>]) -> String? {
+    private static func reason(_ info: [ShotInfo], paths: [[String]], stacks: [Set<String>]) -> (Kind, String)? {
         for s in stacks {
             let used = paths.filter { $0.contains(where: s.contains) }.count
-            if used >= minShots, used * 2 >= paths.count { return String(localized: "Landscape Post verwendet sie gemeinsam") }
+            if used >= minShots, used * 2 >= paths.count { return (.focus, String(localized: "Landscape Post verwendet sie gemeinsam")) }
         }
         if info.contains(where: { $0.exposureMode == 2 }) || Set(info.compactMap(\.bias).map { ($0 * 100).rounded() }).count > 1 {
-            return String(localized: "sie sind verschieden belichtet")
+            return (.exposure, String(localized: "sie sind verschieden belichtet"))
         }
         // Von Hand belichtet und trotzdem verschieden hell: eine Reihe, keine wechselnde Automatik
         if info.allSatisfy({ $0.exposureMode == 1 }) {
             let light = info.compactMap { i in i.exposure.flatMap { t in t > 0 ? log2(t) - 2 * log2(max(i.aperture ?? 1, 0.1)) : nil } }
-            if let lo = light.min(), let hi = light.max(), hi - lo >= 0.9 { return String(localized: "sie sind verschieden belichtet") }
+            if let lo = light.min(), let hi = light.max(), hi - lo >= 0.9 { return (.exposure, String(localized: "sie sind verschieden belichtet")) }
         }
-        if info.contains(where: { ($0.exposure ?? 0) >= 1 }) { return String(localized: "sie sind lange belichtet") }
+        if info.contains(where: { ($0.exposure ?? 0) >= 1 }) { return (.time, String(localized: "sie sind lange belichtet")) }
         let steps = zip(info.dropFirst(), info).map { $0.time - $1.time }.sorted()
         let middle = steps[steps.count / 2]
         if steps.count >= 7, middle >= 0.9, steps[0] > middle * 0.85, steps[steps.count - 1] < middle * 1.15 {
-            return String(localized: "sie entstanden in gleichmäßigem Abstand, wie bei einem Zeitraffer")
+            return (.time, String(localized: "sie entstanden in gleichmäßigem Abstand, wie bei einem Zeitraffer"))
         }
         return nil
     }

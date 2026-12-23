@@ -14,6 +14,7 @@ struct SeriesView: View {
             Color(nsColor: .windowBackgroundColor)
             VStack(spacing: Theme.s3) {
                 header
+                if model.openID == nil, !model.series.isEmpty { kinds }
                 if let summary = lib.deleteSummary { DeleteSummaryBanner(summary: summary) }
                 Group {
                     if let s = model.current {
@@ -107,6 +108,29 @@ struct SeriesView: View {
         .hudStyle()
     }
 
+    /// Filter nach Art der Serie, daneben, wie weit die Prüfung ist
+    private var kinds: some View {
+        let n = lib.cached("seriesKinds-\(model.sessionID ?? "")-\(model.onlyOpen)", lib.contentVersion + lib.ratingVersion + model.version) { model.kindCounts(lib: lib) }
+        let shown = BurstSeries.Kind.allCases.filter { $0 != .time || n[$0] != nil || model.kindFilter == $0 }
+        return HStack(spacing: Theme.s3) {
+            Picker("Art", selection: $model.kindFilter) {
+                Text("Alle (\(n.values.reduce(0, +)))").tag(BurstSeries.Kind?.none)
+                ForEach(shown, id: \.self) { k in Text("\(k.plural) (\(n[k] ?? 0))").tag(BurstSeries.Kind?.some(k)) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .disabled(model.working)
+            .help("Nur Serien dieser Art zeigen. Stapel und Panoramen erkennt die App nicht immer.")
+            if let p = model.lookProgress {
+                ProgressView().controlSize(.small)
+                Text("Suche Stapel und Panoramen … \(p.done) von \(p.total)").foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.callout)
+    }
+
     @ViewBuilder private var tiles: some View {
         if model.series.isEmpty {
             if model.progress != nil {
@@ -115,6 +139,9 @@ struct SeriesView: View {
                 ContentUnavailableView("Keine Serien", systemImage: "checkmark.circle",
                                        description: Text("Hier gibt es keine \(BurstSeries.minShots) Fotos mit so kurzem Abstand. Oben lässt sich der Abstand vergrößern."))
             }
+        } else if model.listed.isEmpty {
+            ContentUnavailableView("Nichts von dieser Art", systemImage: "square.stack.3d.down.right",
+                                   description: Text(model.lookProgress == nil ? "Unter „Alle“ siehst du die übrigen Serien." : "Die App sucht noch danach."))
         } else if model.onlyOpen, model.listed.allSatisfy({ model.isDone($0, lib: lib) }) {
             ContentUnavailableView("Alles durchgesehen", systemImage: "checkmark.circle",
                                    description: Text("Hier ist keine Serie mehr offen. Ohne „Nur offene“ siehst du die erledigten."))
@@ -127,7 +154,7 @@ struct SeriesView: View {
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: Theme.s4)], alignment: .leading, spacing: Theme.s4) {
                         ForEach(model.sessions.filter { model.sessionID == nil || $0.id == model.sessionID }) { session in
-                            let list = model.onlyOpen ? session.series.filter { !model.isDone($0, lib: lib) } : session.series
+                            let list = session.series.filter { model.matches($0) && (!model.onlyOpen || !model.isDone($0, lib: lib)) }
                             if !list.isEmpty {
                                 Section {
                                     ForEach(list) { s in SeriesTile(model: model, series: s) { model.open(s, lib: lib) } }
@@ -153,7 +180,7 @@ struct SeriesView: View {
 
     private var footer: some View {
         let rejected = lib.cached("seriesRejected", lib.contentVersion + lib.ratingVersion + model.version) { model.rejected(lib: lib) }
-        let open = lib.cached("seriesListed-\(model.sessionID ?? "")", lib.contentVersion + lib.ratingVersion + model.version) {
+        let open = lib.cached("seriesListed-\(model.sessionID ?? "")-\(model.kindFilter?.rawValue ?? "")", lib.contentVersion + lib.ratingVersion + model.version) {
             model.listed.count { !model.isDone($0, lib: lib) }
         }
         return HStack(spacing: Theme.s3) {
@@ -184,6 +211,31 @@ struct SeriesView: View {
         .padding(.vertical, Theme.s2)
         .hudStyle()
     }
+}
+
+extension BurstSeries.Kind {
+    var plural: String {
+        switch self {
+        case .burst: String(localized: "Serien")
+        case .exposure: String(localized: "Belichtungsstapel")
+        case .focus: String(localized: "Fokusstapel")
+        case .panorama: String(localized: "Panoramen")
+        case .time: String(localized: "Zeitraffer, lange belichtet")
+        }
+    }
+
+    /// Für eine einzelne Serie - nie ganz sicher, deshalb „vielleicht“
+    var label: String {
+        switch self {
+        case .burst: String(localized: "Serie")
+        case .exposure: String(localized: "Vielleicht ein Belichtungsstapel")
+        case .focus: String(localized: "Vielleicht ein Fokusstapel")
+        case .panorama: String(localized: "Vielleicht ein Panorama")
+        case .time: String(localized: "Vielleicht ein Zeitraffer oder Stapel")
+        }
+    }
+
+    var icon: String { self == .panorama ? "pano" : self == .time ? "timelapse" : "square.3.layers.3d" }
 }
 
 private func startText(_ s: BurstSeries) -> String {
@@ -238,7 +290,7 @@ private struct SeriesTile: View {
             TagCapsule(text: left == 0 ? String(localized: "alle aussortiert") : left == series.shots.count ? String(localized: "bleibt zusammen") : String(localized: "\(left) behalten"),
                        systemImage: "checkmark", tint: Theme.original, filled: true)
         } else if model.lock(series) != nil {
-            TagCapsule(text: String(localized: "Vielleicht ein Stapel"), systemImage: "square.3.layers.3d", tint: .orange, filled: true)
+            TagCapsule(text: model.kind(series).label, systemImage: model.kind(series).icon, tint: .orange, filled: true)
         }
     }
 }
@@ -269,9 +321,9 @@ private struct SeriesDetail: View {
             .monospacedDigit()
             if let why = model.lock(series), !done {
                 HStack {
-                    HintRow(systemImage: "square.3.layers.3d", tint: .orange,
-                            text: String(localized: "Vielleicht ein Stapel: \(why). Solche Fotos braucht man meist alle zusammen, deshalb ist das Aussortieren gesperrt."))
-                    Button("Kein Stapel") { model.unlock(series) }.help("Sperre für diese Serie aufheben")
+                    HintRow(systemImage: model.kind(series).icon, tint: .orange,
+                            text: String(localized: "\(model.kind(series).label): \(why). Solche Fotos braucht man meist alle zusammen, deshalb ist das Aussortieren gesperrt."))
+                    Button(model.kind(series) == .panorama ? "Kein Panorama" : "Kein Stapel") { model.unlock(series) }.help("Sperre für diese Serie aufheben")
                 }
             }
             bigImage(kept)

@@ -2,6 +2,18 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.6.0
+
+### New
+
+- **Bursts by kind:** Above the tiles you can now choose to see only bursts, exposure brackets, focus stacks or panoramas. If there
+  are time-lapses or long exposures, they get their own choice too.
+- **Recognizing panoramas:** The app notices when the camera pans in one direction from photo to photo. Like stacks, these bursts
+  are locked until you click “Not a Panorama”.
+- **Recognizing focus stacks:** Many cameras note in the photo that they shifted the focus. The app now uses that.
+
+The check runs in the background and its result is remembered. It does not recognize everything, so keep looking for yourself.
+
 ## 1.5.5
 
 ### Improved

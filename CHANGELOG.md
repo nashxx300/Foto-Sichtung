@@ -2,6 +2,18 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.6.0
+
+### Neu
+
+- **Serienaufnahmen nach Art:** Über den Kacheln wählst du jetzt, ob du nur Serien, Belichtungsstapel, Fokusstapel oder
+  Panoramen sehen willst. Gibt es Zeitraffer oder lange Belichtungen, haben auch die eine eigene Auswahl.
+- **Panoramen erkennen:** Die App merkt, wenn die Kamera von Foto zu Foto in eine Richtung schwenkt. Solche Serien sind wie Stapel
+  gesperrt, bis du „Kein Panorama“ anklickst.
+- **Fokusstapel erkennen:** Viele Kameras notieren im Foto, dass sie den Fokus verstellt haben. Das wertet die App jetzt aus.
+
+Die Prüfung läuft im Hintergrund, das Ergebnis wird gemerkt. Alles erkennt sie nicht, schau also weiter selbst hin.
+
 ## 1.5.5
 
 ### Verbessert

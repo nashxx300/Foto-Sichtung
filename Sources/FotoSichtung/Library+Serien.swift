@@ -10,6 +10,8 @@ final class SeriesModel {
     private(set) var sessions: [Session] = []
     /// Nur diese Session zeigen, nil = alle
     var sessionID: String? { didSet { if sessionID != oldValue { openID = nil } } }
+    /// Nur Serien dieser Art zeigen, nil = alle
+    var kindFilter: BurstSeries.Kind?
     /// Durchgesehene Serien ausblenden
     var onlyOpen = false
     @ObservationIgnored private var rootPath = "/"
@@ -44,6 +46,15 @@ final class SeriesModel {
     private var marks: [String: Set<String>] = [:]
     /// Von Hand als „kein Stapel“ freigegeben
     private var unlocked = Set<String>()
+    /// Was die genauere Prüfung ergeben hat (Serien-Id)
+    private var looks: [String: SeriesLook] = [:]
+    /// Wie viele Serien gerade noch auf Stapel und Panoramen geprüft werden
+    private(set) var lookProgress: (done: Int, total: Int)?
+    /// Alles je Geprüfte (`SeriesLook.Job.key`), nil = noch nicht von der Platte geladen
+    @ObservationIgnored private var knownLooks: [String: SeriesLook]?
+    @ObservationIgnored private var lookTask: Task<Void, Never>?
+    /// Ohne Laufwerk gilt nur, was schon bekannt ist
+    @ObservationIgnored private var canLook = false
     /// Woran schon gearbeitet wurde (Set-Id -> Grund)
     private var work: [String: String] = [:]
     /// Angesehen und behalten - damit eine Serie nach dem Neustart nicht wieder als offen gilt
@@ -59,7 +70,23 @@ final class SeriesModel {
     @ObservationIgnored private var last: (id: String, marks: Set<String>)?
 
     /// Was gerade durchgesehen wird: eine Session oder alles
-    var listed: [BurstSeries] { sessions.first { $0.id == sessionID }?.series ?? series }
+    var listed: [BurstSeries] {
+        let list = inSession
+        return kindFilter == nil ? list : list.filter(matches)
+    }
+
+    private var inSession: [BurstSeries] { sessions.first { $0.id == sessionID }?.series ?? series }
+
+    /// Passt zum Filter. Die geöffnete Serie bleibt dabei, auch wenn sich ihre Art gerade erst herausstellt - sonst ginge das Blättern nicht weiter
+    func matches(_ s: BurstSeries) -> Bool { kindFilter == nil || kind(s) == kindFilter || s.id == openID }
+
+    /// Von Hand freigegeben = eine normale Serie
+    func kind(_ s: BurstSeries) -> BurstSeries.Kind { unlocked.contains(s.id) ? .burst : s.kind(looks[s.id]) }
+
+    /// Wie viele Serien jeder Art es in der gewählten Session gibt
+    func kindCounts(lib: Library) -> [BurstSeries.Kind: Int] {
+        inSession.reduce(into: [:]) { n, s in if !onlyOpen || !isDone(s, lib: lib) { n[kind(s), default: 0] += 1 } }
+    }
 
     private func sortIntoSessions() {
         var order: [String] = [], groups: [String: [BurstSeries]] = [:]
@@ -103,6 +130,7 @@ final class SeriesModel {
         let snapshot = sets, inMemory = entries
         // Set-Ids sind Pfade wie beim Einlesen, also mit dem Hauptordner so, wie er geöffnet wurde
         rootPath = lib.root?.path ?? "/"
+        canLook = true
         progress = (0, 0)
         // Nur die Hälfte der Kerne: es läuft nebenbei. Auf dem Netzlaufwerk wartet man nur auf das Lesen
         let parallel = lib.rootIsLocal ? max(ProcessInfo.processInfo.activeProcessorCount / 2, 2) : 4
@@ -126,6 +154,7 @@ final class SeriesModel {
                 searched = true
                 progress = nil
                 lib.saveOfflineList()
+                lookCloser()
             } catch {
                 guard generation == mine else { return }
                 progress = nil
@@ -142,6 +171,7 @@ final class SeriesModel {
         entries = stored
         rootPath = lib.root?.path ?? "/"
         searched = !stored.isEmpty
+        canLook = false
         let mine = generation
         Task { await group(mine) }
     }
@@ -151,14 +181,20 @@ final class SeriesModel {
         task?.cancel()
         task = nil
         progress = nil
+        lookTask?.cancel()
+        lookTask = nil
+        lookProgress = nil
     }
 
     /// Anderer Ordner
     func reset() {
         cancel()
         sessionID = nil
+        kindFilter = nil
         onlyOpen = false
         series = []
+        looks = [:]
+        canLook = false
         searched = false
         requested = false
         problem = nil
@@ -181,7 +217,68 @@ final class SeriesModel {
     private func regroup() {
         guard searched, progress == nil else { return }
         let mine = generation
-        Task { await group(mine) }
+        Task {
+            await group(mine)
+            if generation == mine { lookCloser() }
+        }
+    }
+
+    // MARK: Stapel und Panoramen
+
+    private func jobs(_ list: [BurstSeries]) -> [SeriesLook.Job] {
+        let byID = Dictionary(sets.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return list.compactMap { SeriesLook.Job($0, sets: byID) }
+    }
+
+    /// Schon Bekanntes übernehmen; liest keine Fotos
+    private func useKnownLooks() async {
+        if knownLooks == nil {
+            let stored = await Task.detached { Self.lookStore.load() }.value
+            if knownLooks == nil { knownLooks = stored }
+        }
+        let known = knownLooks ?? [:]
+        looks = Dictionary(jobs(series).compactMap { j in known[j.key].map { (j.series.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        version += 1
+    }
+
+    /// Alle noch nicht geprüften Serien im Hintergrund ansehen
+    private func lookCloser() {
+        lookTask?.cancel()
+        lookProgress = nil
+        guard canLook else { return }
+        let todo = jobs(series.filter { looks[$0.id] == nil })
+        guard !todo.isEmpty else { return }
+        lookProgress = (0, todo.count)
+        lookTask = Task {
+            await SeriesLook.read(todo, parallel: 3) { found in await self.took(found, of: todo) }
+            guard !Task.isCancelled else { return }
+            lookProgress = nil
+            saveLooks()
+        }
+    }
+
+    private func took(_ found: [String: SeriesLook], of jobs: [SeriesLook.Job]) {
+        // Inzwischen anders gruppiert oder anderer Ordner: merken ja, anzeigen nur, was es noch gibt
+        knownLooks?.merge(found) { _, new in new }
+        guard let p = lookProgress else { return }
+        for j in jobs { if let l = found[j.key] { looks[j.series.id] = l } }
+        lookProgress = (min(p.done + max(found.count, 1), p.total), p.total)
+        version += 1
+        if p.done / 500 != (p.done + found.count) / 500 { saveLooks() }
+    }
+
+    private func saveLooks() {
+        guard let all = knownLooks else { return }
+        Task.detached(priority: .background) { Self.lookStore.save(all) }
+    }
+
+    /// Vor dem Aussortieren muss feststehen, ob man die Fotos alle zusammen braucht
+    private func lookNow(_ s: BurstSeries) async {
+        guard canLook, looks[s.id] == nil, let job = jobs([s]).first else { return }
+        guard let l = await Task.detached(priority: .userInitiated, operation: { await SeriesLook.read(job) }).value else { return }
+        knownLooks?[job.key] = l
+        looks[s.id] = l
+        version += 1
     }
 
     private func group(_ mine: Int) async {
@@ -195,6 +292,8 @@ final class SeriesModel {
         guard generation == mine, gap == self.gap else { return }
         series = found
         self.work = work
+        await useKnownLooks()
+        guard generation == mine, gap == self.gap else { return }
         version += 1
         if openID != nil, current == nil { openID = nil }
         if let c = current, !c.shots.contains(where: { $0.id == cursor }) { cursor = c.shots.first?.id }
@@ -206,12 +305,15 @@ final class SeriesModel {
         let position = openID.flatMap { id in series.firstIndex { $0.id == id } }
         series = series.compactMap { s in
             var s = s
+            let id = s.id
             s.shots = s.shots.compactMap { shot in
                 var shot = shot
                 shot.ids.removeAll { lib.loaded($0) == nil }
                 return shot.ids.isEmpty ? nil : shot
             }
-            return s.shots.count >= BurstSeries.minShots ? s : nil
+            guard s.shots.count >= BurstSeries.minShots else { return nil }
+            if s.id != id { looks[s.id] = looks[id] }
+            return s
         }
         version += 1
         if position != nil, current == nil { openID = nil }
@@ -248,8 +350,25 @@ final class SeriesModel {
         survivors(s, lib: lib).allSatisfy { $0.ids.contains(where: decided.contains) }
     }
 
-    func lock(_ s: BurstSeries) -> String? { unlocked.contains(s.id) ? nil : s.stack }
-    func unlock(_ s: BurstSeries) { unlocked.insert(s.id) }
+    func lock(_ s: BurstSeries) -> String? { unlocked.contains(s.id) ? nil : s.why(looks[s.id]) }
+    func unlock(_ s: BurstSeries) {
+        unlocked.insert(s.id)
+        version += 1
+    }
+
+    private func checkKind(_ s: BurstSeries) async {
+        guard canLook, looks[s.id] == nil else { return }
+        working = true
+        notice = String(localized: "Prüfe noch, ob die Fotos zusammengehören …")
+        await lookNow(s)
+        working = false
+        notice = nil
+    }
+
+    private func lockedNotice(_ s: BurstSeries) -> String {
+        kind(s) == .panorama ? String(localized: "Gesperrt: Das sind vielleicht Einzelbilder für ein Panorama. Mit „Kein Panorama“ gibst du die Serie frei.")
+            : String(localized: "Gesperrt: Das ist vielleicht ein Stapel. Mit „Kein Stapel“ gibst du die Serie frei.")
+    }
 
     func kept(_ s: BurstSeries, lib: Library) -> Set<String> {
         if let m = marks[s.id] { return m }
@@ -271,6 +390,7 @@ final class SeriesModel {
         notice = nil
         openID = s.id
         cursor = (survivors(s, lib: lib).first ?? s.shots.first)?.id
+        Task { await lookNow(s) }
     }
 
     func step(_ delta: Int) {
@@ -300,7 +420,9 @@ final class SeriesModel {
     func rejectRest(lib: Library) async {
         guard !working, let s = current, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning, !lib.contentPending else { return }
         guard !lib.isOffline || lib.canMark else { notice = lib.offlineHint; return }
-        guard lock(s) == nil else { notice = String(localized: "Gesperrt: Das ist vielleicht ein Stapel. Mit „Kein Stapel“ gibst du die Serie frei."); return }
+        await checkKind(s)
+        guard !working, openID == s.id, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning, !lib.contentPending else { return }
+        guard lock(s) == nil else { notice = lockedNotice(s); return }
         let keep = kept(s, lib: lib)
         guard !keep.isEmpty else { notice = String(localized: "Markiere zuerst mit V, was bleiben soll."); return }
         guard keep.count < s.shots.count else { notice = String(localized: "Es sind alle markiert. Sollen alle bleiben, klicke auf „Zusammen behalten“."); return }
@@ -318,7 +440,9 @@ final class SeriesModel {
         wholeQuestion = nil
         guard !working, let s = current, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning, !lib.contentPending else { return }
         guard !lib.isOffline || lib.canMark else { notice = lib.offlineHint; return }
-        guard lock(s) == nil else { notice = String(localized: "Gesperrt: Das ist vielleicht ein Stapel. Mit „Kein Stapel“ gibst du die Serie frei."); return }
+        await checkKind(s)
+        guard !working, openID == s.id, lib.sessionCopy == nil, !lib.isBusy, !lib.isScanning, !lib.contentPending else { return }
+        guard lock(s) == nil else { notice = lockedNotice(s); return }
         guard !survivors(s, lib: lib).isEmpty else { return }
         let count = special(s, lib: lib).count
         // Die Zustimmung gilt nur für das, wonach gefragt wurde
@@ -408,6 +532,9 @@ final class SeriesModel {
     /// Aufnahmedaten: darf jederzeit gelöscht werden, dann liest die App sie neu
     private nonisolated static let store = BurstSeries.Store(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Foto-Sichtung/aufnahmedaten.plist"))
+
+    private nonisolated static let lookStore = SeriesLook.Store(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Foto-Sichtung/serienart.plist"))
 
     private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Foto-Sichtung/serien.json")
