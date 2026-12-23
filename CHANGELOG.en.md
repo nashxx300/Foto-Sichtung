@@ -2,6 +2,30 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.5.5
+
+### Improved
+
+- **Compare two folders:** “Reject all” now saves the stars in batches instead of photo by photo, which makes it much faster.
+  The checks before that and before deleting are faster too.
+
+## 1.5.4
+
+### Improved
+
+- **Duplicate photos per folder:** The sidebar now says “230 duplicated”, for example, if 230 photos in the folder exist more than
+  once, no matter where the others are. The same number appears at the bottom of Side by Side. Until now the sidebar only counted
+  copies, not originals.
+- **Telling folders with the same name apart:** Below the photos you now see enough of the path to know which one is where, for
+  example “2025 / Holiday / Capture” and “Backup / Holiday / Capture”.
+
+## 1.5.3
+
+### Improved
+
+- **Previews: quick ones first.** Large TIFFs and panoramas no longer hold up the other pictures. They come last, two at a time
+  at most. You will notice this mostly on slow drives.
+
 ## 1.5.2
 
 ### Improved

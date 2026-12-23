@@ -801,7 +801,7 @@
 "Datei-Informationen & EXIF anzeigen (%@)" = "Show file information & EXIF (%@)";
 "%@ aussortieren · 1–5 Sterne (auch für die Auswahl) · ⌘Z rückgängig · ⌘A Alle · %@ Info · %@ vergleichen · %@ Großansicht" = "%@ reject · 1–5 stars (also for the selection) · ⌘Z undo · ⌘A all · %@ info · %@ compare · %@ large view";
 "Zeigt zuerst, was gelöscht wird. Gilt für alle aussortierten Fotos (1★) in dieser Ansicht." = "First shows what will be deleted. Applies to all rejected photos (1★) in this view.";
-"%lld mit Kopien" = "%lld with copies";
+"%lld doppelt" = "%lld duplicated";
 "%lld von %@" = "%lld of %@";
 "Beendet den Filter und zeigt wieder alle Fotos" = "Ends the filter and shows all photos again";
 "aussortieren" = "reject";
@@ -1183,7 +1183,7 @@
 "%@ (abgewählt)" = "%@ (unchecked)";
 "„%@“ ist abgewählt. Setz das Häkchen davor, um den Ordner wieder mitzunehmen." = "“%@” is unchecked. Check the box in front of it to include the folder again.";
 "Jedes Foto in diesem Ordner gibt es auch woanders. Klick zeigt sie nebeneinander, Rechtsklick auf den Ordner kann ihn ganz löschen." = "Every photo in this folder also exists elsewhere. Click to see them side by side; right-click the folder to delete it entirely.";
-"Nur die Kopien dieses Ordners und ihre Originale nebeneinander zeigen" = "Show only the copies in this folder and their originals side by side";
+"So viele Fotos aus diesem Ordner gibt es mehrfach, hier oder in einem anderen Ordner. Als Kopie gelten davon hier: %lld. Klick zeigt alle Exemplare nebeneinander." = "This is how many photos in this folder exist more than once, here or in another folder. Of these, counted as copies here: %lld. Click to show them all side by side.";
 "nur Kopien" = "only copies";
 "Nur diesen Ordner mitnehmen" = "Include Only This Folder";
 "Alle Ordner mitnehmen" = "Include All Folders";

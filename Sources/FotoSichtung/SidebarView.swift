@@ -436,7 +436,7 @@ private struct SubfolderRows: View {
                 .contextMenu { Button("Alles neu einlesen") { lib.rescan() }.disabled(lib.isBusy || lib.sessionCopy != nil) }
         }
         if let root = lib.root, let own = list.byPath[root.plainPath] {
-            row(own.id, top: own.id, name: own.displayName, folder: own, copies: own.duplicateCount, count: own.count, bytes: own.bytes, selected: current == .some(own.id))
+            row(own.id, top: own.id, name: own.displayName, folder: own, copies: own.duplicateCount, doubled: list.doubledInRoot, count: own.count, bytes: own.bytes, selected: current == .some(own.id))
                 .padding(.leading, nested ? 16 : 0)
         }
         ForEach(list.tree.rows { list.startsOpen != lib.toggledFolders.contains($0.id) }) { r in
@@ -455,7 +455,7 @@ private struct SubfolderRows: View {
                     .accessibilityLabel(open ? "Zuklappen" : "Aufklappen")
                 }
                 row(r.id, top: r.node.top, name: r.node.parts.map { Library.folderName($0) }.joined(separator: "/"),
-                    folder: r.node.children.isEmpty ? list.byPath[r.id] : nil, copies: list.copies[r.id] ?? 0,
+                    folder: r.node.children.isEmpty ? list.byPath[r.id] : nil, copies: list.copies[r.id] ?? 0, doubled: list.doubled[r.id] ?? 0,
                     count: list.included[r.id] ?? r.node.count, bytes: list.includedBytes[r.id] ?? list.totalBytes[r.id] ?? 0,
                     selected: current == .some(r.id))
             }
@@ -465,16 +465,16 @@ private struct SubfolderRows: View {
 
     /// `folder`: nur wenn genau dieser Ordner gemeint ist, ohne Unterordner (nur dann lässt er sich als Ganzes löschen)
     /// `top`: Ordner, für den das Häkchen gilt (bei „Session/Capture“ die ganze Session)
-    private func row(_ path: String, top: String, name: String, folder: Library.ScannedFolder?, copies: Int, count: Int, bytes: Int64,
+    private func row(_ path: String, top: String, name: String, folder: Library.ScannedFolder?, copies: Int, doubled: Int, count: Int, bytes: Int64,
                      selected: Bool) -> some View {
         let share = lib.share(of: path)
         return HStack(spacing: 0) {
             FolderCheckbox(name: name, share: share) { lib.include($0, folder: top) }
-            title(path, top: top, name: name, folder: folder, copies: copies, count: count, bytes: bytes, selected: selected, off: share == .none)
+            title(path, top: top, name: name, folder: folder, copies: copies, doubled: doubled, count: count, bytes: bytes, selected: selected, off: share == .none)
         }
     }
 
-    private func title(_ path: String, top: String, name: String, folder: Library.ScannedFolder?, copies: Int, count: Int, bytes: Int64, selected: Bool,
+    private func title(_ path: String, top: String, name: String, folder: Library.ScannedFolder?, copies: Int, doubled: Int, count: Int, bytes: Int64, selected: Bool,
                        off: Bool) -> some View {
         let url = folder?.url ?? URL(fileURLWithPath: path, isDirectory: true)
         let onlyCopies = folder?.onlyCopies == true
@@ -483,16 +483,16 @@ private struct SubfolderRows: View {
                           action: {
             if off { lib.notice = String(localized: "„\(name)“ ist abgewählt. Setz das Häkchen davor, um den Ordner wieder mitzunehmen.") } else { lib.showFolder(url) }
         }) {
-            if copies > 0 {
+            if doubled > 0 {
                 Button {
                     lib.showFolder(url)
                     lib.show(.copies)
                 } label: {
-                    TagCapsule(text: onlyCopies ? String(localized: "nur Kopien") : copies == 1 ? String(localized: "1 Kopie") : String(localized: "\(copies) Kopien"), tint: Theme.proposal, filled: selected)
+                    TagCapsule(text: onlyCopies ? String(localized: "nur Kopien") : String(localized: "\(doubled) doppelt"), tint: Theme.proposal, filled: selected)
                 }
                 .buttonStyle(.plain)
                 .help(onlyCopies ? "Jedes Foto in diesem Ordner gibt es auch woanders. Klick zeigt sie nebeneinander, Rechtsklick auf den Ordner kann ihn ganz löschen."
-                      : "Nur die Kopien dieses Ordners und ihre Originale nebeneinander zeigen")
+                      : "So viele Fotos aus diesem Ordner gibt es mehrfach, hier oder in einem anderen Ordner. Als Kopie gelten davon hier: \(copies). Klick zeigt alle Exemplare nebeneinander.")
             }
         }
         .opacity(off ? 0.45 : 1)

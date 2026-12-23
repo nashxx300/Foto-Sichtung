@@ -318,16 +318,17 @@ public struct PreviewStore: Sendable {
     /// RAW: die eingebettete Vorschau, wenn sie groß genug ist und dasselbe Seitenverhältnis hat (gemessen zwei- bis dreimal
     /// so schnell wie QuickLook). Sonst wird das Foto selbst verkleinert - in JPGs steckt meist nur ein winziges Bild, und
     /// nach einer Bearbeitung vielleicht noch das alte.
-    private static func embedded(_ src: CGImageSource, isRaw: Bool) -> (CGImage?, pixels: Int) {
+    static func embedded(_ src: CGImageSource, isRaw: Bool, edge: Int = large) -> (CGImage?, pixels: Int) {
         guard let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int, w > 0, h > 0 else { return (nil, 0) }
         // Ohne „IfAbsent“/„Always“ liefert ImageIO nur, was wirklich in der Datei steckt
         guard isRaw, let image = CGImageSourceCreateThumbnailAtIndex(src, 0, [
-            kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: large,
+            kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: edge,
         ] as CFDictionary) else { return (nil, w * h) }
         let ratio = Double(max(w, h)) / Double(min(w, h))
         let own = Double(max(image.width, image.height)) / Double(max(min(image.width, image.height), 1))
-        let isBigEnough = max(image.width, image.height) >= min(large, max(w, h)) * 95 / 100
+        let isBigEnough = max(image.width, image.height) >= min(edge, max(w, h)) * 95 / 100
         return (isBigEnough && abs(own / ratio - 1) < 0.02 ? image : nil, w * h)
     }
 

@@ -246,7 +246,7 @@ struct PhotoGrid: View {
                     ProgressView().controlSize(.small)
                     Text(lib.loadText ?? "").monospacedDigit()
                 } else if lib.viewMode == .pairs {
-                    Text("\(lib.visibleComparisonGroups.count) mit Kopien")
+                    Text("\(lib.visibleComparisonGroups.count) doppelt")
                 } else {
                     Text((lib.visible.count == lib.sets.count ? lib.folderCountText : String(localized: "\(lib.visible.count) von \(lib.folderCountText)")) + " · \(formatBytes(lib.viewTotal.bytes))")
                         .monospacedDigit()
@@ -784,7 +784,7 @@ struct DuplicateCard: View {
                 Image(systemName: "folder")
                     .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
-                Text(folderLabel(for: path))
+                Text(folderLabel)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -849,16 +849,10 @@ struct DuplicateCard: View {
         }
     }
 
-    private func folderLabel(for p: String) -> String {
-        let u = URL(filePlain: p).deletingLastPathComponent()
-        let comps = u.standardized.pathComponents.filter { $0 != "/" }
-        let skipPrefixes: Set<String> = ["Users", NSUserName(), "Pictures", "Volumes"]
-        var meaningful = comps
-        while let first = meaningful.first, skipPrefixes.contains(first) {
-            meaningful.removeFirst()
-        }
-        if meaningful.count > 2 { meaningful = Array(meaningful.suffix(2)) }
-        return meaningful.joined(separator: " / ")
+    /// Mit so viel vom Pfad, dass sich die Karten der Gruppe unterscheiden
+    private var folderLabel: String {
+        let dir = { (p: String) in URL(filePlain: p).deletingLastPathComponent().plainPath }
+        return FolderLabel.texts(for: ([group.original] + group.proposals.map(\.path)).map(dir))[dir(path)] ?? dir(path)
     }
 }
 

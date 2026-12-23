@@ -296,6 +296,38 @@ extension Library {
         return result
     }
 
+    /// `setRating` für viele Fotos, in Paketen statt mit einem exiftool-Aufruf je Foto. `next` bekommt vor jedem Paket, wie viele
+    /// schon erledigt sind; bei false ist Schluss, der Rest bleibt unverändert. Rückgabe: geschriebene Sets mit neuem Stand
+    func setRatings(_ rating: Int, for all: [PhotoSet], chosenRoots: [URL] = [], next: (Int) -> Bool) async -> [PhotoSet] {
+        guard (0...5).contains(rating), sessionCopy == nil, !refusesOffline() else { return [] }
+        let roots = chosenRoots + [root].compactMap { $0 } + Self.proposalRoots()
+        // Fragt für jeden Pfad das Laufwerk
+        let checked = await Task.detached(priority: .userInitiated) { () -> [(set: PhotoSet, key: String)] in
+            all.filter { Proposals.isAllowed($0.primary.path, roots: roots) }.map { ($0, Proposals.key($0.primary.path)) }
+        }.value
+        if checked.count < all.count, let s = all.first(where: { s in !checked.contains { $0.set.id == s.id } }) {
+            errorMessage = String(localized: "\(s.displayName): Bewertung abgelehnt - liegt außerhalb der erlaubten Ordner.")
+        }
+        var out: [PhotoSet] = []
+        for start in stride(from: 0, to: checked.count, by: 50) {
+            guard next(start), sessionCopy == nil, !isOffline else { break }
+            let part = checked[start..<min(start + 50, checked.count)].map { c in (set: c.set, id: loaded(c.set.id) != nil ? c.set.id : idByKey[c.key]) }
+            guard !refusesUnread(part.map { $0.id ?? $0.set.id }) else { break }
+            let old = part.map { p in p.id.map { markPending(rating, id: $0) } ?? p.set.rating }
+            let results = await RatingWriter.shared.write(rating, for: part.map(\.set))
+            var step = UndoStep(label: Self.ratingLabel(rating))
+            for (p, old) in zip(part, old) {
+                guard let result = results[p.set.id], let updated = finish(rating, for: p.set, id: p.id, old: old, result) else { continue }
+                out.append(updated)
+                guard old != (rating == 0 ? nil : rating) else { continue }
+                step.ratings.append((p.set, old))
+                step.news[p.set.id] = rating
+            }
+            record(step)
+        }
+        return out
+    }
+
     /// Bewertung sofort in der Ansicht zeigen und als offen merken; Rückgabe: alter Wert
     func markPending(_ rating: Int, id: String) -> Int? {
         let old = loaded(id)?.rating

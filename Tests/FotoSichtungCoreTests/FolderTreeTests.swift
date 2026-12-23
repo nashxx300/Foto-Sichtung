@@ -32,3 +32,23 @@ import Testing
     try Data("kaputt".utf8).write(to: dir.appendingPathComponent("x/aufnahmedaten.plist"))
     #expect(store.load().isEmpty)
 }
+
+@Test func groupsCountOncePerFolder() {
+    // Original in S1, Kopie in S2 · beide in S1/Capture · drei Exemplare
+    let n = FolderTree.groupsPerFolder([["/A/S1/Capture", "/A/S2/Capture"], ["/A/S1/Capture"], ["/A/S1/Capture", "/A/S1/Output", "/A"], []])
+    #expect(n == ["/A": 3, "/A/S1": 3, "/A/S1/Capture": 3, "/A/S1/Output": 1, "/A/S2": 1, "/A/S2/Capture": 1])
+}
+
+@Test func folderLabelsTellCopiesApart() {
+    func names(_ dirs: String...) -> [String] { let t = FolderLabel.texts(for: dirs); return dirs.map { t[$0] ?? "?" } }
+    #expect(names("/Volumes/SSD/Fotos/2025/Urlaub/Capture", "/Volumes/SSD/Fotos/Urlaub/Capture") == ["2025 / Urlaub / Capture", "Fotos / Urlaub / Capture"])
+    #expect(names("/Volumes/SSD/A/Capture", "/Volumes/SSD/B/Capture") == ["A / Capture", "B / Capture"])
+    // Beide im selben Ordner, ganz oben, und ein Pfad als Ende des anderen
+    #expect(names("/Volumes/SSD/A/Capture", "/Volumes/SSD/A/Capture") == ["A / Capture", "A / Capture"])
+    #expect(names("/Volumes/SSD", "/") == ["SSD", ""] && names("/Volumes/X/Y", "/Volumes/Z/X/Y") == ["X / Y", "Z / X / Y"])
+    // Weit oben verschieden: gekürzt, aber nur, solange es eindeutig bleibt
+    #expect(names("/V/1/S/a/b/c", "/V/2/S/a/b/c") == ["1 / … / b / c", "2 / … / b / c"])
+    #expect(Set(names("/V/1/S/a/b/c", "/V/2/S/a/b/c", "/V/1/T/a/b/c")).count == 3)
+    // Nur im weggelassenen Anfang verschieden
+    #expect(Set(names("/Volumes/Fotos/x", "/Pictures/Fotos/x")).count == 2)
+}

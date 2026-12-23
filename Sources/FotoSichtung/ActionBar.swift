@@ -78,8 +78,10 @@ struct ActionBar: View {
 
     private func detail(_ p: Proposal, _ s: PhotoSet) -> String {
         guard let o = p.original, !o.isEmpty else { return "\(p.reason) · \(p.foundByShort)" }
-        let url = URL(filePlain: o)
-        return String(localized: "Original: \(url.lastPathComponent) im Ordner „\(url.deletingLastPathComponent().lastPathComponent)“ · \(p.foundByShort)")
+        let url = URL(filePlain: o), dir = url.deletingLastPathComponent().plainPath
+        // Liegt die Kopie in einem gleichnamigen Ordner, steht hier mehr vom Pfad
+        let folder = FolderLabel.texts(for: [dir, s.dir.plainPath])[dir] ?? dir
+        return String(localized: "Original: \(url.lastPathComponent) im Ordner „\(folder)“ · \(p.foundByShort)")
     }
 
     private func row(icon: String, tint: Color, title: String, extra: String? = nil, detail: String) -> some View {

@@ -92,15 +92,34 @@ final class Thumbnails: @unchecked Sendable {
             cache.setObject(img, forKey: key, cost: Int(img.size.width * img.size.height * 4))
             return img
         }
+        guard !Task.isCancelled else { return nil }
+        // Kleine Bilder fürs Raster der Reihe nach und wo möglich selbst gelesen, damit große Dateien die anderen nicht aufhalten.
+        // Größere will der Nutzer gerade genau ansehen: gleich los.
+        let inGrid = size <= Self.gridSize
+        if inGrid, QuickPreview.isPossible(url.pathExtension) {
+            let cost = Self.cost(url, embedded: FileKinds.isRaw(url.pathExtension))
+            guard await queue.enter(cost) else { return nil }
+            let cg = await QuickPreview.image(url, edge: Int(size))
+            await queue.leave(cost)
+            if let cg {
+                let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+                cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
+                return img
+            }
+        }
         let request = QLThumbnailGenerator.Request(
             fileAt: url, size: CGSize(width: size, height: size), scale: 1, representationTypes: .thumbnail)
-        guard !Task.isCancelled else { return nil }
+        let cost = inGrid ? Self.cost(url) : nil
+        if let cost {
+            guard await queue.enter(cost) else { return nil }
+        }
         // QuickLook merkt von selbst nicht, dass weitergescrollt wurde: Ohne Abbruch wartet das sichtbare Bild hinter allen alten
         let rep = await withTaskCancellationHandler {
             try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
         } onCancel: {
             QLThumbnailGenerator.shared.cancel(request)
         }
+        if let cost { await queue.leave(cost) }
         if let rep {
             let img = rep.nsImage
             cache.setObject(img, forKey: key, cost: Int(img.size.width * img.size.height * 4))
@@ -114,6 +133,13 @@ final class Thumbnails: @unchecked Sendable {
         let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
         cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height)
         return img
+    }
+
+    private let queue = SmallFirst()
+
+    private static func cost(_ url: URL, embedded: Bool = false) -> Int64 {
+        var st = stat()
+        return SmallFirst.cost(ext: url.pathExtension, size: stat(url.path, &st) == 0 ? Int64(st.st_size) : 0, embedded: embedded)
     }
 
     private let fallback = FallbackDecoder()

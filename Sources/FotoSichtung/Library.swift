@@ -279,6 +279,10 @@ final class Library {
         var byPath: [String: ScannedFolder]
         /// Kopien darin samt Unterordnern
         var copies: [String: Int]
+        /// Fotos darin samt Unterordnern, die es mehrfach gibt - egal, wo die anderen Exemplare liegen. So viele zeigt „Nebeneinander“.
+        var doubled: [String: Int]
+        /// Dasselbe nur für Fotos direkt im Hauptordner
+        var doubledInRoot: Int
         /// Alle bzw. mitgenommene Fotos darin samt Unterordnern
         var total: [String: Int]
         var included: [String: Int]
@@ -294,8 +298,18 @@ final class Library {
             let folders = scannedFolders
             let tree = FolderTree(root: root?.plainPath ?? "/", counts: Dictionary(folders.map { ($0.id, $0.count) }, uniquingKeysWith: +))
             let on = folders.filter { folderChoice.includes($0.id) }
+            var paths: [URL: String] = [:]
+            let groups = comparisonGroups.map { g in
+                Set(([g.original] + g.proposals.map(\.path)).compactMap { p -> String? in
+                    guard let dir = librarySet(for: p)?.dir else { return nil }
+                    if let known = paths[dir] { return known }
+                    paths[dir] = dir.plainPath
+                    return paths[dir]
+                })
+            }
             return FolderList(tree: tree, byPath: Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }),
                               copies: FolderTree.withParents(folders.filter { $0.duplicateCount > 0 }.map { ($0.id, $0.duplicateCount) }),
+                              doubled: FolderTree.groupsPerFolder(groups), doubledInRoot: groups.count { $0.contains(root?.plainPath ?? "/") },
                               total: FolderTree.withParents(folders.map { ($0.id, $0.count) }), included: FolderTree.withParents(on.map { ($0.id, $0.count) }),
                               totalBytes: FolderTree.withParents(folders.map { ($0.id, $0.bytes) }),
                               includedBytes: FolderTree.withParents(on.map { ($0.id, $0.bytes) }),
@@ -578,23 +592,31 @@ final class Library {
 
     /// Im ganzen geöffneten Ordner
     var allTopicCounts: TopicCounts {
-        cached("topicsAll", contentVersion + ratingVersion + screenshotVersion) { countTopics { _ in true } }
+        cached("topicsAll", contentVersion + ratingVersion + screenshotVersion) { countTopics("All") { _ in true } }
     }
 
     /// Im gewählten Unterordner: dieselben Zahlen wie die Ansicht, die `show(_:)` öffnet
     var topicCounts: TopicCounts {
         guard countedFolder != nil else { return allTopicCounts }
-        return cached("topics", contentVersion + ratingVersion + screenshotVersion) { countTopics(folderCheck()) }
+        return cached("topics", contentVersion + ratingVersion + screenshotVersion) { countTopics("", folderCheck()) }
     }
 
-    private func countTopics(_ inFolder: (URL) -> Bool) -> TopicCounts {
-        var c = TopicCounts(), groups = Set<String>()
+    private func countTopics(_ name: String, _ inFolder: (URL) -> Bool) -> TopicCounts {
+        // Das Teure hängt nicht an den Sternen: beim Bewerten nicht jedes Mal neu
+        var c = cached("topicCopies\(name)", contentVersion) { countCopies(inFolder) }
         for s in sets where inFolder(s.dir) {
             c.all += 1
             if s.isVideo || s.hasCompanionVideo { c.videos += 1 }
             if screenshotCache[s.id] == true { c.screenshots += 1 }
             if s.isGreen { c.green += 1 }
             if s.rating == 1 { c.rejected += 1 }
+        }
+        return c
+    }
+
+    private func countCopies(_ inFolder: (URL) -> Bool) -> TopicCounts {
+        var c = TopicCounts(), groups = Set<String>()
+        for s in sets where inFolder(s.dir) {
             if let g = comparisonGroup(for: s) { groups.insert(g.id) }
         }
         for (id, p) in proposals {

@@ -65,6 +65,16 @@ public struct FolderTree: Sendable {
         return out
     }
 
+    /// Gruppen je Ordner (Pfad): In wie vielen kommt der Ordner oder etwas darunter vor? Jede zählt je Ordner einmal, auch wenn
+    /// mehrere Exemplare darin liegen. `groups`: die Ordner der Exemplare
+    public static func groupsPerFolder(_ groups: [Set<String>]) -> [String: Int] {
+        var out: [String: Int] = [:]
+        for dirs in groups {
+            for path in withParents(dirs.map { ($0, 1) }).keys { out[path, default: 0] += 1 }
+        }
+        return out
+    }
+
     /// Sichtbare Zeilen; `isOpen` entscheidet, was aufgeklappt ist
     public func rows(isOpen: (Node) -> Bool) -> [Row] {
         var out: [Row] = []

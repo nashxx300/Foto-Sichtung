@@ -570,9 +570,8 @@ private struct ComparisonColumn: View {
             HStack(spacing: 6) {
                 Text(URL(filePlain: column.path).lastPathComponent)
                     .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                let parentDir = URL(filePlain: column.path).deletingLastPathComponent()
-                let grandParent = parentDir.deletingLastPathComponent().lastPathComponent
-                let folderName = grandParent.isEmpty ? parentDir.lastPathComponent : "\(grandParent)/\(parentDir.lastPathComponent)"
+                let dir = { (p: String) in URL(filePlain: p).deletingLastPathComponent().plainPath }
+                let folderName = FolderLabel.texts(for: model.columns.map { dir($0.path) })[dir(column.path)] ?? dir(column.path)
                 Text("📁 \(folderName)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)

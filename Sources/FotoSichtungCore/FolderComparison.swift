@@ -176,10 +176,15 @@ public struct FolderComparison: Sendable {
 
     /// Liest die Bewertungen der gemeinsamen Fotos neu von der Platte (andere Programme, ⌘Z)
     public mutating func reloadRatings() {
-        for id in Set(rows.flatMap { [$0.left, $0.right] }) {
-            guard let s = sets[id].map(Self.withFreshRating) else { continue }
-            sets[id] = s
+        let old = Set(rows.flatMap { [$0.left, $0.right] }).compactMap { sets[$0] }
+        let lock = NSLock()
+        var fresh: [PhotoSet] = []
+        // Auf langsamen Platten zählt die Wartezeit je Datei
+        DispatchQueue.concurrentPerform(iterations: old.count) { i in
+            let s = Self.withFreshRating(old[i])
+            lock.withLock { fresh.append(s) }
         }
+        for s in fresh { sets[s.id] = s }
     }
 
     /// Set mit der Bewertung, die jetzt in der Sidecar steht (auch in einer seit dem Einlesen neu angelegten)

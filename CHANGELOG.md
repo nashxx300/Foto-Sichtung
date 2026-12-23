@@ -2,6 +2,30 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.5.5
+
+### Verbessert
+
+- **Zwei Ordner vergleichen:** „Alle aussortieren“ speichert die Sterne jetzt in Paketen statt Foto für Foto und ist damit
+  deutlich schneller. Auch die Prüfung davor und vor dem Löschen läuft schneller.
+
+## 1.5.4
+
+### Verbessert
+
+- **Doppelte Fotos je Ordner:** Links steht jetzt zum Beispiel „230 doppelt“, wenn es 230 Fotos des Ordners mehrfach gibt, egal,
+  wo die anderen Exemplare liegen. Unten in „Nebeneinander“ steht dieselbe Zahl. Bisher zählten links nur die Kopien, nicht die
+  Originale.
+- **Gleichnamige Ordner unterscheiden:** Unter den Fotos steht so viel vom Pfad, dass du siehst, welches Exemplar wo liegt, zum
+  Beispiel „2025 / Urlaub / Capture“ und „Sicherung / Urlaub / Capture“.
+
+## 1.5.3
+
+### Verbessert
+
+- **Vorschaubilder: Schnelles zuerst.** Große TIFs und Panoramen halten die anderen Bilder nicht mehr auf. Sie kommen zum Schluss
+  und höchstens zwei zugleich. Das merkt man vor allem auf langsamen Platten.
+
 ## 1.5.2
 
 ### Verbessert

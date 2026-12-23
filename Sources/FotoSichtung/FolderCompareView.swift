@@ -209,11 +209,11 @@ final class FolderCompareModel {
         }.value
         var changed: [PhotoSet] = []
         await lib.groupedAsync(String(localized: "Aussortiert")) {
-            for (n, id) in ok.enumerated() {
+            changed = await lib.setRatings(1, for: ok.compactMap { checked.sets[$0] }, chosenRoots: [snapshot.leftRoot, snapshot.rightRoot]) { done in
                 // Inzwischen einen anderen Ordner geöffnet: nicht im Verborgenen weiterschreiben
-                guard lib.folderCompare === self, let s = checked.sets[id] else { continue }
-                working = String(localized: "Sortiere aus … \(n + 1) von \(ok.count)")
-                if let updated = await lib.setRating(1, for: s, chosenRoots: [snapshot.leftRoot, snapshot.rightRoot]) { changed.append(updated) }
+                guard lib.folderCompare === self else { return false }
+                working = String(localized: "Sortiere aus … \(done + 1) von \(ok.count)")
+                return true
             }
         }
         var r = checked
