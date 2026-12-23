@@ -30,9 +30,9 @@ public enum VideoDetector {
             defer { try? fh.close() }
             let fileSize = (try? fh.seekToEnd()) ?? 0
             let readLen = min(fileSize, 120_000)
-            if fileSize > 0 {
-                _ = try? fh.seek(toOffset: fileSize - readLen)
-                let tailData = fh.readData(ofLength: Int(readLen))
+            // read(upToCount:) statt readData(ofLength:): Die alte Form bricht bei einem Lesefehler (NAS getrennt) die App ab
+            if fileSize > 0, (try? fh.seek(toOffset: fileSize - readLen)) != nil,
+               let tailData = try? fh.read(upToCount: Int(readLen)) {
                 if tailData.range(of: Data("live-photo".utf8)) != nil
                     || tailData.range(of: Data("content.identifier".utf8)) != nil {
                     return true
@@ -92,7 +92,9 @@ public enum VideoDetector {
             let kind = b[(hdlr.lowerBound + 8)..<(hdlr.lowerBound + 12)]
             if kind.elementsEqual("soun".utf8) { audio += 1 }
             guard kind.elementsEqual("vide".utf8), video == nil else { continue }
-            guard let tkhd = parts.first(where: { $0.type == "tkhd" })?.body, let mdhd = media.first(where: { $0.type == "mdhd" })?.body,
+            // Leere Atome nicht anfassen: Am Ende der Daten zeigt ihr Anfang schon hinter das letzte Byte
+            guard let tkhd = parts.first(where: { $0.type == "tkhd" })?.body, !tkhd.isEmpty,
+                  let mdhd = media.first(where: { $0.type == "mdhd" })?.body, !mdhd.isEmpty,
                   let minf = media.first(where: { $0.type == "minf" })?.body, let stbl = atoms(b, minf).first(where: { $0.type == "stbl" })?.body else { return nil }
             let table = atoms(b, stbl)
             guard let stsd = table.first(where: { $0.type == "stsd" })?.body, stsd.count >= 16,
@@ -151,7 +153,8 @@ public enum VideoDetector {
             } else if length == 0 {
                 length = size - offset
             }
-            guard length >= headerSize, offset + length <= size else { return nil }
+            // Nicht `offset + length`: Eine präparierte 64-Bit-Länge liefe dabei über und bräche die App ab
+            guard length >= headerSize, length <= size - offset else { return nil }
             if head[4..<8].elementsEqual("moov".utf8) {
                 // moov enthält nur Metadaten und Indizes (bei iPhone-Videos meist < 1 MB)
                 guard length - headerSize <= 32_000_000,

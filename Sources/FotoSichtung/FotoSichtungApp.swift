@@ -1,4 +1,5 @@
 import SwiftUI
+import FotoSichtungCore
 
 @main
 struct FotoSichtungApp: App {
@@ -194,5 +195,12 @@ private struct HelpMenuButton: View {
     var body: some View {
         Button("Foto-Sichtung Hilfe") { openWindow(id: HelpView.windowID) }
             .keyboardShortcut("?", modifiers: .command)
+        // Nur in der veröffentlichten Fassung, die eigene setzt den Link auf nil
+        if let link = Erweiterungen.spendenlink {
+            Divider()
+            Button("Kaffee spendieren …") { openURL(link) }
+        }
     }
+
+    @Environment(\.openURL) private var openURL
 }

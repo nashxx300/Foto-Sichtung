@@ -66,7 +66,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 	<key>CFBundleExecutable</key><string>FotoSichtung</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.4.1</string>
+	<key>CFBundleShortVersionString</key><string>1.4.2</string>
 	<key>CFBundleVersion</key><string>BUILD_STAND</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
@@ -91,6 +91,8 @@ if [ "$WEITERGEBEN" = 1 ]; then
     rm -f Weitergeben/Foto-Sichtung.zip
     # --norsrc: sonst liegen ._-Dateien im ZIP, die bei manchen Entpackern die Signatur zerstören
     ditto -c -k --norsrc --keepParent "$APP" Weitergeben/Foto-Sichtung.zip
+    # Nach dem Hochladen mit der Prüfsumme vergleichen, die GitHub neben der Datei anzeigt (README: „Download prüfen“)
+    echo "Prüfsumme: sha256:$(shasum -a 256 Weitergeben/Foto-Sichtung.zip | cut -d' ' -f1)"
     echo "FERTIG: $(pwd)/Weitergeben/Foto-Sichtung.zip"
 else
     echo "FERTIG: $(pwd)/$APP"

@@ -2,6 +2,22 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.4.2
+
+### Sicherheit
+
+- **Absturz durch präparierte Videos behoben.** Ein absichtlich manipuliertes Video in einem Ordner konnte die App beim
+  Einlesen immer wieder abstürzen lassen. Fremder Code konnte dabei nicht laufen, und es ging nichts verloren. Normale
+  Videos waren nicht betroffen. Jetzt werden solche Dateien einfach übersprungen, ein Test sichert das ab.
+- Ebenso stürzt die App nicht mehr ab, wenn beim Lesen eines Videos die Verbindung zum Netzlaufwerk abreißt.
+- **Download prüfen:** In der Anleitung steht jetzt, wie du mit der Prüfsumme kontrollierst, dass die heruntergeladene
+  `Foto-Sichtung.zip` unverändert ist. Sicherheitslücken lassen sich vertraulich melden ([SECURITY.md](SECURITY.md)).
+
+### Neu
+
+- **Kaffee spendieren:** Wer sich bedanken möchte, findet im Menü **Hilfe** den Punkt „Kaffee spendieren …“. Die App bleibt
+  kostenlos, die Spende ist ganz freiwillig.
+
 ## 1.4.1
 
 ### Neu

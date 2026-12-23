@@ -1027,6 +1027,30 @@ private func quickTimeFile(version: UInt8, timescale: UInt32, duration: UInt64, 
     #expect(!broken.livePhotoClip)
 }
 
+/// Absichtlich präparierte Videos aus fremden Ordnern dürfen die App nicht abbrechen (früher: Überlauf, Lesen hinter dem Ende)
+@Test func preparedVideosDoNotCrash() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FotoSichtungTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    func be(_ v: UInt64, _ bytes: Int) -> [UInt8] { (0..<bytes).reversed().map { UInt8(v >> (8 * UInt64($0)) & 0xFF) } }
+    func atom(_ type: String, _ body: [UInt8] = []) -> [UInt8] { be(UInt64(8 + body.count), 4) + Array(type.utf8) + body }
+    func check(_ name: String, _ bytes: [UInt8]) throws {
+        let u = dir.appendingPathComponent(name)
+        try Data(bytes).write(to: u)
+        let t = VideoDetector.traits(u)
+        #expect(t.duration == nil && !t.livePhotoClip)
+        #expect(VideoDetector.details(u) == nil)
+    }
+    let table = atom("stbl", atom("stsd", be(0, 16)) + atom("stts", be(0, 8)))
+    let media = atom("hdlr", be(0, 8) + Array("vide".utf8)) + atom("minf", table)
+
+    // 64-Bit-Länge, die mit dem Anfang zusammen über die größte Zahl hinausgeht
+    try check("ueberlauf.MOV", atom("free") + be(1, 4) + Array("mdat".utf8) + be(UInt64.max, 8) + be(0, 64))
+    // Leeres tkhd bzw. mdhd ganz am Ende der Daten
+    try check("leeres-tkhd.MOV", atom("moov", atom("trak", atom("mdia", atom("mdhd", be(0, 20)) + media) + atom("tkhd"))))
+    try check("leeres-mdhd.MOV", atom("moov", atom("trak", atom("tkhd", be(0, 84)) + atom("mdia", media + atom("mdhd")))))
+}
+
 @Test func duplicateDetectorTimestampPairs() throws {
     // 1. Prefix-Stripping
     #expect(DuplicateDetector.stripTimestampPrefix(from: "20250503_232705_IMG_2014") == "IMG_2014")

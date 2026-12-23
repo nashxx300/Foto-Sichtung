@@ -2,6 +2,22 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.4.2
+
+### Security
+
+- **Fixed a crash caused by prepared videos.** A deliberately manipulated video in a folder could make the app crash again
+  and again while reading the folder. No foreign code could run and nothing was lost. Normal videos were not affected.
+  Such files are now simply skipped, and a test makes sure of it.
+- The app also no longer crashes when the connection to a network drive drops while a video is being read.
+- **Verify the download:** the README now explains how to use the checksum to check that the downloaded
+  `Foto-Sichtung.zip` is unchanged. Security issues can be reported confidentially ([SECURITY.md](SECURITY.md)).
+
+### New
+
+- **Buy me a coffee:** if you'd like to say thanks, you'll find “Buy Me a Coffee …” in the **Help** menu. The app stays
+  free; donating is entirely voluntary.
+
 ## 1.4.1
 
 ### New

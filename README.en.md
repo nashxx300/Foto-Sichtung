@@ -45,7 +45,8 @@ The app is available in English and German. It follows the language of your Mac;
 
    On macOS 14, right-clicking the app in Finder → **Open** is enough.
 
-After that it starts like any other app. If you don't want to trust it, you can read the source code and build it yourself (see below).
+After that it starts like any other app. You can optionally check that the download is unchanged
+(see [Security and privacy](#security-and-privacy)). If you don't want to trust it, you can read the source code and build it yourself (see below).
 
 **New version:** the app does not update itself. Download the new `Foto-Sichtung.zip`, quit the app and replace it in your
 Applications folder. Your ratings and settings are kept; you may need to allow it again as in step 3.
@@ -100,10 +101,29 @@ Supported formats are JPG, HEIC, PNG, TIFF, PSD, the common RAW formats (NEF, CR
 
 The app saves ratings in a small XMP file next to the photo (`Image.NEF` → `Image.xmp`). It never changes the photo itself.
 
-## Privacy
+## Security and privacy
 
-Everything stays on your Mac. The app uploads nothing and collects no data. Only when you click the map link of a photo does
-Apple Maps open with the location where it was taken, and when you share, the photo goes to the recipient you choose.
+An app that can delete photos has to be especially careful. This is what I pay attention to:
+
+- **Everything stays on your Mac.** The app uploads nothing, collects no data and never connects to the internet by itself.
+  Only when you click the map link of a photo does Apple Maps open with the location where it was taken, and when you share,
+  the photo goes to the recipient you choose.
+- **Nothing is deleted permanently.** Deleted files always go to the Trash (see [Please read first](#please-read-first)).
+  The app never changes the photo itself; ratings are stored in a separate XMP file next to it.
+- **Files from elsewhere are no danger.** Photos, videos and file names from other people's folders cannot start programs or
+  inject commands. Links (symlinks) never cause anything to be deleted in other places. The source code is
+  reviewed specifically for such gaps; findings are fixed and covered by tests.
+- **Open and verifiable.** The complete source code is here. If you don't trust the finished app, you can build it yourself
+  (see [Building it yourself](#building-it-yourself)).
+
+**Verify the download (optional):** this shows whether your `Foto-Sichtung.zip` is exactly the file from here and was not
+damaged or replaced on the way.
+
+1. Enter in Terminal: `shasum -a 256 ~/Downloads/Foto-Sichtung.zip`
+2. Compare the long string it shows with the one next to the file on the [Releases](https://github.com/nashxx300/Foto-Sichtung/releases/latest)
+   page (`sha256:…`). If both match, everything is fine.
+
+**Found a security issue?** Please don't report it publicly as an issue, but confidentially as described in [SECURITY.md](SECURITY.md).
 
 ## Building it yourself
 

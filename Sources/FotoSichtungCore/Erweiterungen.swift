@@ -16,6 +16,9 @@ public enum Erweiterungen {
     nonisolated(unsafe) public static var sessiondatei: Sessiondatei?
     /// Für Hinweise in der Oberfläche: „Markiere Fotos in … grün“
     nonisolated(unsafe) public static var fotoprogramme = String(localized: "deinem Fotoprogramm")
+    /// Freiwillige Spende im Menü Hilfe (derselbe Link wie in README und `.github/FUNDING.yml`). Die eigene Fassung
+    /// für Familie und eigene Macs setzt ihn auf nil, dann fehlt der Menüpunkt.
+    nonisolated(unsafe) public static var spendenlink = URL(string: "https://ko-fi.com/nashxx300")
 
     /// Alle Vorschau-Unterordner der Begleitordner (zählen nicht als Bearbeitung und werden nicht mitkopiert)
     static var vorschauordner: Set<String> { Set(begleitordner.flatMap(\.vorschauordner)) }

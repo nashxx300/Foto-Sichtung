@@ -45,7 +45,8 @@ Die App gibt es auf Deutsch und Englisch. Sie richtet sich nach der Sprache dein
 
    Unter macOS 14 genügt im Finder ein Rechtsklick auf die App → **Öffnen**.
 
-Danach startet sie wie jede andere App. Wer ihr nicht vertrauen möchte, kann den Quelltext lesen und sie selbst bauen (siehe unten).
+Danach startet sie wie jede andere App. Ob der Download unverändert ist, kannst du freiwillig prüfen
+(siehe [Sicherheit und Datenschutz](#sicherheit-und-datenschutz)). Wer ihr nicht vertrauen möchte, kann den Quelltext lesen und sie selbst bauen (siehe unten).
 
 **Neue Version:** Die App aktualisiert sich nicht selbst. Lade die neue `Foto-Sichtung.zip`, beende die App und ersetze sie im Ordner
 „Programme“. Deine Bewertungen und Einstellungen bleiben, die Freigabe aus Schritt 3 kann noch einmal nötig sein.
@@ -102,10 +103,30 @@ Unterstützt werden JPG, HEIC, PNG, TIFF, PSD, die gängigen RAW-Formate (NEF, C
 Bewertungen speichert die App in einer kleinen XMP-Datei neben dem Foto (`Bild.NEF` → `Bild.xmp`). Das Foto selbst ändert sie nie.
 
 
-## Datenschutz
+## Sicherheit und Datenschutz
 
-Alles bleibt auf deinem Mac. Die App lädt nichts hoch und sammelt keine Daten. Nur wenn du bei einem Foto auf den Kartenlink
-klickst, öffnet sich Apple Karten mit dem Aufnahmeort, und wenn du teilst, geht das Foto an den gewählten Empfänger.
+Eine App, die Fotos löschen kann, muss besonders sorgfältig sein. Darauf achte ich:
+
+- **Alles bleibt auf deinem Mac.** Die App lädt nichts hoch, sammelt keine Daten und baut selbst keine Verbindung ins Internet
+  auf. Nur wenn du bei einem Foto auf den Kartenlink klickst, öffnet sich Apple Karten mit dem Aufnahmeort, und wenn du teilst,
+  geht das Foto an den gewählten Empfänger.
+- **Nichts wird endgültig gelöscht.** Gelöschtes kommt immer in den Papierkorb (siehe [Bitte zuerst lesen](#bitte-zuerst-lesen)).
+  Das Foto selbst ändert die App nie, Bewertungen stehen in einer eigenen XMP-Datei daneben.
+- **Fremde Dateien sind keine Gefahr.** Fotos, Videos und Dateinamen aus fremden Ordnern können keine Programme starten und keine
+  Befehle einschleusen. Verknüpfungen (Symlinks) führen nie dazu, dass an anderen Orten etwas gelöscht wird. Der Quelltext wird gezielt auf solche
+  Lücken durchgesehen, Funde werden behoben und mit Tests abgesichert.
+- **Offen und nachprüfbar.** Der ganze Quelltext steht hier. Wer der fertigen App nicht vertraut, kann sie selbst bauen
+  (siehe [Selbst bauen](#selbst-bauen)).
+
+**Download prüfen (freiwillig):** So siehst du, ob deine `Foto-Sichtung.zip` genau die Datei von hier ist und unterwegs nicht
+beschädigt oder ausgetauscht wurde.
+
+1. Im Terminal eingeben: `shasum -a 256 ~/Downloads/Foto-Sichtung.zip`
+2. Die angezeigte lange Zeichenfolge mit der vergleichen, die unter [Releases](https://github.com/nashxx300/Foto-Sichtung/releases/latest)
+   neben der Datei steht (`sha256:…`). Stimmen beide überein, ist alles in Ordnung.
+
+**Sicherheitslücke gefunden?** Bitte nicht öffentlich als Issue melden, sondern vertraulich, wie in [SECURITY.md](SECURITY.md)
+beschrieben.
 
 ## Selbst bauen
 
