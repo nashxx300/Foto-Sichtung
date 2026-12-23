@@ -2,6 +2,15 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.5.2
+
+### Improved
+
+- **Side by Side: you can select every card.** With a subfolder chosen on the left, you could only click the photos from that
+  folder, not the same photos from other folders next to them. Now this works for every card you see, including rejecting and
+  deleting. ⌘A and “Reject All Copies…” still apply only to the chosen folder.
+- In Side by Side, the pictures of a group now always have the same height.
+
 ## 1.5.1
 
 ### New

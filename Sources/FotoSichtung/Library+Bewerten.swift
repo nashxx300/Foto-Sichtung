@@ -54,7 +54,7 @@ extension Library {
         let ids = nothingShown ? [] : loupeOpen || selection.isEmpty ? (cursor.map { [$0] } ?? []) : Array(selection)
         var result = ActionTargets()
         for id in ids {
-            guard let s = shown(id) else { continue }
+            guard let s = selectable(id) else { continue }
             result.count += 1
             result.bytes += s.totalSize
             if s.rating != 1 { result.allRejected = false }
@@ -163,7 +163,7 @@ extension Library {
             }
         }
         await ratingsWritten()
-        if let first = (step.news.keys.sorted() + step.proposals.keys.sorted()).first(where: { shown($0) != nil }) { activate(first) }
+        if let first = (step.news.keys.sorted() + step.proposals.keys.sorted()).first(where: { selectable($0) != nil }) { activate(first) }
         undoCounter += 1
         notice = String(localized: "Wiederholt: \(step.label).")
     }
@@ -212,7 +212,7 @@ extension Library {
         let affected = step.ratings.map(\.set.id) + step.proposals.keys.sorted()
         let shown = Set(visible.map(\.id))
         if affected.contains(where: { present.contains($0) && !shown.contains($0) }) { applyFilters() }
-        if let first = affected.first(where: { self.shown($0) != nil }) { activate(first) }
+        if let first = affected.first(where: { selectable($0) != nil }) { activate(first) }
 
         for t in todo {
             if let id = t.id { enqueue(RatingJob(rating: t.new, set: t.set, id: id, old: t.old)) }

@@ -1,8 +1,8 @@
 import Foundation
 
 /// Reihenfolge und Tastatur-Navigation der Ansicht „Nebeneinander“: je Gruppe eine Zeile mit
-/// Original und Kopien. Enthält nur Ids, die in der aktuellen Ansicht liegen (nur die lassen sich
-/// per Taste bewerten).
+/// Original und Kopien. `guests` sind Karten, die nur wegen ihrer Gruppe zu sehen sind (links ist ein Unterordner gewählt, sie
+/// liegen in einem anderen): Man kann sie anklicken und mit den Pfeilen erreichen, aber nichts nimmt sie ungefragt mit.
 public struct PairNavigation: Equatable, Sendable {
     public struct Row: Equatable, Sendable {
         public let original: String?
@@ -18,7 +18,16 @@ public struct PairNavigation: Equatable, Sendable {
     public let rows: [Row]
     public var ids: [String] { rows.flatMap(\.ids) }
 
-    public var copies: [String] { rows.flatMap(\.copies) }
+    public let guests: Set<String>
+
+    /// Alle Kopien der Ansicht (⌘A), ohne Gäste
+    public var copies: [String] { rows.flatMap(\.copies).filter { !guests.contains($0) } }
+
+    /// Worauf die App von selbst springt: Kopien der Ansicht, Gäste nur, wenn es sonst keine gibt - nie ein Original
+    private var targets: Set<String> {
+        let own = copies
+        return Set(own.isEmpty ? rows.flatMap(\.copies) : own)
+    }
 
     /// ⇧-Klick: alles von der einen bis zur anderen Karte, aber nur Karten derselben Art wie die erste. Sonst nähme man
     /// zwischen zwei Kopien ungefragt die Originale mit.
@@ -29,13 +38,17 @@ public struct PairNavigation: Equatable, Sendable {
         return all[min(a, b)...max(a, b)].filter { $0 == to || originals.contains($0) == originals.contains(from) }
     }
 
-    public init(rows: [Row]) { self.rows = rows.filter { !$0.ids.isEmpty } }
+    public init(rows: [Row], guests: Set<String> = []) {
+        self.rows = rows.filter { !$0.ids.isEmpty }
+        self.guests = guests
+    }
 
     /// Aktive Karte: die bisherige, falls sie hier vorkommt, sonst die erste Kopie (nie ungefragt
     /// ein Original, solange es eine Kopie gibt)
     public func entry(_ current: String?) -> String? {
         if let current, ids.contains(current) { return current }
-        return rows.lazy.flatMap(\.copies).first ?? ids.first
+        let targets = targets
+        return rows.lazy.flatMap(\.copies).first { targets.contains($0) } ?? ids.first
     }
 
     /// ← / →: nächste Karte, über Gruppengrenzen hinweg
@@ -60,7 +73,8 @@ public struct PairNavigation: Equatable, Sendable {
     public func nextCopy(outside gone: Set<String>, after current: String?) -> String? {
         let here = rows.firstIndex { row in current.map(row.ids.contains) ?? false } ?? 0
         let order = rows.isEmpty ? [] : rows[here...] + rows[..<here].reversed()
-        return order.lazy.flatMap(\.copies).first { !gone.contains($0) }
+        let targets = targets
+        return order.lazy.flatMap(\.copies).first { !gone.contains($0) && targets.contains($0) }
     }
 
     /// Automatisches Weiterspringen nach einer Bewertung: nur auf Kopien, damit wiederholtes X nie
@@ -68,7 +82,7 @@ public struct PairNavigation: Equatable, Sendable {
     public func nextCopy(after current: String) -> String? {
         let all = ids
         guard let i = all.firstIndex(of: current) else { return nil }
-        let copies = Set(rows.flatMap(\.copies))
-        return all[(i + 1)...].first { copies.contains($0) }
+        let targets = targets
+        return all[(i + 1)...].first { targets.contains($0) }
     }
 }

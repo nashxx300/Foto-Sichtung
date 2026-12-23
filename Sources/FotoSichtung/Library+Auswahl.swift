@@ -48,22 +48,31 @@ extension Library {
         selection = [id]
     }
 
-    /// Zeilen der Ansicht „Nebeneinander“ - nur Sets der aktuellen Ansicht, jedes höchstens einmal
+    /// Zeilen der Ansicht „Nebeneinander“, jedes Set höchstens einmal
     var pairNavigation: PairNavigation { cached("pairs", contentVersion) { buildPairNavigation() } }
 
     func buildPairNavigation() -> PairNavigation {
-        var idByProposalPath: [String: String] = [:]
-        var visibleIDs = Set<String>()
-        for s in visible {
-            visibleIDs.insert(s.id)
-            if let p = proposals[s.id] { idByProposalPath[p.path] = s.id }
-        }
         var seen = Set<String>()
-        return PairNavigation(rows: visibleComparisonGroups.map { g in
-            let original = idByKey[g.id].flatMap { visibleIDs.contains($0) && seen.insert($0).inserted ? $0 : nil }
-            let copies = g.proposals.compactMap { idByProposalPath[$0.path] }.filter { seen.insert($0).inserted }
-            return .init(original: original, copies: copies)
-        })
+        let rows = visibleComparisonGroups.map { g in
+            let original = idByKey[g.id].flatMap { seen.insert($0).inserted ? $0 : nil }
+            let copies = g.proposals.compactMap { idByKey[resolvedKey($0.path)] }.filter { seen.insert($0).inserted }
+            return PairNavigation.Row(original: original, copies: copies)
+        }
+        return PairNavigation(rows: rows, guests: seen.filter { shown($0) == nil })
+    }
+
+    /// Nur in „Nebeneinander“: Fotos des geöffneten Ordners, die als Karte zu sehen sind, weil ein anderes Exemplar in der
+    /// Ansicht liegt. Sie stehen nicht in `visible` - Massenaktionen über die Ansicht lassen sie aus.
+    var pairGuests: Set<String> { viewMode == .pairs ? pairNavigation.guests : [] }
+
+    /// Foto, das man gerade anklicken kann: in der Ansicht oder als Karte in „Nebeneinander“
+    func selectable(_ id: String) -> PhotoSet? { shown(id) ?? (pairGuests.contains(id) ? loaded(id) : nil) }
+
+    /// Zurück im Raster: Dort sind die Gäste nicht zu sehen, also darf auch keine Taste auf sie wirken
+    func dropPairGuests() {
+        selection = selection.filter { shown($0) != nil }
+        if let c = cursor, shown(c) == nil { cursor = visible.first?.id }
+        if selection.isEmpty, let c = cursor { selection = [c] }
     }
 
     /// In „Nebeneinander“ müssen das aktive Set und die Auswahl als Karten zu sehen sein, sonst wirken
@@ -83,9 +92,9 @@ extension Library {
         if let id = pairNavigation.stepRow(from: cursor, by: delta) { activate(id) }
     }
 
-    /// Id des Sets zu einem Pfad, falls es in der aktuellen Ansicht liegt
+    /// Id des Sets zu einem Pfad, falls man es gerade anklicken kann
     func visibleID(for path: String) -> String? {
-        guard let id = idByKey[resolvedKey(path)], shown(id) != nil else { return nil }
+        guard let id = idByKey[resolvedKey(path)], selectable(id) != nil else { return nil }
         return id
     }
 
@@ -151,7 +160,7 @@ extension Library {
             return
         }
         if let set, set.id != cursor {
-            guard shown(set.id) != nil else { inspectingSet = set; return }
+            guard selectable(set.id) != nil else { inspectingSet = set; return }
             activate(set.id)
         }
         infoPanelOpen = true

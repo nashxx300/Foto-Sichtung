@@ -60,3 +60,17 @@ import Testing
         #expect(nav.copies == ["a1", "a2", "b1", "c1"])
     }
 }
+
+/// Links ist ein Unterordner gewählt: Karten aus anderen Ordnern sind erreichbar, aber nichts nimmt sie ungefragt mit
+@Test func pairNavigationGuests() {
+    let rows: [PairNavigation.Row] = [.init(original: "A", copies: ["a1", "a2"]), .init(original: "B", copies: ["b1"]), .init(original: "C", copies: ["c1"])]
+    let nav = PairNavigation(rows: rows, guests: ["A", "a1", "B", "c1"])
+    #expect(nav.copies == ["a2", "b1"] && nav.ids.count == 7)
+    #expect(nav.entry(nil) == "a2" && nav.entry("a1") == "a1" && nav.step(from: "A", by: 1) == "a1")
+    // Von selbst nur auf Kopien der Ansicht
+    #expect(nav.nextCopy(after: "a1") == "a2" && nav.nextCopy(after: "a2") == "b1" && nav.nextCopy(after: "b1") == nil)
+    #expect(nav.nextCopy(outside: ["A", "a1", "a2"], after: "a1") == "b1" && nav.nextCopy(outside: ["B", "b1", "a2"], after: "b1") == nil)
+    // Der Ordner enthält nur Originale: lieber eine Kopie nebenan als ein Original
+    let originals = PairNavigation(rows: rows, guests: ["a1", "a2", "b1", "c1"])
+    #expect(originals.copies.isEmpty && originals.entry(nil) == "a1" && originals.nextCopy(after: "a2") == "b1")
+}

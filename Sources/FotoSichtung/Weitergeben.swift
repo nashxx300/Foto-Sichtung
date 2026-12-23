@@ -90,7 +90,7 @@ struct ShareButton: View {
 
 extension Library {
     /// Teilt die gut lesbare Fassung (JPG/HEIC neben dem RAW, wenn es eine gibt)
-    func share(_ ids: [String]) { withFiles { Sharing.show(ids.compactMap { shown($0)?.shareFile }) } }
+    func share(_ ids: [String]) { withFiles { Sharing.show(ids.compactMap { selectable($0)?.shareFile }) } }
 
     /// Zieht genau das gezeigte Foto - oder die ganze Auswahl, wenn es dazugehört
     func dragOut(_ id: String) {

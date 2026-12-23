@@ -4,13 +4,14 @@ import SwiftUI
 /// Viele Kopien auf einmal aussortieren: „Alle Kopien aussortieren …“ und mehrere markierte Karten in „Nebeneinander“
 extension Library {
     /// Gruppen gleicher Fotos der Ansicht, das Original zuerst. Andere Fassungen (RAW und Export) gehören nicht dazu.
-    func copyGroupsInView() -> [[CopyCleanup.Member]] {
+    /// `selected`: für von Hand Gewähltes - dann zählen auch die Karten aus anderen Ordnern
+    func copyGroupsInView(selected: Bool = false) -> [[CopyCleanup.Member]] {
         visibleComparisonGroups.compactMap { g in
             let copies = g.proposals.filter { !$0.isVersion && $0.stars == 1 }
             guard !copies.isEmpty else { return nil }
             return ([g.original] + copies.map(\.path)).map { path in
                 let s = librarySet(for: path)
-                return .init(path: s?.primary.path ?? path, set: s.flatMap { shown($0.id) })
+                return .init(path: s?.primary.path ?? path, set: s.flatMap { selected ? selectable($0.id) : shown($0.id) })
             }
         }
     }
@@ -31,7 +32,7 @@ extension Library {
         guard !isBusy, !acceptingProposals, sessionCopy == nil, deletePlan == nil, !refusesOffline(), !refusesUnread() else { return }
         var bulk = true
         if case .selected = choice { bulk = false }
-        let steps = CopyCleanup.steps(copyGroupsInView(), choice)
+        let steps = CopyCleanup.steps(copyGroupsInView(selected: !bulk), choice)
         guard !steps.isEmpty else {
             notice = String(localized: "Nichts aussortiert: Hier gibt es kein Foto, von dem ein genau gleiches bleibt.")
             return

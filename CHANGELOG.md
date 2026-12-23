@@ -2,6 +2,15 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.5.2
+
+### Verbessert
+
+- **Nebeneinander: Jede Karte lässt sich auswählen.** War links ein Unterordner gewählt, konntest du bisher nur die Fotos aus
+  diesem Ordner anklicken, nicht die gleichen Fotos daneben aus anderen Ordnern. Jetzt geht das bei allen Karten, die du siehst,
+  auch Aussortieren und Löschen. ⌘A und „Alle Kopien aussortieren …“ gelten weiter nur für den gewählten Ordner.
+- In „Nebeneinander“ sind die Bilder einer Gruppe jetzt immer gleich hoch.
+
 ## 1.5.1
 
 ### Neu

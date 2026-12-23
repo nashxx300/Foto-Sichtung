@@ -183,7 +183,8 @@ extension Library {
         visible = v
         reindex()
         updateStats()
-        let ids = Set(v.map(\.id))
+        // In „Nebeneinander“ gehören auch die Karten aus anderen Ordnern dazu
+        let ids = Set(v.map(\.id)).union(pairGuests)
         selection.formIntersection(ids)
         if let c = cursor, !ids.contains(c) { cursor = nil }
         if cursor == nil { cursor = v.first?.id }
@@ -204,10 +205,18 @@ extension Library {
 
     var oneStarInView: (count: Int, bytes: Int64) {
         // Beide Zähler steigen nur - ihre Summe ist nach jeder Änderung neu
-        cached("rejected", contentVersion + ratingVersion) {
-            visible.reduce((0, 0)) { acc, s in s.rating == 1 ? (acc.0 + 1, acc.1 + s.totalSize) : acc }
+        cached(viewMode == .pairs ? "rejectedPairs" : "rejected", contentVersion + ratingVersion) {
+            rejectedInView.reduce((0, 0)) { acc, s in (acc.0 + 1, acc.1 + s.totalSize) }
         }
     }
 
-    var cursorSet: PhotoSet? { cursor.flatMap(shown) }
+    /// Was „Aussortierte löschen …“ erfasst: alles, was hier mit „Aussortiert“ zu sehen ist, auch Karten aus anderen Ordnern
+    var rejectedInView: [PhotoSet] { visible.filter { $0.rating == 1 } + guestSets.filter { $0.rating == 1 } }
+
+    var guestSets: [PhotoSet] {
+        let guests = pairGuests
+        return guests.isEmpty ? [] : pairNavigation.ids.filter(guests.contains).compactMap(loaded)
+    }
+
+    var cursorSet: PhotoSet? { cursor.flatMap(selectable) }
 }

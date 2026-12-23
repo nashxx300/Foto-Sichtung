@@ -429,7 +429,13 @@ final class Library {
     }
 
     // Ansicht
-    var viewMode: ViewMode = .grid { didSet { if viewMode != oldValue { showOverview = false } } }
+    var viewMode: ViewMode = .grid {
+        didSet {
+            guard viewMode != oldValue else { return }
+            showOverview = false
+            if viewMode == .grid { dropPairGuests() }
+        }
+    }
 
     // Startseite „Platz schaffen“
     var showOverview = false {

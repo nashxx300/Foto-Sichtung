@@ -46,8 +46,8 @@ extension Library {
 
     func prepareDelete(_ target: DeleteTarget, selectionOnly: Bool) {
         let candidates = selectionOnly
-            ? visible.filter { selection.contains($0.id) }
-            : visible.filter { $0.rating == 1 }
+            ? (visible + guestSets).filter { selection.contains($0.id) }
+            : rejectedInView
         Task { await prepareDelete(candidates, target: target, onlyRejected: !selectionOnly) }
     }
 

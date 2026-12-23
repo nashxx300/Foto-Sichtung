@@ -726,6 +726,8 @@ struct DuplicateCard: View {
                 .aspectRatio(3 / 2, contentMode: .fit)
                 // Im sehr breiten Fenster nicht höher als der Bildschirm erlaubt - die nächste Gruppe bleibt in Sicht
                 .frame(maxWidth: .infinity, maxHeight: 560)
+                // Bei allen Exemplaren gleich hoch, auch wenn eine Karte darunter eine Zeile mehr hat
+                .fixedSize(horizontal: false, vertical: true)
                 .overlay {
                     ThumbnailView(url: URL(filePlain: path), size: Thumbnails.pairSize)
                         .saturation(set?.rating == 1 ? 0.35 : 1)

@@ -201,7 +201,7 @@ extension Library {
         notice = String(localized: "Original geändert: \(newName) bleibt.")
         if comparisonID != nil {
             comparisonID = newID
-        } else if viewMode == .pairs, let old = idByKey[group.id], shown(old) != nil {
+        } else if viewMode == .pairs, let old = idByKey[group.id], selectable(old) != nil {
             // Das bisherige Original ist jetzt die Kopie: gleich darauf wirkt „Aussortieren“
             activate(old)
         }
@@ -269,13 +269,13 @@ extension Library {
     /// Ids, auf die Bewerten/Übernehmen wirkt: in der Großansicht der Cursor, sonst die Auswahl
     var targetIDs: [String] {
         if loupeOpen || selection.isEmpty { return cursor.map { [$0] } ?? [] }
-        return visible.map(\.id).filter { selection.contains($0) }
+        return (visible + guestSets).map(\.id).filter { selection.contains($0) }
     }
 
     /// Anzahl Vorschläge in der aktuellen Auswahl
     var selectedProposalsCount: Int {
         if loupeOpen || selection.isEmpty { return cursor.map { proposals[$0] != nil } ?? false ? 1 : 0 }
-        return selection.reduce(0) { $0 + (proposals[$1] != nil && shown($1) != nil ? 1 : 0) }
+        return selection.reduce(0) { $0 + (proposals[$1] != nil && selectable($1) != nil ? 1 : 0) }
     }
 
     /// Vorschläge in der Ansicht, über die noch nicht entschieden ist (z.B. schon per X aussortiert zählt nicht)
