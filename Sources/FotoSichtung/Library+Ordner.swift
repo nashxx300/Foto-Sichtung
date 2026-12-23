@@ -141,6 +141,7 @@ extension Library {
         guard let root else { return }
         // Während des Löschens nicht einlesen - sonst tauchen verschobene Sets wieder auf
         if isBusy { rescanAfterDelete = true; return }
+        cancelRefresh()
         redoStack.removeAll()
         scanGeneration += 1
         let generation = scanGeneration

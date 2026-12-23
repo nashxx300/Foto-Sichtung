@@ -53,8 +53,14 @@ extension Library {
         let before = Set(sets.map(\.id))
         let order = scanOrder
         let split = choice.split((sets + excludedSets).sorted { order[$0.id] ?? 0 < order[$1.id] ?? 0 })
-        let grew = split.included.contains { !before.contains($0.id) }
+        loupeOpen = false
+        comparisonID = nil
+        replaceSets(split, grew: split.included.contains { !before.contains($0.id) })
+    }
 
+    /// Andere Fotos in `sets`, ohne den ganzen Ordner neu einzulesen (Häkchen, `refresh(folder:)`): alles anpassen, was daran
+    /// hängt, und Kopien und Serien neu suchen. `grew`: Fotos sind dazugekommen oder haben sich geändert
+    func replaceSets(_ split: (included: [PhotoSet], excluded: [PhotoSet]), grew: Bool) {
         // Laufende Suchen kennen noch die alte Liste
         scanGeneration += 1
         let generation = scanGeneration
@@ -65,8 +71,6 @@ extension Library {
 
         settingUp = true
         defer { settingUp = false }
-        loupeOpen = false
-        comparisonID = nil
         let previousTypes = Set(availableTypes.map(\.ext))
         sets = split.included
         excludedSets = split.excluded
@@ -76,7 +80,7 @@ extension Library {
         enabledTypes = enabledTypes.intersection(types).union(types.subtracting(previousTypes))
         if let path = selectedFolderURL?.plainPath, share(of: path) == .none { selectedFolderURL = nil }
         // Für dazugekommene Fotos wurde noch nicht nach anderer Qualität gesucht
-        if grew {
+        if grew, !qualityOpen {
             quality?.cancel()
             quality = nil
         } else {

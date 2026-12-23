@@ -2,6 +2,14 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.5.1
+
+### Neu
+
+- **Einen Ordner aktualisieren.** Hast du im Finder oder in einem anderen Programm aufgeräumt, klicke links mit der rechten
+  Maustaste auf den Ordner und wähle **Aktualisieren**. Die App liest nur diesen Ordner neu, die Zahlen stimmen sofort wieder,
+  und danach sucht sie die doppelten Fotos noch einmal. Unten steht, wie viele Fotos nicht mehr da, neu oder geändert sind.
+
 ## 1.5.0
 
 ### Neu

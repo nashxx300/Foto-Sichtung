@@ -402,6 +402,12 @@
 "Aufräumen" = "Clean Up";
 "Ordner öffnen …" = "Open Folder …";
 "Neu einlesen" = "Reload";
+"Alles neu einlesen" = "Reload Everything";
+"Aktualisieren" = "Refresh";
+"**Im Finder aufgeräumt?** Die App merkt nicht von selbst, wenn du Fotos im Finder oder in einem anderen Programm löschst oder verschiebst. Klicke links mit der rechten Maustaste auf den Ordner und wähle „Aktualisieren“. Dann liest sie nur diesen Ordner neu und sucht danach die doppelten Fotos noch einmal. Den ganzen geöffneten Ordner liest du mit %@ neu ein." = "**Tidied up in the Finder?** The app does not notice by itself when you delete or move photos in the Finder or another program. Right-click the folder on the left and choose “Refresh”. The app then reads only this folder again and looks for duplicates once more. To reload the whole open folder, press %@.";
+"„%@“ ist auf dem neuesten Stand, es hat sich nichts geändert." = "“%@” is up to date, nothing has changed.";
+"„%@“ ist aktualisiert. Nicht mehr da: %@ · Neu: %@ · Geändert: %@" = "“%@” has been refreshed. Gone: %@ · New: %@ · Changed: %@";
+"„%@“ ließ sich nicht ganz lesen. Die Liste bleibt, wie sie war." = "“%@” could not be read completely. The list stays as it was.";
 "Grüne Auswahl als Session kopieren …" = "Copy Green Selection as Session …";
 "Rückgängig: %@" = "Undo: %@";
 "Rückgängig" = "Undo";

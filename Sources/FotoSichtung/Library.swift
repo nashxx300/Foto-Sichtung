@@ -116,6 +116,9 @@ final class Library {
     @ObservationIgnored var loadKind: LoadPhase.Kind?
     var isBusy = false
     var scanGeneration = 0
+    /// Unterordner, der gerade einzeln aktualisiert wird (`Library+Aktualisieren`)
+    var refreshing: String?
+    @ObservationIgnored var refreshCount = 0
     var rescanAfterDelete = false
     var acceptingProposals = false
     /// Noch nicht geschriebene Bewertungen (id -> Wert) - überleben ein gleichzeitiges Neu-Einlesen

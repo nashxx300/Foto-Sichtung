@@ -2,6 +2,14 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.5.1
+
+### New
+
+- **Refresh a single folder.** After tidying up in the Finder or another program, right-click the folder on the left and choose
+  **Refresh**. The app reads only this folder again, the numbers are correct right away, and then it looks for duplicates once
+  more. A note tells you how many photos are gone, new or changed.
+
 ## 1.5.0
 
 ### New

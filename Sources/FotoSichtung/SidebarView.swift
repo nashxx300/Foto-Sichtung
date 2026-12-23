@@ -433,6 +433,7 @@ private struct SubfolderRows: View {
             FolderCheckbox(name: String(localized: "Alle Ordner"), share: lib.excludedSets.isEmpty ? .all : lib.sets.isEmpty ? .none : .some) { lib.includeAll($0) }
             SidebarRow(title: String(localized: "Alle Ordner"), systemImage: nil, count: lib.sets.count, bytes: lib.folderTotal.bytes, selected: current == .some(nil),
                        help: String(localized: "Alle Ordner mit Häkchen zeigen"), action: { lib.showFolder(nil) }) {}
+                .contextMenu { Button("Alles neu einlesen") { lib.rescan() }.disabled(lib.isBusy || lib.sessionCopy != nil) }
         }
         if let root = lib.root, let own = list.byPath[root.plainPath] {
             row(own.id, top: own.id, name: own.displayName, folder: own, copies: own.duplicateCount, count: own.count, bytes: own.bytes, selected: current == .some(own.id))
@@ -477,7 +478,7 @@ private struct SubfolderRows: View {
                        off: Bool) -> some View {
         let url = folder?.url ?? URL(fileURLWithPath: path, isDirectory: true)
         let onlyCopies = folder?.onlyCopies == true
-        return SidebarRow(title: name, systemImage: nil, count: count, bytes: bytes, selected: selected,
+        return SidebarRow(title: name, systemImage: nil, count: count, bytes: bytes, selected: selected, busy: lib.refreshing == top,
                           help: off ? String(localized: "\(name) (abgewählt)") : String(localized: "\(name)\nSpeicher der Fotos und Videos darin, mit Begleitdateien: \(formatBytes(bytes))"),
                           action: {
             if off { lib.notice = String(localized: "„\(name)“ ist abgewählt. Setz das Häkchen davor, um den Ordner wieder mitzunehmen.") } else { lib.showFolder(url) }
@@ -496,6 +497,9 @@ private struct SubfolderRows: View {
         }
         .opacity(off ? 0.45 : 1)
         .contextMenu {
+            Button("Aktualisieren") { lib.refresh(folder: top) }
+                .disabled(!lib.canRefresh)
+            Divider()
             Button("Nur diesen Ordner mitnehmen") { lib.includeOnly(folder: top) }
                 .disabled(!lib.canChooseFolders)
             Button("Alle Ordner mitnehmen") { lib.includeAll(true) }
