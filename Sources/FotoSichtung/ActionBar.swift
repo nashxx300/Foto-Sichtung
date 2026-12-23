@@ -78,7 +78,7 @@ struct ActionBar: View {
 
     private func detail(_ p: Proposal, _ s: PhotoSet) -> String {
         guard let o = p.original, !o.isEmpty else { return "\(p.reason) · \(p.foundByShort)" }
-        let url = URL(fileURLWithPath: o)
+        let url = URL(filePlain: o)
         return String(localized: "Original: \(url.lastPathComponent) im Ordner „\(url.deletingLastPathComponent().lastPathComponent)“ · \(p.foundByShort)")
     }
 

@@ -371,8 +371,18 @@
 "hat mehr Sterne als das andere" = "has more stars than the other one";
 "wird in Landscape Post verwendet" = "is used in Landscape Post";
 "hat neuere Bearbeitungen als das andere" = "has newer edits than the other one";
-"Vergleiche Inhalt …" = "Comparing content …";
-"Vergleiche Inhalt … %lld von %lld Dateien" = "Comparing content … %lld of %lld files";
+"Schritt 1 von 2: Kurzer Blick in %lld von %lld Dateien" = "Step 1 of 2: Quick look at %lld of %lld files";
+"Schritt 2 von 2: Vergleiche Inhalt … %lld von %lld Dateien" = "Step 2 of 2: Comparing content … %lld of %lld files";
+"Lese Sterne … %lld von %lld" = "Reading stars … %lld of %lld";
+"Suche Kopien … %lld von %lld" = "Looking for copies … %lld of %lld";
+"Suche Kopien …" = "Looking for copies …";
+"Schritt %lld von %lld" = "Step %lld of %lld";
+"Suche Ordner … %lld gefunden" = "Looking for folders … %lld found";
+"Lese Ordner … %lld von %lld" = "Reading folders … %lld of %lld";
+"Restzeit wird berechnet …" = "Estimating time remaining …";
+"Noch etwa 1 Minute für diesen Schritt" = "About 1 minute left for this step";
+"Noch etwa %lld Minuten für diesen Schritt" = "About %lld minutes left for this step";
+"Noch etwa %lld Stunden für diesen Schritt" = "About %lld hours left for this step";
 
 /* FolderRemoval.swift */
 "Das ist nur ein Verweis auf einen anderen Ordner." = "This is only a link to another folder.";
@@ -509,9 +519,9 @@
 "Abweichende Werte (z.B. Größe oder Datum) sind orange hinterlegt." = "Values that differ (such as size or date) are highlighted in orange.";
 "**Serienaufnahmen** (Kachel auf „Platz schaffen“): Zeigt Fotos, die kurz hintereinander entstanden sind, als eine Kachel je Serie. Klicke eine an, blättere mit den Pfeiltasten und markiere mit V, was bleiben soll. „Rest aussortieren“ sortiert die übrigen aus und öffnet die nächste Serie. Soll alles bleiben, klicke auf „Zusammen behalten“, soll nichts bleiben, auf „Ganze Serie aussortieren“. Wie dicht die Fotos aufeinander folgen müssen, stellst du oben bei „Abstand höchstens“ ein. In großen Archiven wählst du daneben einen einzelnen Ordner oder blendest mit „Nur offene“ aus, was du schon durchgesehen hast." = "**Bursts** (tile under “Free Up Space”): Shows photos taken in quick succession as one tile per burst. Click one, browse with the arrow keys and mark what should stay with V. “Reject the Rest” rejects the others and opens the next burst. If you want to keep everything, click “Keep Together”; if you want to keep nothing, click “Reject Whole Burst”. Under “Interval up to” at the top you set how close together the photos must be. In large archives you can choose a single folder next to it, or use “Unfinished Only” to hide what you have already gone through.";
 "Fotos für Fokus-Stapel, Belichtungsreihen und Zeitraffer sehen wie eine Serie aus, man braucht sie aber alle. Die App erkennt nur einen Teil davon und sperrt sie. Schau also hin, bevor du den Rest aussortierst." = "Photos for focus stacks, exposure brackets and time-lapses look like a burst, but you need all of them. The app only recognizes some of them and locks them. So take a look before you reject the rest.";
-"**Gleiches Foto, andere Qualität** (Kachel auf „Platz schaffen“): Findet verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp, und dasselbe Foto als HEIC und JPG. Die App schlägt vor, das beste zu behalten. Klicke auf ein Bild, um es groß neben dem besten zu sehen." = "**Same Photo, Different Quality** (tile under “Free Up Space”): Finds reduced or more heavily compressed photos, for example from WhatsApp, and the same photo as HEIC and JPG. The app suggests keeping the best one. Click a picture to see it large next to the best one.";
+"**Gleiches Foto, andere Qualität** (Kachel auf „Platz schaffen“): Findet verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp, und dasselbe Foto als HEIC und JPG. Die App schlägt vor, das beste zu behalten. Klicke auf ein Bild, um es groß neben dem besten zu sehen. Damit es schneller geht, hake mehrere Fotos an und klicke unten auf „Bei … angehakten Fotos nur das beste behalten“." = "**Same Photo, Different Quality** (tile under “Free Up Space”): Finds reduced or more heavily compressed photos, for example from WhatsApp, and the same photo as HEIC and JPG. The app suggests keeping the best one. Click a picture to see it large next to the best one. To go faster, check several photos and click “Keep only the best of … checked photos” at the bottom.";
 "Hier vergleicht die App, wie die Bilder aussehen. Bei Serienbildern, die fast gleich sind, kann sie sich irren. Schau deshalb kurz hin, bevor du etwas aussortierst." = "Here the app compares what the pictures look like. It can be wrong with burst photos that are almost the same. So take a quick look before you reject anything.";
-"**Zwei Ordner vergleichen** (Seitenleiste unter „Orte“, Menü „Aufräumen“ oder ⌘3): Wähle links und rechts einen Ordner oder ziehe ihn aus dem Finder hinein. Du siehst, welche Fotos in beiden sind und welche nur in einem. Verglichen wird der Inhalt, der Dateiname ist egal." = "**Compare Two Folders** (sidebar under “Places”, “Clean Up” menu or ⌘3): Choose a folder on the left and on the right, or drag it in from Finder. You see which photos are in both and which are only in one. The content is compared; the file name doesn’t matter.";
+"**Zwei Ordner vergleichen** (Seitenleiste unter „Orte“, Menü „Aufräumen“ oder ⌘3): Wähle links und rechts einen Ordner oder ziehe ihn aus dem Finder hinein. Du siehst, welche Fotos in beiden sind und welche nur in einem. Verglichen wird der Inhalt, der Dateiname ist egal. Auf einem Netzlaufwerk kann das lange dauern, die App zeigt deshalb die Restzeit an." = "**Compare Two Folders** (sidebar under “Places”, “Clean Up” menu or ⌘3): Choose a folder on the left and on the right, or drag it in from Finder. You see which photos are in both and which are only in one. The content is compared; the file name doesn’t matter. On a network drive this can take a long time, so the app shows the time remaining.";
 "**Ganzen Ordner löschen:** Steht in der Seitenleiste neben einem Unterordner „nur Kopien“, gibt es alle Fotos darin auch woanders. Klicke mit der rechten Maustaste darauf und wähle „Ganzen Ordner löschen …“. Die App vergleicht zuerst den Inhalt und fragt dann nach. Liegt noch etwas anderes darin, bleibt der Ordner." = "**Deleting an entire folder:** If a subfolder in the sidebar is labeled “only copies”, all photos in it also exist elsewhere. Right-click it and choose “Delete Entire Folder …”. The app first compares the content and then asks you. If there is anything else in it, the folder stays.";
 "Aussortieren kannst du dort nur, was auf der anderen Seite genau gleich vorhanden ist und dort auch bleibt. Ist einer der Ordner deine Sicherung, lass beide, wie sie sind." = "There you can only reject what has an exact match on the other side that also stays there. If one of the folders is your backup, leave both as they are.";
 "Tasten in der großen Vergleichsansicht:" = "Keys in the large comparison view:";
@@ -719,7 +729,6 @@
 "Danach kannst du die Fotos auch ohne das Laufwerk ansehen." = "After that you can view the photos without the drive.";
 "Diese Suche braucht das Laufwerk." = "This search needs the drive.";
 "Zum Abspielen braucht es das Laufwerk." = "Playing this needs the drive.";
-"Schaue nach, was hier Platz belegt … %lld Ordner" = "Checking what takes up space here … %lld folders";
 "Auf Netzlaufwerken dauert das etwas länger." = "This takes a little longer on network drives.";
 "Gelöscht wird nie etwas ohne Rückfrage. Platz wird erst frei, wenn du danach den Papierkorb leerst." = "Nothing is ever deleted without asking you. Space is only freed once you empty the Trash afterwards.";
 "Große Videos" = "Large Videos";
@@ -792,7 +801,6 @@
 "Datei-Informationen & EXIF anzeigen (⌘I)" = "Show file information & EXIF (⌘I)";
 "X aussortieren · 1–5 Sterne (auch für die Auswahl) · ⌘Z rückgängig · ⌘A Alle · ⌘I Info · C vergleichen · Leertaste Großansicht" = "X reject · 1–5 stars (also for the selection) · ⌘Z undo · ⌘A all · ⌘I info · C compare · Space large view";
 "Zeigt zuerst, was gelöscht wird. Gilt für alle aussortierten Fotos (1★) in dieser Ansicht." = "First shows what will be deleted. Applies to all rejected photos (1★) in this view.";
-"Lese Ordner … (%lld)" = "Reading folders … (%lld)";
 "%lld mit Kopien" = "%lld with copies";
 "%lld von %@" = "%lld of %@";
 "Beendet den Filter und zeigt wieder alle Fotos" = "Ends the filter and shows all photos again";
@@ -924,6 +932,13 @@
 "Zeigt zuerst, was gelöscht wird. Nur Fotos, deren bessere Fassung noch da ist." = "First shows what will be deleted. Only photos whose better version still exists.";
 "Das beste Foto bleibt. Rückgängig mit ⌘Z." = "The best photo stays. Undo with ⌘Z.";
 "Nur das beste behalten, %lld aussortieren (%@)" = "Keep Only the Best, Reject %lld (%@)";
+"Anhaken" = "Check";
+"Mehrere Fotos anhaken und dann unten auf einmal nur das beste behalten" = "Check several photos, then keep only the best of each at once at the bottom";
+"Häkchen entfernen" = "Clear Checks";
+"Bei 1 angehakten Foto nur das beste behalten (%@)" = "Keep only the best of 1 checked photo (%@)";
+"Bei %lld angehakten Fotos nur das beste behalten (%@)" = "Keep only the best of %lld checked photos (%@)";
+"Sortiert die schlechteren Fassungen der angehakten Fotos aus, noch nicht gelöscht. Rückgängig mit ⌘Z." = "Rejects the lesser versions of the checked photos; nothing is deleted yet. Undo with ⌘Z.";
+"Sortiere aus … %lld von %lld" = "Rejecting … %lld of %lld";
 "Klicken: groß nebeneinander vergleichen" = "Click: compare large, side by side";
 "Beste Qualität, bleibt" = "Best quality, stays";
 "Bleibt" = "Stays";
@@ -1129,7 +1144,6 @@
 "Wechseln …" = "Change …";
 "Einen anderen Ordner öffnen (⌘O)" = "Open another folder (⌘O)";
 "Anderen Ordner öffnen" = "Open Another Folder";
-"Wird eingelesen …" = "Reading …";
 "Liegt in %@. Was du hier löschst, verschwindet auf allen deinen Geräten." = "This is in %@. Anything you delete here disappears from all your devices.";
 "Die Mediathek der Fotos-App wird hier nicht mit durchsucht." = "The Photos app’s library is not searched here.";
 "Das ist eine Kopie. Was du hier änderst, ändert das Original nicht." = "This is a copy. Changes you make here don’t affect the original.";
@@ -1345,7 +1359,6 @@
 "aussortiert" = "rejected";
 
 /* Library+Nachlesen.swift */
-"Sterne werden gelesen … %lld von %lld" = "Reading stars… %lld of %lld";
 "Die Sterne werden noch vom Netzlaufwerk gelesen. Das geht erst danach." = "The stars are still being read from the network drive. This will work afterwards.";
 "Die Sterne ließen sich hier nicht lesen. Bitte mit ⌘R neu einlesen." = "The stars could not be read here. Please press ⌘R to read the folder again.";
 "Die Sterne dieses Fotos werden gerade gelesen. Bitte gleich noch einmal." = "The stars of this photo are being read right now. Please try again in a moment.";

@@ -105,7 +105,15 @@ final class Library {
     /// Ids, die beim letzten `applyFilters` alle Filter außer dem Dateityp erfüllt haben
     var baseIDs: Set<String> = []
     var isScanning = false
-    var scannedDirs = 0
+    var scannedDirs = 0 { didSet { trackLoad() } }
+    /// Beim Einlesen bisher gefundene Ordner. Solange `scannedDirs` 0 ist, wird noch gesucht.
+    var foundDirs = 0 { didSet { trackLoad() } }
+    /// Der Ordner wird gerade geöffnet, bis auch die Kopien gesucht sind (`LoadPhase`)
+    var isOpening = false
+    /// Geschätzte Restzeit des laufenden Schritts in Sekunden, nil = noch unklar
+    var loadRemaining: TimeInterval?
+    @ObservationIgnored var loadPace = Pace()
+    @ObservationIgnored var loadKind: LoadPhase.Kind?
     var isBusy = false
     var scanGeneration = 0
     var rescanAfterDelete = false
@@ -180,12 +188,12 @@ final class Library {
     var foundCopies: [DuplicateDetector.DuplicateMatch] = []
     /// Suche nach Kopien mit ganz anderem Namen: läuft nach dem Einlesen von selbst, auf Netzlaufwerken erst auf Wunsch
     enum RenamedSearch: Equatable { case waiting, running(done: Int, total: Int), finished }
-    var renamedSearch = RenamedSearch.waiting
+    var renamedSearch = RenamedSearch.waiting { didSet { trackLoad() } }
     /// Netzlaufwerk: Suche nach Kopien mit ähnlichem Namen. (0, 0) = kommt gleich, auch auf dem Mac (`expectCopies`); nil = fertig
     /// oder von `renamedSearch` abgelöst
-    var copySearch: (done: Int, total: Int)?
+    var copySearch: (done: Int, total: Int)? { didSet { trackLoad() } }
     /// Netzlaufwerk: Sterne, Farben und Videolängen werden noch gelesen (`Library+Nachlesen`); nil = fertig
-    var contentProgress: (done: Int, total: Int)?
+    var contentProgress: (done: Int, total: Int)? { didSet { trackLoad() } }
     @ObservationIgnored var contentReader: ContentReader?
     @ObservationIgnored var copyTask: Task<[DuplicateDetector.DuplicateMatch], Never>?
     /// Auf dem Netzlaufwerk für diesen Ordner gewünscht - dann auch nach jedem Neu-Einlesen
@@ -236,7 +244,8 @@ final class Library {
 
     // Ordner- & Unterordner-Filterung
     public struct ScannedFolder: Identifiable, Hashable, Sendable {
-        public var id: String { url.standardizedFileURL.path }
+        /// `url.plainPath`
+        public let id: String
         public let url: URL
         public let displayName: String
         public let count: Int
@@ -280,7 +289,7 @@ final class Library {
     var folderList: FolderList {
         cached("tree", contentVersion) {
             let folders = scannedFolders
-            let tree = FolderTree(root: root?.standardizedFileURL.path ?? "/", counts: Dictionary(folders.map { ($0.id, $0.count) }, uniquingKeysWith: +))
+            let tree = FolderTree(root: root?.plainPath ?? "/", counts: Dictionary(folders.map { ($0.id, $0.count) }, uniquingKeysWith: +))
             let on = folders.filter { folderChoice.includes($0.id) }
             return FolderList(tree: tree, byPath: Dictionary(folders.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }),
                               copies: FolderTree.withParents(folders.filter { $0.duplicateCount > 0 }.map { ($0.id, $0.duplicateCount) }),
@@ -297,12 +306,12 @@ final class Library {
     /// Liegt der Ordner in der Auswahl links? Der Hauptordner meint nur die Fotos direkt darin, andere auch alles darunter.
     /// Merkt sich die Antwort je Ordner - für jedes von 20.000 Fotos einzeln dauerte es zu lange.
     func folderCheck() -> (URL) -> Bool {
-        guard let selected = selectedFolderURL?.standardizedFileURL.path else { return { _ in true } }
-        let isRoot = selected == root?.standardizedFileURL.path
+        guard let selected = selectedFolderURL?.plainPath else { return { _ in true } }
+        let isRoot = selected == root?.plainPath
         var known: [URL: Bool] = [:]
         return { dir in
             if let k = known[dir] { return k }
-            let path = dir.standardizedFileURL.path
+            let path = dir.plainPath
             let hit = path == selected || (!isRoot && path.hasPrefix(selected + "/"))
             known[dir] = hit
             return hit
@@ -311,7 +320,15 @@ final class Library {
 
     func countFolders() -> [ScannedFolder] {
         guard let root else { return [] }
-        let rootStd = root.standardizedFileURL.path
+        let rootStd = root.plainPath
+        // Jeden Ordner nur einmal umrechnen, nicht bei jedem Vergleich
+        var paths: [URL: String] = [:]
+        func path(_ dir: URL) -> String {
+            if let p = paths[dir] { return p }
+            let p = dir.plainPath
+            paths[dir] = p
+            return p
+        }
         var countsByDir: [URL: StorageTotal] = [:]
         var dupCountsByDir: [URL: Int] = [:]
         var originalsByDir: [URL: [URL]] = [:]
@@ -321,24 +338,20 @@ final class Library {
             // Nur die Kopien zählen - die Originale bleiben ja
             if proposals[s.id]?.kind == .duplicate {
                 dupCountsByDir[s.dir, default: 0] += 1
-                if let o = proposals[s.id]?.original.map({ URL(fileURLWithPath: $0) }),
-                   !o.standardizedFileURL.path.hasPrefix(s.dir.standardizedFileURL.path + "/") {
+                if let o = proposals[s.id]?.original.map({ URL(filePlain: $0) }), !o.plainPath.hasPrefix(path(s.dir) + "/") {
                     originalsByDir[s.dir, default: []].append(o)
                 }
             }
         }
         for s in excludedSets { countsByDir[s.dir, default: .init()].add(s) }
 
-        let sortedDirs = countsByDir.keys.sorted { a, b in
-            let pa = a.standardizedFileURL.path
-            let pb = b.standardizedFileURL.path
-            if pa == rootStd { return true }
-            if pb == rootStd { return false }
-            return pa.localizedStandardCompare(pb) == .orderedAscending
+        let sortedDirs = countsByDir.keys.map { (dir: $0, path: path($0)) }.sorted { a, b in
+            if a.path == rootStd { return b.path != rootStd }
+            if b.path == rootStd { return false }
+            return a.path.localizedStandardCompare(b.path) == .orderedAscending
         }
 
-        return sortedDirs.map { dir in
-            let dirStd = dir.standardizedFileURL.path
+        return sortedDirs.map { dir, dirStd in
             let name: String
             if dirStd == rootStd {
                 name = String(localized: "\(Self.folderName(root)) (Hauptordner)")
@@ -348,6 +361,7 @@ final class Library {
                 name = dir.lastPathComponent
             }
             return ScannedFolder(
+                id: dirStd,
                 url: dir,
                 displayName: name,
                 count: countsByDir[dir]?.count ?? 0,

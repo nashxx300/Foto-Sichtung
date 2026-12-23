@@ -14,7 +14,9 @@ struct PhotoGrid: View {
         VStack(spacing: 0) {
             GeometryReader { geo in
                 Group {
-                    if lib.viewMode == .pairs && !lib.visibleComparisonGroups.isEmpty {
+                    if lib.isScanning && lib.sets.isEmpty {
+                        LoadProgressPage()
+                    } else if lib.viewMode == .pairs && !lib.visibleComparisonGroups.isEmpty {
                         DuplicatePairsList { focused = true }
                     } else if lib.viewMode == .pairs && lib.copiesPending {
                         SearchingCopiesView()
@@ -240,7 +242,7 @@ struct PhotoGrid: View {
             HStack(spacing: 6) {
                 if lib.isScanning {
                     ProgressView().controlSize(.small)
-                    Text("Lese Ordner … (\(lib.scannedDirs))")
+                    Text(lib.loadText ?? "").monospacedDigit()
                 } else if lib.viewMode == .pairs {
                     Text("\(lib.visibleComparisonGroups.count) mit Kopien")
                 } else {
@@ -416,7 +418,7 @@ struct PhotoCell: View {
                 let isOrig = (group.original == set.primary.path)
                 HStack(spacing: 3) {
                     Image(systemName: isOrig ? "checkmark.shield.fill" : "arrow.triangle.swap")
-                    Text(isOrig ? "Original" : "Kopie von \(URL(fileURLWithPath: group.original).lastPathComponent)")
+                    Text(isOrig ? "Original" : "Kopie von \(URL(filePlain: group.original).lastPathComponent)")
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -656,7 +658,7 @@ struct DuplicatePairRow: View {
                     .foregroundStyle(Theme.proposal)
                     .frame(width: 22, height: 22)
                     .background(Circle().fill(Theme.proposal.opacity(0.14)))
-                Text(URL(fileURLWithPath: group.original).lastPathComponent)
+                Text(URL(filePlain: group.original).lastPathComponent)
                     .font(.headline)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -723,7 +725,7 @@ struct DuplicateCard: View {
                 // Im sehr breiten Fenster nicht höher als der Bildschirm erlaubt - die nächste Gruppe bleibt in Sicht
                 .frame(maxWidth: .infinity, maxHeight: 560)
                 .overlay {
-                    ThumbnailView(url: URL(fileURLWithPath: path), size: Thumbnails.pairSize)
+                    ThumbnailView(url: URL(filePlain: path), size: Thumbnails.pairSize)
                         .saturation(set?.rating == 1 ? 0.35 : 1)
                 }
                 .overlay { if set?.rating == 1 { Color.black.opacity(0.32) } }
@@ -754,7 +756,7 @@ struct DuplicateCard: View {
             // Name, Größe und Info in einer Zeile, darunter Ordner und „Als Original“
             HStack(spacing: 6) {
                 if let s = set { GreenMark(color: s.color, size: 12) }
-                Text(URL(fileURLWithPath: path).lastPathComponent)
+                Text(URL(filePlain: path).lastPathComponent)
                     .font(.callout.bold())
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -844,7 +846,7 @@ struct DuplicateCard: View {
     }
 
     private func folderLabel(for p: String) -> String {
-        let u = URL(fileURLWithPath: p).deletingLastPathComponent()
+        let u = URL(filePlain: p).deletingLastPathComponent()
         let comps = u.standardized.pathComponents.filter { $0 != "/" }
         let skipPrefixes: Set<String> = ["Users", NSUserName(), "Pictures", "Volumes"]
         var meaningful = comps

@@ -9,11 +9,6 @@ extension Library {
 
     var contentPending: Bool { contentProgress != nil }
 
-    /// „Sterne werden gelesen … 1200 von 5070“, nil = fertig
-    var contentText: String? {
-        contentProgress.map { String(localized: "Sterne werden gelesen … \($0.done) von \($0.total)") }
-    }
-
     /// Sperre für alles, was die Sterne aller Fotos braucht; true (mit Hinweis) = geht noch nicht
     func refusesUnread() -> Bool {
         guard contentPending else { return false }

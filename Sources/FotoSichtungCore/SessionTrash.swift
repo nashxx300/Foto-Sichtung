@@ -6,13 +6,13 @@ public struct SessionTrash: Identifiable, Hashable, Sendable {
     /// Der `Trash`-Ordner selbst, auch für Fotos in Ordnern darin
     public let folder: URL
     public var total: StorageTotal
-    public var id: String { folder.standardizedFileURL.path }
+    public var id: String { folder.plainPath }
     /// Ordner, zu dem der Papierkorb gehört
     public var session: URL { folder.deletingLastPathComponent() }
 
     /// `Trash`-Ordner, in dem `dir` liegt oder der es selbst ist
     public static func folder(of dir: URL) -> URL? {
-        let comps = dir.standardizedFileURL.pathComponents
+        let comps = dir.plainComponents
         guard let i = comps.firstIndex(of: "Trash") else { return nil }
         return URL(fileURLWithPath: NSString.path(withComponents: Array(comps[...i])), isDirectory: true)
     }

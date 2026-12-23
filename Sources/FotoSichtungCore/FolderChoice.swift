@@ -50,7 +50,7 @@ public struct FolderChoice: Equatable, Sendable {
         var known: [URL: Bool] = [:]
         var result: (included: [PhotoSet], excluded: [PhotoSet]) = ([], [])
         for s in sets {
-            let on = known[s.dir] ?? includes(s.dir.standardizedFileURL.path)
+            let on = known[s.dir] ?? includes(s.dir.plainPath)
             known[s.dir] = on
             if on { result.included.append(s) } else { result.excluded.append(s) }
         }

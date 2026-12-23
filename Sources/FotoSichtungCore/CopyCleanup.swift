@@ -77,7 +77,7 @@ public enum CopyCleanup {
     public static func options(_ groups: [[Member]]) -> [Option] {
         var sides = Set<String>()
         for group in groups {
-            let dirs = group.map { Array(URL(fileURLWithPath: $0.path).deletingLastPathComponent().pathComponents) }
+            let dirs = group.map { Array(URL(filePlain: $0.path).deletingLastPathComponent().pathComponents) }
             guard var common = dirs.first?.count else { continue }
             for d in dirs.dropFirst() { common = min(common, zip(dirs[0], d).prefix { $0 == $1 }.count) }
             for d in dirs where d.count > common { sides.insert(NSString.path(withComponents: Array(d.prefix(common + 1)))) }

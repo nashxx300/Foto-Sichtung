@@ -14,6 +14,9 @@ final class FolderCompareModel {
     private(set) var right: URL?
     private(set) var result: FolderComparison? { didSet { updateBulk() } }
     private(set) var progress: FolderComparison.Progress?
+    /// Geschätzte Restzeit des laufenden Schritts in Sekunden, nil = noch unklar
+    private(set) var remaining: TimeInterval?
+    @ObservationIgnored private var pace = Pace()
     private(set) var problem: String?
     /// Läuft gerade ein Schreibvorgang? Text für die Fußzeile
     private(set) var working: String?
@@ -83,7 +86,7 @@ final class FolderCompareModel {
             do {
                 let r = try await FolderComparison.run(left: left, right: right, mirrors: mirrors) { p in
                     Task { @MainActor [weak self] in
-                        if let self, self.generation == mine, self.progress != nil { self.progress = p }
+                        if let self, self.generation == mine, self.progress != nil { self.show(p) }
                     }
                 }
                 guard generation == mine else { return }
@@ -107,8 +110,18 @@ final class FolderCompareModel {
         }
     }
 
+    private func show(_ p: FolderComparison.Progress) {
+        if progress?.step?.number != p.step?.number {
+            pace = Pace()
+            remaining = nil
+        }
+        progress = p
+        if let s = p.step { remaining = pace.remaining(done: s.done, total: s.total) }
+    }
+
     func cancel() {
         generation += 1
+        remaining = nil
         task?.cancel()
         task = nil
         progress = nil
@@ -369,6 +382,12 @@ struct FolderCompareView: View {
             VStack(spacing: Theme.s3) {
                 if let f = p.fraction { ProgressView(value: min(max(f, 0), 1)).frame(width: 320) } else { ProgressView() }
                 Text(p.text).monospacedDigit()
+                if let step = p.step {
+                    Group {
+                        if let seconds = model.remaining { Text(step.isLast ? OfflineProgress.time(seconds) : Self.stepTime(seconds)) } else { Text("Restzeit wird berechnet …") }
+                    }
+                    .foregroundStyle(.secondary).monospacedDigit()
+                }
                 Text("Große Dateien und Netzlaufwerke brauchen etwas länger.").font(.caption).foregroundStyle(.secondary)
                 Button("Abbrechen") { model.cancel() }
             }
@@ -380,6 +399,14 @@ struct FolderCompareView: View {
             ContentUnavailableView("Wähle links und rechts einen Ordner", systemImage: "arrow.left.arrow.right.square",
                                    description: Text("Du kannst Ordner auch aus dem Finder auf die beiden Felder ziehen. Danach siehst du, welche Fotos in beiden sind und welche nur in einem."))
         }
+    }
+
+    /// Wie `OfflineProgress.time`, aber danach kommt noch ein Schritt
+    static func stepTime(_ seconds: TimeInterval) -> String {
+        let minutes = Int((seconds / 60).rounded(.up)), hours = Int((seconds / 3600).rounded())
+        return minutes <= 1 ? String(localized: "Noch etwa 1 Minute für diesen Schritt")
+            : minutes < 90 ? String(localized: "Noch etwa \(minutes) Minuten für diesen Schritt")
+            : String(localized: "Noch etwa \(hours) Stunden für diesen Schritt")
     }
 
     private func results(_ r: FolderComparison) -> some View {
@@ -561,7 +588,7 @@ struct FolderCompareView: View {
 }
 
 private func relativeFolder(_ s: PhotoSet, _ root: URL) -> String {
-    let rest = s.dir.standardizedFileURL.pathComponents.dropFirst(root.standardizedFileURL.pathComponents.count)
+    let rest = s.dir.plainComponents.dropFirst(root.plainComponents.count)
     return rest.isEmpty ? String(localized: "direkt im Ordner") : rest.joined(separator: "/")
 }
 

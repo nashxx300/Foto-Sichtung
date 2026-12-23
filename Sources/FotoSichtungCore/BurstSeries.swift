@@ -240,7 +240,7 @@ public struct BurstSeries: Identifiable, Hashable, Sendable {
     /// Hat jemand an dem Foto gearbeitet? Liest Begleitdateien - im Hintergrund aufrufen.
     /// `inVariants`: Bilder in Landscape-Post-Bearbeitungen
     public static func work(on s: PhotoSet, inVariants: Set<String>) -> String? {
-        if s.images.contains(where: { inVariants.contains($0.standardizedFileURL.path) }) { return String(localized: "in Landscape Post bearbeitet") }
+        if s.images.contains(where: { inVariants.contains($0.plainPath) }) { return String(localized: "in Landscape Post bearbeitet") }
         let edited = FolderComparison.edits(s).contains { f in
             // Größe allein sagt bei XMP nichts: Landscape Post legt beim Import Voreinstellungen hinein
             guard FileKinds.isXMP(f.pathExtension) else { return true }

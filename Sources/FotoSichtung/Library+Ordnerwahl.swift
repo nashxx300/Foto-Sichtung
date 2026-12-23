@@ -9,7 +9,7 @@ extension Library {
     private static let choicesKey = "folderChoices"
 
     static func loadChoice(for root: URL) -> FolderChoice {
-        let path = root.standardizedFileURL.path
+        let path = root.plainPath
         let stored = UserDefaults.standard.dictionary(forKey: choicesKey)?[path] as? [String: Bool]
         return FolderChoice(root: path, rules: stored ?? [:])
     }
@@ -74,7 +74,7 @@ extension Library {
         updateTypeCounts()
         let types = Set(availableTypes.map(\.ext))
         enabledTypes = enabledTypes.intersection(types).union(types.subtracting(previousTypes))
-        if let path = selectedFolderURL?.standardizedFileURL.path, share(of: path) == .none { selectedFolderURL = nil }
+        if let path = selectedFolderURL?.plainPath, share(of: path) == .none { selectedFolderURL = nil }
         // Für dazugekommene Fotos wurde noch nicht nach anderer Qualität gesucht
         if grew {
             quality?.cancel()

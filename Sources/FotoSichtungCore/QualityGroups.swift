@@ -2,7 +2,8 @@ import Foundation
 
 /// Findet Fotos, die es in verschiedener Qualität mehrfach gibt: verkleinert, stärker komprimiert oder in einem anderen
 /// Format (HEIC/JPG). Verglichen wird das Bild selbst (`ImagePrint`), nicht der Name. „Sieht gleich aus“ ist kein Beweis
-/// wie bei byte-gleichen Kopien - deshalb gibt es hier keine Massenaktion, jede Gruppe wird einzeln bestätigt.
+/// wie bei byte-gleichen Kopien - deshalb gibt es hier kein „alle auf einmal“: Jede Gruppe wird einzeln bestätigt oder
+/// einzeln angehakt (`Choice`).
 ///
 /// Nicht dabei: RAWs (samt ihren JPGs), Videos, Bildschirmfotos, Trash-Ordner, 1★-Fotos ohne Partner und die gewollten
 /// Kopien in `_Gruen_Auswahl`.
@@ -76,6 +77,26 @@ public struct QualityGroups: Sendable {
     /// Schlechtere Fassungen, die der Knopf der Gruppe aussortiert: nichts mit Sternen oder Bearbeitungen, die sonst fehlen
     public func suggested(_ g: Group) -> [String] {
         g.members.filter { sets[$0]?.rating != 1 && extra[$0] == nil && blocker($0) == nil }
+    }
+
+    /// Was der Nutzer beim Anhaken einer Gruppe gesehen hat. Ändert sich daran etwas, gilt das Häkchen nicht mehr.
+    public struct Choice: Hashable, Sendable {
+        public let best: String
+        public let reject: [String]
+    }
+
+    /// nil = in dieser Gruppe gibt es nichts auszusortieren
+    public func choice(_ g: Group) -> Choice? {
+        let ids = suggested(g)
+        guard !ids.isEmpty, let best = keeper(g) else { return nil }
+        return Choice(best: best.id, reject: ids)
+    }
+
+    /// Häkchen (Gruppen-id -> Stand beim Anhaken), die noch genau so gelten
+    public func stillValid(_ marks: [String: Choice]) -> [String: Choice] {
+        guard !marks.isEmpty else { return [:] }
+        let now = Dictionary(groups.filter { marks[$0.id] != nil }.map { ($0.id, choice($0)) }, uniquingKeysWith: { a, _ in a })
+        return marks.filter { id, mark in now[id] == .some(mark) }
     }
 
     /// Hier aussortiert, und die bessere Fassung bleibt

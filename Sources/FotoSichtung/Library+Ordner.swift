@@ -81,7 +81,7 @@ extension Library {
         rescan(resetTypes: true)
         // Im Archiv wird gesichtet, nicht aufgeräumt - dort gleich die Fotos zeigen. Ebenso in einer grünen Auswahl:
         // Ihre Kopien sind gewollt.
-        showOverview = !rootIsGreenSelection && !url.standardizedFileURL.pathComponents.starts(with: Self.archive.pathComponents)
+        showOverview = !rootIsGreenSelection && !url.plainComponents.starts(with: Self.archive.pathComponents)
     }
 
     /// Ob der aktuell geöffnete Ordner existiert und erreichbar ist
@@ -132,8 +132,8 @@ extension Library {
 
     var rootIsInArchive: Bool {
         guard let root else { return false }
-        let base = Self.archive.standardizedFileURL.path
-        let p = root.standardizedFileURL.path
+        let base = Self.archive.plainPath
+        let p = root.plainPath
         return p == base || p.hasPrefix(base + "/")
     }
 
@@ -151,6 +151,7 @@ extension Library {
         updateGreenSession()
         rootIsLocal = (try? root.resourceValues(forKeys: [.volumeIsLocalKey]))?.volumeIsLocal ?? true
         isScanning = true
+        isOpening = true
         detachOffline()
         renamedTask?.cancel()
         cancelCopySearch()
@@ -158,6 +159,7 @@ extension Library {
         series.cancel()
         renamedSearch = .waiting
         scannedDirs = 0
+        foundDirs = 0
         notice = nil
         let choice = folderChoice
         let wanted = offlineWanted
@@ -177,8 +179,11 @@ extension Library {
                     let progress: @Sendable (Int) -> Void = { n in
                         Task { @MainActor in if generation == self.scanGeneration { self.scannedDirs = n } }
                     }
-                    report = isLocal ? Scanner.report(root: root, recursive: recursive, progress: progress)
-                        : Scanner.list(root: root, recursive: recursive, cache: Self.readCache, progress: progress)
+                    let found: @Sendable (Int) -> Void = { n in
+                        Task { @MainActor in if generation == self.scanGeneration { self.foundDirs = n } }
+                    }
+                    report = isLocal ? Scanner.report(root: root, recursive: recursive, found: found, progress: progress)
+                        : Scanner.list(root: root, recursive: recursive, cache: Self.readCache, found: found, progress: progress)
                     if !report.unreadable.isEmpty { stored = StoredFolder(root: root, wanted: nil) }
                 }
                 if let stored {
@@ -187,7 +192,7 @@ extension Library {
                 }
                 let split = choice.split(report.sets)
                 return (report, split, stored == nil ? OfflineState(root: root, recursive: recursive, report: report) : nil, stored,
-                        OfflineStore.isExternal(root), Proposals.keys(of: report.sets))
+                        OfflineStore.isExternal(root), Proposals.keys(of: report.sets, scanned: recursive ? root : nil))
             }.value
             guard generation == scanGeneration else { return }
             let result = report.sets

@@ -19,6 +19,10 @@ struct Sidebar: View {
                 Section {
                     if topicsOpen {
                         FolderTitle(root: root)
+                    }
+                    // Auch bei zugeklapptem Abschnitt zu sehen
+                    LoadProgressRow()
+                    if topicsOpen {
                         FolderHints()
                         TopicRows()
                     }
@@ -156,13 +160,13 @@ private struct FolderTitle: View {
                     .font(.headline)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(lib.isScanning ? "Wird eingelesen …" : "\(lib.folderCountText) · \(formatBytes(lib.folderTotal.bytes))")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let text = lib.contentText {
-                    Text(text).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                // Beim Einlesen steht darunter `LoadProgressRow`
+                if !lib.isScanning {
+                    Text("\(lib.folderCountText) · \(formatBytes(lib.folderTotal.bytes))")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let since = lib.offlineSince, !lib.isScanning {
                     Text("Offline · Stand \(since.formatted(date: .numeric, time: .shortened))")
@@ -317,7 +321,7 @@ private struct TopicRows: View {
             if open {
                 ForEach(trashes) { t in
                     SidebarRow(title: Library.folderName(t.session), systemImage: nil, count: t.total.count, bytes: t.total.bytes,
-                               selected: lib.selectedFolderURL?.standardizedFileURL.path == t.id, help: t.id,
+                               selected: lib.selectedFolderURL?.plainPath == t.id, help: t.id,
                                action: { lib.showSessionTrash(t.folder) }) {}
                         .contextMenu {
                             Button("Im Finder zeigen") { lib.withFiles { NSWorkspace.shared.activateFileViewerSelecting([t.folder]) } }
@@ -335,7 +339,7 @@ private struct TopicRows: View {
 
     /// Die Zahlen darunter gelten nur für den gewählten Unterordner
     private func chosenFolder(_ folder: URL) -> some View {
-        let inside = lib.root.flatMap { OfflineIndex.relative(folder.standardizedFileURL.path, to: $0.standardizedFileURL.path) } ?? ""
+        let inside = lib.root.flatMap { OfflineIndex.relative(folder.plainPath, to: $0.plainPath) } ?? ""
         let name = inside.isEmpty ? folder.lastPathComponent : inside
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
@@ -420,7 +424,7 @@ private struct SubfolderRows: View {
 
     var body: some View {
         // „Platz schaffen“ zählt immer den ganzen Ordner - dort ist kein Unterordner gewählt
-        let current: String?? = lib.showOverview ? .none : .some(lib.selectedFolderURL?.standardizedFileURL.path)
+        let current: String?? = lib.showOverview ? .none : .some(lib.selectedFolderURL?.plainPath)
         let list = lib.folderList
         let nested = list.tree.nodes.contains { !$0.children.isEmpty }
         HStack(spacing: 0) {
@@ -428,7 +432,7 @@ private struct SubfolderRows: View {
             SidebarRow(title: String(localized: "Alle Ordner"), systemImage: nil, count: lib.sets.count, bytes: lib.folderTotal.bytes, selected: current == .some(nil),
                        help: String(localized: "Alle Ordner mit Häkchen zeigen"), action: { lib.showFolder(nil) }) {}
         }
-        if let root = lib.root, let own = list.byPath[root.standardizedFileURL.path] {
+        if let root = lib.root, let own = list.byPath[root.plainPath] {
             row(own.id, top: own.id, name: own.displayName, folder: own, copies: own.duplicateCount, count: own.count, bytes: own.bytes, selected: current == .some(own.id))
                 .padding(.leading, nested ? 16 : 0)
         }
@@ -580,7 +584,7 @@ private struct PlaceRows: View {
     }
 
     private func place(_ title: String, _ symbol: String, _ url: URL) -> some View {
-        SidebarRow(title, systemImage: symbol, selected: lib.root?.standardizedFileURL == url.standardizedFileURL,
+        SidebarRow(title, systemImage: symbol, selected: lib.root?.plainPath == url.plainPath,
                    help: url.path) { lib.open(url) }
     }
 

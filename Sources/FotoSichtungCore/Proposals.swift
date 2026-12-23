@@ -57,7 +57,7 @@ public struct Proposal: Identifiable, Hashable, Sendable {
     /// Warum das Foto vorgeschlagen wird, ohne Pfade und Fachbegriffe
     public var why: String {
         if let original {
-            let name = URL(fileURLWithPath: original).lastPathComponent
+            let name = URL(filePlain: original).lastPathComponent
             if reason.hasPrefix("Version") { 
                 return role.map { String(localized: "Andere Version derselben Aufnahme wie \(name) (\($0))") } ?? String(localized: "Andere Version derselben Aufnahme wie \(name)")
             }
@@ -413,11 +413,22 @@ public enum Proposals {
 
     /// `key` der Hauptdateien vieler Fotos, Schlüssel = `PhotoSet.id`. Löst nur jeden Ordner einmal auf: Der Scan nimmt keine
     /// Symlinks auf, die Dateien selbst können also keine sein. Greift auf die Platte zu - im Hintergrund aufrufen.
-    public static func keys(of sets: [PhotoSet]) -> [String: String] {
+    /// `scanned`: Hauptordner, wenn die Fotos aus einem Einlesen samt Unterordnern stammen. Auch Ordner darunter sind dann keine
+    /// Symlinks, und es genügt, den Hauptordner aufzulösen - tausende Ordner einzeln dauerten auf dem NAS bis zu einer Minute.
+    public static func keys(of sets: [PhotoSet], scanned root: URL? = nil) -> [String: String] {
         var dirs: [URL: URL] = [:]
+        let base = root.map { (plain: $0.plainPath, real: key($0.path)) }
+        func resolve(_ dir: URL) -> String {
+            if let base {
+                let plain = dir.plainPath
+                if plain == base.plain { return base.real }
+                if base.plain != "/", plain.hasPrefix(base.plain + "/") { return base.real + plain.dropFirst(base.plain.count) }
+            }
+            return key(dir.path)
+        }
         return Dictionary(sets.map { s in
             let dir = s.primary.deletingLastPathComponent()
-            let real = dirs[dir] ?? URL(fileURLWithPath: key(dir.path), isDirectory: true)
+            let real = dirs[dir] ?? URL(fileURLWithPath: resolve(dir), isDirectory: true)
             dirs[dir] = real
             return (s.id, real.appendingPathComponent(s.primary.lastPathComponent, isDirectory: false).path)
         }, uniquingKeysWith: { a, _ in a })

@@ -212,7 +212,7 @@ extension Library {
     /// Fenster für einen Unterordner: Gespeichert wird immer der geöffnete Ordner, also erst öffnen
     func offerOffline(_ folder: URL) {
         guard sessionCopy == nil, !isBusy, !refusesOffline() else { return }
-        if folder.standardizedFileURL.path != root?.standardizedFileURL.path { open(folder) }
+        if folder.plainPath != root?.plainPath { open(folder) }
         offlineSheet = true
     }
 
@@ -379,7 +379,7 @@ extension Library {
     func moveOffline(to place: URL?) async {
         guard offlineMoving == nil, !isScanning, !contentPending, !isBusy, sessionCopy == nil else { return }
         let old = Self.offlineStore, new = place.map(OfflineStore.at) ?? Self.standardOfflineStore
-        guard new.base.standardizedFileURL.path != old.base.standardizedFileURL.path else { return }
+        guard new.base.plainPath != old.base.plainPath else { return }
         offlineMoving = 0
         var done: String?
         let target = place ?? FileManager.default.homeDirectoryForCurrentUser

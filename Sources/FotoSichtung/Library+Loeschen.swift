@@ -145,11 +145,11 @@ extension Library {
             isDeleting = false
             let removed = Set(result.done.map(\.id))
             // Der gewählte Unterordner ist weg: wieder alle zeigen
-            if let gone = result.removedFolder?.standardizedFileURL.pathComponents,
-               selectedFolderURL?.standardizedFileURL.pathComponents.starts(with: gone) == true { selectedFolderURL = nil }
+            if let gone = result.removedFolder?.plainComponents,
+               selectedFolderURL?.plainComponents.starts(with: gone) == true { selectedFolderURL = nil }
             // Der geöffnete Ordner selbst ist weg: zurück zum Startbildschirm
-            if let gone = result.removedFolder?.standardizedFileURL.pathComponents,
-               root?.standardizedFileURL.pathComponents.starts(with: gone) == true {
+            if let gone = result.removedFolder?.plainComponents,
+               root?.plainComponents.starts(with: gone) == true {
                 root = nil
                 UserDefaults.standard.removeObject(forKey: "root")
             }

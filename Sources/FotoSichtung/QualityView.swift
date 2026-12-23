@@ -6,7 +6,7 @@ import SwiftUI
 /// Zustand von „Gleiches Foto, andere Qualität“. Die Regeln, was aussortiert werden darf, stehen in `QualityGroups`.
 @MainActor @Observable
 final class QualityModel {
-    private(set) var result: QualityGroups? { didSet { updateTotals() } }
+    private(set) var result: QualityGroups? { didSet { updateTotals(); updateMarks() } }
     private(set) var progress: QualityGroups.Progress?
     private(set) var problem: String?
     /// Läuft gerade ein Schreibvorgang? Text für die Fußzeile
@@ -15,6 +15,9 @@ final class QualityModel {
     /// Vorgeschlagene, noch nicht aussortierte Fassungen (Zahl auf der Kachel)
     private(set) var open = StorageTotal()
     private(set) var rejected = StorageTotal()
+    /// Angehakte Gruppen mit dem Stand beim Anhaken. Nur einzeln anzuhaken, bewusst ohne „Alle markieren“.
+    private(set) var marks: [String: QualityGroups.Choice] = [:]
+    private(set) var marked = StorageTotal()
     /// Zwei Fassungen groß nebeneinander: die bleibende und diese
     var closeUp: CloseUp?
 
@@ -31,6 +34,34 @@ final class QualityModel {
         for s in result.rejected() { rejected.add(s) }
     }
 
+    // MARK: Anhaken
+
+    func setMark(_ on: Bool, _ group: QualityGroups.Group) {
+        guard working == nil else { return }
+        marks[group.id] = on ? result?.choice(group) : nil
+        updateMarks()
+    }
+
+    func clearMarks() {
+        marks = [:]
+        marked = StorageTotal()
+    }
+
+    private func updateMarks() {
+        marks = result?.stillValid(marks) ?? [:]
+        marked = StorageTotal()
+        for id in marks.values.flatMap(\.reject) { if let s = result?.sets[id] { marked.add(s) } }
+    }
+
+    /// In allen angehakten Gruppen nur das beste behalten - ein Schritt für ⌘Z
+    func rejectMarked(lib: Library) async {
+        guard let result, !marks.isEmpty else { return }
+        let chosen = result.groups.compactMap { marks[$0.id] }
+        var best: [String: String] = [:]
+        for c in chosen { for id in c.reject { best[id] = c.best } }
+        await reject(chosen.flatMap(\.reject), best: best, lib: lib)
+    }
+
     // MARK: Suchen
 
     func start(lib: Library, skip: Set<String>) {
@@ -38,6 +69,7 @@ final class QualityModel {
         problem = nil
         notice = nil
         closeUp = nil
+        clearMarks()
         let mine = generation
         let sets = lib.sets
         progress = .init(done: 0, total: sets.count)
@@ -81,22 +113,29 @@ final class QualityModel {
 
     // MARK: Aussortieren
 
-    /// Sortiert schlechtere Fassungen einer Gruppe aus, direkt davor noch einmal auf der Platte geprüft
-    func reject(_ ids: [String], lib: Library) async {
-        guard working == nil, let snapshot = result, !ids.isEmpty else { return }
+    /// Sortiert schlechtere Fassungen aus, jede direkt davor noch einmal auf der Platte geprüft. `best`: welche Fassung
+    /// der Nutzer beim Anhaken als bleibend gesehen hat.
+    func reject(_ ids: [String], best: [String: String] = [:], lib: Library) async {
+        guard working == nil, result != nil, !ids.isEmpty else { return }
         working = String(localized: "Prüfe noch einmal …")
         defer { working = nil }
-        let problems = await Task.detached { () -> [String: String] in
-            var out: [String: String] = [:]
-            for id in ids { out[id] = snapshot.blocker(id, onDisk: true) }
-            return out
-        }.value
+        var problems: [String: String] = [:]
         var changed: [PhotoSet] = []
         await lib.groupedAsync(String(localized: "Aussortiert")) {
-            for id in ids where problems[id] == nil {
+            for (n, id) in ids.enumerated() {
+                if ids.count > 1 { working = String(localized: "Sortiere aus … \(n + 1) von \(ids.count)") }
+                guard let snapshot = result else { break }
+                if let why = await Task.detached(operation: { snapshot.blocker(id, onDisk: true) }).value {
+                    problems[id] = why
+                    continue
+                }
                 // Inzwischen geschlossen, oder das bessere Foto wurde gerade selbst aussortiert
                 sync(with: lib.sets)
-                guard lib.quality === self, lib.qualityOpen, let r = result, r.blocker(id) == nil, let s = r.sets[id] else { continue }
+                guard lib.quality === self, lib.qualityOpen, let r = result, r.blocker(id) == nil, let s = r.sets[id],
+                      best[id] == nil || r.group(of: id).flatMap(r.keeper)?.id == best[id] else {
+                    problems[id] = String(localized: "seit der Suche geändert")
+                    continue
+                }
                 if let updated = await lib.setRating(1, for: s) { changed.append(updated) }
             }
         }
@@ -224,12 +263,28 @@ struct QualityView: View {
             } else if let notice = model.notice {
                 Text(notice).lineLimit(2)
             } else {
-                Text("Hier wird nichts sofort gelöscht, nur aussortiert.").foregroundStyle(.secondary)
+                Text("Hier wird nichts sofort gelöscht, nur aussortiert.").foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: Theme.s3)
-            KeyCap(key: "⌘Z", label: "rückgängig")
-            KeyCap(key: "Esc", label: "schließen")
-            if model.rejected.count > 0 {
+            if model.marks.isEmpty {
+                KeyCap(key: "⌘Z", label: "rückgängig")
+                KeyCap(key: "Esc", label: "schließen")
+            } else {
+                Button("Häkchen entfernen") { model.clearMarks() }
+                    .disabled(model.working != nil)
+                    .fixedSize()
+                Button { Task { await model.rejectMarked(lib: lib) } } label: {
+                    Label(model.marks.count == 1 ? String(localized: "Bei 1 angehakten Foto nur das beste behalten (\(formatBytes(model.marked.bytes)))")
+                          : String(localized: "Bei \(model.marks.count) angehakten Fotos nur das beste behalten (\(formatBytes(model.marked.bytes)))"),
+                          systemImage: "checkmark.square").monospacedDigit()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(model.working != nil || lib.isBusy)
+                .fixedSize()
+                .help("Sortiert die schlechteren Fassungen der angehakten Fotos aus, noch nicht gelöscht. Rückgängig mit ⌘Z.")
+            }
+            // Zu dritt passen die Knöpfe nicht in schmale Fenster: erst die Angehakten, dann löschen
+            if model.rejected.count > 0, model.marks.isEmpty {
                 Button { Task { await model.prepareDelete(lib: lib) } } label: {
                     Label("\(model.rejected.count) Aussortierte löschen … (\(formatBytes(model.rejected.bytes)))", systemImage: "trash").monospacedDigit()
                 }
@@ -257,6 +312,7 @@ private struct GroupCard: View {
     var body: some View {
         let best = result.keeper(group)
         let todo = result.suggested(group)
+        let isMarked = model.marks[group.id] != nil
         VStack(alignment: .leading, spacing: Theme.s3) {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Theme.s3) {
@@ -269,16 +325,22 @@ private struct GroupCard: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             if !todo.isEmpty {
                 let bytes = todo.reduce(Int64(0)) { $0 + (result.sets[$1]?.totalSize ?? 0) }
-                Button { Task { await model.reject(todo, lib: lib) } } label: {
-                    Label("Nur das beste behalten, \(todo.count) aussortieren (\(formatBytes(bytes)))", systemImage: "trash")
+                HStack(spacing: Theme.s4) {
+                    Button { Task { await model.reject(todo, lib: lib) } } label: {
+                        Label("Nur das beste behalten, \(todo.count) aussortieren (\(formatBytes(bytes)))", systemImage: "trash")
+                    }
+                    .disabled(model.working != nil || lib.isBusy)
+                    .help("Das beste Foto bleibt. Rückgängig mit ⌘Z.")
+                    Toggle("Anhaken", isOn: Binding { isMarked } set: { model.setMark($0, group) })
+                        .toggleStyle(.checkbox)
+                        .disabled(model.working != nil || lib.isBusy)
+                        .help("Mehrere Fotos anhaken und dann unten auf einmal nur das beste behalten")
                 }
-                .disabled(model.working != nil || lib.isBusy)
-                .help("Das beste Foto bleibt. Rückgängig mit ⌘Z.")
             }
         }
         .padding(Theme.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardStyle(radius: Theme.radiusL)
+        .cardStyle(radius: Theme.radiusL, tint: isMarked ? Theme.original : nil)
     }
 }
 
@@ -360,7 +422,7 @@ private struct VersionCell: View {
 
     private func folder(_ s: PhotoSet) -> String {
         guard let root = lib.root else { return s.dir.lastPathComponent }
-        let rest = s.dir.standardizedFileURL.pathComponents.dropFirst(root.standardizedFileURL.pathComponents.count)
+        let rest = s.dir.plainComponents.dropFirst(root.plainComponents.count)
         return rest.isEmpty ? String(localized: "direkt im Ordner") : rest.joined(separator: "/")
     }
 }

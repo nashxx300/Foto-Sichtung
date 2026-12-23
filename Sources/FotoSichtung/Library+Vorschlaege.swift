@@ -154,7 +154,7 @@ extension Library {
     func changeOriginal(in groupID: String, to newOriginalPath: String) async {
         guard let group = groupsByID[groupID], !isBusy, sessionCopy == nil, !refusesOffline(), !refusesUnread() else { return }
         let startRoot = root
-        let newName = URL(fileURLWithPath: newOriginalPath).lastPathComponent
+        let newName = URL(filePlain: newOriginalPath).lastPathComponent
         // Bei genauen Kopien darf das bisherige Original nur weichen, wenn die Kopie alles enthält (RAW, Live-Video)
         if !group.proposals.contains(where: \.isVersion) {
             let old = group.original

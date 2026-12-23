@@ -2,6 +2,25 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.4.3
+
+### Neu
+
+- **Restzeit beim Ordnervergleich.** Gerade mit einem NAS dauert „Zwei Ordner vergleichen“ lange. Die App zeigt jetzt, bei
+  welchem der zwei Schritte sie ist und wie lange er noch etwa braucht.
+- **Schneller aufräumen bei „Gleiches Foto, andere Qualität“.** Hake mehrere Fotos an und behalte unten mit einem Klick bei
+  allen nur das beste. Angehakt wird bewusst einzeln: Diese Bilder sehen nur gleich aus, deshalb lohnt sich ein kurzer
+  Blick. Direkt vor dem Aussortieren prüft die App jedes Foto noch einmal, ⌘Z holt alles zurück.
+
+### Verbessert
+
+- **Die App hängt nicht mehr bei großen Ordnern auf dem NAS.** Bei tausenden Unterordnern reagierte sie nach dem Einlesen
+  minutenlang nicht, weil sie für die Ordnerliste links immer wieder beim Netzlaufwerk nachfragte. Das fällt jetzt weg.
+- **Schneller bei Foto-Katalogen auf dem NAS.** Vorschau-Speicher anderer Programme mit tausenden kleinen Ordnern erkennt die
+  App jetzt auch, wenn die Katalogdatenbank nicht daneben liegt, und lässt sie aus.
+- **Fortschritt an einem festen Platz.** Links unter dem Ordnernamen siehst du mit Balken, bei welchem Schritt die App ist:
+  Ordner suchen, Ordner lesen, Sterne lesen (nur auf dem NAS), Kopien suchen. Dauert es länger, steht die Restzeit dabei.
+
 ## 1.4.2
 
 ### Sicherheit

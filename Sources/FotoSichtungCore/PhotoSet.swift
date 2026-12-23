@@ -45,12 +45,23 @@ public enum FileKinds {
     /// Datenbank eines Foto-Katalogs; ihr Vorschauordner `proxies` daneben enthält keine Fotos, nur Vorschaubilder
     public static let catalogDatabaseExts: Set<String> = ["pmdb"]
 
-    /// Vorschauordner eines Foto-Katalogs: heißt `proxies` und liegt neben der Katalogdatenbank. Nur dieser Ordner
-    /// wird übersprungen - echte Fotos neben der Datenbank bleiben sichtbar.
+    /// Vorschauordner eines Foto-Katalogs: heißt `proxies` und liegt neben der Katalogdatenbank oder ist selbst am Aufbau
+    /// zu erkennen (die Datenbank liegt manchmal woanders). Nur dieser Ordner wird übersprungen - echte Fotos neben der
+    /// Datenbank bleiben sichtbar.
     public static func isCatalogPreviews(_ dir: URL) -> Bool {
         guard dir.lastPathComponent.lowercased() == "proxies" else { return false }
         let items = (try? FileManager.default.contentsOfDirectory(atPath: dir.deletingLastPathComponent().path)) ?? []
-        return items.contains { catalogDatabaseExts.contains(($0 as NSString).pathExtension.lowercased()) }
+        if items.contains(where: { catalogDatabaseExts.contains(($0 as NSString).pathExtension.lowercased()) }) { return true }
+        return isPreviewStore((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [])
+    }
+
+    /// Bis zu 4096 Unterordner `000` bis `fff` und sonst nichts. Einzelne solche Namen reichen nicht: `100`, `101` …
+    /// legt auch eine Kamera an.
+    static func isPreviewStore(_ names: [String]) -> Bool {
+        let visible = names.filter { !$0.hasPrefix(".") && !skippedDirNames.contains($0) && $0 != "Thumbs.db" }
+        let hex = Set("0123456789abcdef")
+        return visible.count >= 64 && visible.allSatisfy { $0.count == 3 && $0.lowercased().allSatisfy(hex.contains) }
+            && visible.contains { $0.contains(where: \.isLetter) }
     }
 }
 

@@ -108,7 +108,7 @@ private struct LoupeControls: View {
                 }
                 if let p = lib.proposals[set.id] {
                     ProposalBadge(proposal: p)
-                    Text(p.original.map { String(localized: "Original: \(URL(fileURLWithPath: $0).lastPathComponent)") } ?? p.reason)
+                    Text(p.original.map { String(localized: "Original: \(URL(filePlain: $0).lastPathComponent)") } ?? p.reason)
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                         .help("\(p.why), \(p.foundBy)")
                     if p.stars != 1 {

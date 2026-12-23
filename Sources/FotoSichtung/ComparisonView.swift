@@ -233,7 +233,7 @@ final class ComparisonModel {
                 done.append(id)
             }
             closeProposals(done, lib: lib)
-            notice = done.count == 1 ? String(localized: "\(URL(fileURLWithPath: done[0]).lastPathComponent) bleibt.") : String(localized: "\(done.count) Kopien bleiben.")
+            notice = done.count == 1 ? String(localized: "\(URL(filePlain: done[0]).lastPathComponent) bleibt.") : String(localized: "\(done.count) Kopien bleiben.")
         }
     }
 
@@ -388,7 +388,7 @@ struct ComparisonView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Doppeltes Foto \(position)")
                     .font(.headline).lineLimit(1).monospacedDigit()
-                Text(URL(fileURLWithPath: m.group.original).lastPathComponent)
+                Text(URL(filePlain: m.group.original).lastPathComponent)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
 
@@ -470,7 +470,7 @@ struct ComparisonView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Theme.s3)
-            Text(neighbour(1).map { "Danach kommt: \(URL(fileURLWithPath: $0.original).lastPathComponent)" } ?? "Das ist das letzte.")
+            Text(neighbour(1).map { "Danach kommt: \(URL(filePlain: $0.original).lastPathComponent)" } ?? "Das ist das letzte.")
                 .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         }
         .font(.callout)
@@ -562,9 +562,9 @@ private struct ComparisonColumn: View {
                 identityBadge
             }
             HStack(spacing: 6) {
-                Text(URL(fileURLWithPath: column.path).lastPathComponent)
+                Text(URL(filePlain: column.path).lastPathComponent)
                     .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                let parentDir = URL(fileURLWithPath: column.path).deletingLastPathComponent()
+                let parentDir = URL(filePlain: column.path).deletingLastPathComponent()
                 let grandParent = parentDir.deletingLastPathComponent().lastPathComponent
                 let folderName = grandParent.isEmpty ? parentDir.lastPathComponent : "\(grandParent)/\(parentDir.lastPathComponent)"
                 Text("📁 \(folderName)")
@@ -612,7 +612,7 @@ private struct ComparisonColumn: View {
 
     private func rows(_ c: ComparisonModel.Column) -> [Row] {
         let s = c.set
-        let dir = s?.dir.path ?? URL(fileURLWithPath: c.path).deletingLastPathComponent().path
+        let dir = s?.dir.path ?? URL(filePlain: c.path).deletingLastPathComponent().path
         return [
             Row(label: String(localized: "Rolle"), value: c.isOriginal ? String(localized: "Original") : (c.proposal?.versionRole ?? String(localized: "Kopie")), compare: false),
             Row(label: String(localized: "Typ"), value: s.map { $0.typeLabel + ($0.images.count > 1 ? " +\($0.images.count - 1)" : "") } ?? "–",

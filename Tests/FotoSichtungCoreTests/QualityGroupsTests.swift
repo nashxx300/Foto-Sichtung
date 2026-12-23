@@ -240,3 +240,30 @@ private func id(_ g: QualityGroups, _ name: String) -> String { g.sets.keys.firs
     g.sync(with: Scanner.scan(root: s.dir, recursive: true))
     #expect(g.blocker(ok)?.contains("ist neu und nicht geprüft") == true)
 }
+
+/// Ein Häkchen gilt nur für das, was beim Anhaken zu sehen war
+@Test func qualityMarksExpireWhenTheGroupChanges() async throws {
+    let s = Shots()
+    for (i, seed) in [UInt64(11), 12].enumerated() {
+        let a = Shots.scene(seed)
+        try s.save(a, "g\(i).jpg", date: "2025:05:0\(i + 1) 10:00:00")
+        try s.save(Shots.scaled(a, 1000), "m\(i).jpg", q: 0.6)
+        try s.save(Shots.scaled(a, 700), "k\(i).jpg", q: 0.5)
+    }
+    var g = try await s.find()
+    #expect(g.groups.count == 2)
+    let marks = Dictionary(uniqueKeysWithValues: g.groups.compactMap { x in g.choice(x).map { (x.id, $0) } })
+    #expect(marks.count == 2 && marks.values.allSatisfy { $0.reject.count == 2 && !$0.reject.contains($0.best) })
+    #expect(g.stillValid(marks) == marks && g.stillValid([:]).isEmpty)
+    // In einer Gruppe wird die beste Fassung aussortiert: dieses Häkchen verfällt, das andere bleibt
+    let best = id(g, "g0.jpg")
+    try Data("<x:xmpmeta xmlns:x='adobe:ns:meta/'><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'><rdf:Description xmlns:xmp='http://ns.adobe.com/xap/1.0/' xmp:Rating='1'/></rdf:RDF></x:xmpmeta>".utf8)
+        .write(to: s.dir.appendingPathComponent("g0.xmp"))
+    g.sync(with: Scanner.scan(root: s.dir, recursive: true))
+    #expect(g.sets[best]?.rating == 1)
+    #expect(Set(g.stillValid(marks).keys) == [id(g, "g1.jpg")])
+    // Datei weg: auch das andere verfällt
+    try FileManager.default.removeItem(at: s.dir.appendingPathComponent("k1.jpg"))
+    g.sync(with: Scanner.scan(root: s.dir, recursive: true))
+    #expect(g.stillValid(marks).isEmpty)
+}

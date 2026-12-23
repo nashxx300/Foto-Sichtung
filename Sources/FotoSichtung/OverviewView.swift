@@ -12,14 +12,7 @@ struct OverviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.s5) {
                 if lib.isScanning && lib.sets.isEmpty {
-                    VStack(spacing: Theme.s3) {
-                        ProgressView()
-                        Text("Schaue nach, was hier Platz belegt … \(lib.scannedDirs) Ordner").monospacedDigit()
-                        if !lib.rootIsLocal {
-                            Text("Auf Netzlaufwerken dauert das etwas länger.").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 320)
+                    LoadProgressPage()
                 } else {
                     content(lib.overview)
                 }
@@ -65,7 +58,7 @@ struct OverviewView: View {
             screenshotTile(o)
             SpaceTile(title: String(localized: "Aussortiert"), systemImage: "trash.fill", tint: Theme.reject, total: o.rejected, unit: (String(localized: "1 Foto oder Video"), { String(localized: "\($0) Fotos und Videos") }),
                       detail: String(localized: "Schon aussortiert, aber noch nicht gelöscht."),
-                      empty: String(localized: "Noch nichts aussortiert."), button: lib.isOffline ? String(localized: "Ansehen") : String(localized: "Ansehen und löschen"), progress: lib.contentText) { lib.show(.rejected) }
+                      empty: String(localized: "Noch nichts aussortiert."), button: lib.isOffline ? String(localized: "Ansehen") : String(localized: "Ansehen und löschen"), progress: lib.contentPending ? lib.loadText : nil) { lib.show(.rejected) }
         }
 
         VStack(alignment: .leading, spacing: Theme.s2) {

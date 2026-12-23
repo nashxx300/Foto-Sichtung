@@ -32,17 +32,18 @@ public enum Scanner {
     }
 
     /// Wie `scan`, meldet aber auch, was sich nicht lesen ließ
-    public static func report(root: URL, recursive: Bool, progress: (@Sendable (Int) -> Void)? = nil) -> Report {
-        run(root: root, recursive: recursive, progress: progress) { dir, part in
+    /// `found` bekommt vorher, wie viele Ordner bisher gefunden sind: Auf dem NAS dauert schon das Suchen Minuten
+    public static func report(root: URL, recursive: Bool, found: (@Sendable (Int) -> Void)? = nil, progress: (@Sendable (Int) -> Void)? = nil) -> Report {
+        run(root: root, recursive: recursive, found: found, progress: progress) { dir, part in
             part.sets = scanDirectory(dir) { part.note($1, at: $0) }
         }
     }
 
     /// Erster Schritt auf Netzlaufwerken: nur Namen, Größe und Datum. Dafür wird keine Datei geöffnet. Was `cache` schon kennt,
     /// ist gleich vollständig, der Rest hat `isRead == false` und kommt mit `ContentReader` nach.
-    public static func list(root: URL, recursive: Bool, cache: ReadCache?, progress: (@Sendable (Int) -> Void)? = nil) -> Report {
+    public static func list(root: URL, recursive: Bool, cache: ReadCache?, found: (@Sendable (Int) -> Void)? = nil, progress: (@Sendable (Int) -> Void)? = nil) -> Report {
         let volume = cache == nil ? nil : VolumeID(of: root)
-        return run(root: root, recursive: recursive, progress: progress) { dir, part in
+        return run(root: root, recursive: recursive, found: found, progress: progress) { dir, part in
             var stamps: [String: String] = [:]
             part.sets = group(dir, stamps: &stamps) { part.note($1, at: $0) }
             let known = volume.flatMap { cache?.load(dir, $0) } ?? [:]
@@ -53,10 +54,11 @@ public enum Scanner {
         }
     }
 
-    private static func run(root: URL, recursive: Bool, progress: (@Sendable (Int) -> Void)?, _ read: (URL, inout Report) -> Void) -> Report {
+    private static func run(root: URL, recursive: Bool, found: (@Sendable (Int) -> Void)?, progress: (@Sendable (Int) -> Void)?, _ read: (URL, inout Report) -> Void) -> Report {
         let before = identity(root)
         var result = Report()
-        let dirs = directories(root: root, recursive: recursive) { result.note($1, at: $0) }
+        let dirs = directories(root: root, recursive: recursive, found: found) { result.note($1, at: $0) }
+        found?(dirs.count)
         let lock = NSLock()
         var done = 0
         DispatchQueue.concurrentPerform(iterations: dirs.count) { i in
@@ -84,7 +86,7 @@ public enum Scanner {
 
     typealias Failure = (URL, Error?) -> Void
 
-    static func directories(root: URL, recursive: Bool, failed: @escaping Failure = { _, _ in }) -> [URL] {
+    static func directories(root: URL, recursive: Bool, found: (@Sendable (Int) -> Void)? = nil, failed: @escaping Failure = { _, _ in }) -> [URL] {
         guard recursive else {
             let fm = FileManager.default
             var dirs = [root]
@@ -98,6 +100,7 @@ public enum Scanner {
             return dirs
         }
         var dirs = [root]
+        var told = Date()
         let insideReview = root.pathComponents.contains("_Trash_Sichtung")
         // Auch in _Trash_Sichtung lesen: Dorthin spiegelt collect_trash.sh den Trash einer Auswahl, und
         // delete_one_star.sh löscht daraus - was dort wegkommen kann, muss man auch sehen
@@ -121,6 +124,7 @@ public enum Scanner {
                 continue
             }
             dirs.append(u)
+            if let found, Date().timeIntervalSince(told) >= 0.2 { told = Date(); found(dirs.count) }
         }
         return dirs
     }

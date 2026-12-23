@@ -280,6 +280,91 @@ func writeRatingCreatesAndUpdatesSidecar() throws {
     #expect(names == ["a.NEF", "neben.jpg", "b.jpg"])
 }
 
+/// Die Abkürzung über den Hauptordner muss dieselben Schlüssel liefern, auch wenn der hinter einem Symlink liegt
+@Test func keysFromTheRootMatchSingleLookups() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent("FotoSichtungTests-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: base) }
+    for p in ["Echt/a.jpg", "Echt/Müller/Reise/b.jpg", "Woanders/c.jpg"] {
+        let u = base.appendingPathComponent(p)
+        try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "x".write(to: u, atomically: true, encoding: .utf8)
+    }
+    try FileManager.default.createSymbolicLink(at: base.appendingPathComponent("Verweis"), withDestinationURL: base.appendingPathComponent("Echt"))
+    try FileManager.default.createSymbolicLink(at: base.appendingPathComponent("Echt/Innen"), withDestinationURL: base.appendingPathComponent("Woanders"))
+    for root in [base, base.appendingPathComponent("Echt"), base.appendingPathComponent("Verweis/Müller"), base.resolvingSymlinksInPath()] {
+        let sets = Scanner.scan(root: root, recursive: true)
+        #expect(!sets.isEmpty)
+        let single = Dictionary(uniqueKeysWithValues: sets.map { ($0.id, Proposals.key($0.primary.path)) })
+        #expect(Proposals.keys(of: sets, scanned: root) == single)
+        #expect(Proposals.keys(of: sets) == single)
+    }
+}
+
+@Test func loadPhaseNamesTheRunningStep() {
+    func now(_ local: Bool, scan: Bool = false, found: Int = 0, read: Int = 0, stars: (Int, Int)? = nil, copies: (Int, Int)? = nil) -> LoadPhase? {
+        .current(isLocal: local, isScanning: scan, found: found, scanned: read, stars: stars, copies: copies)
+    }
+    #expect(now(false) == nil)
+    // Solange gesucht wird, kennt niemand die Gesamtzahl
+    let search = now(false, scan: true, found: 1234)
+    #expect(search?.kind == .search && search?.done == 1234 && search?.fraction == nil && search?.number == 1 && search?.steps == 4)
+    let read = now(false, scan: true, found: 1500, read: 300)
+    #expect(read?.kind == .read && read?.fraction == 0.2 && read?.number == 2)
+    // Die Kopien sind schon angekündigt, während die Sterne kommen
+    #expect(now(false, stars: (10, 40), copies: (0, 0))?.kind == .stars)
+    let copies = now(false, copies: (0, 0))
+    #expect(copies?.kind == .copies && copies?.fraction == nil && copies?.isLast == true && copies?.number == 4)
+    // Auf dem Mac fehlt der Schritt mit den Sternen
+    #expect(now(true, copies: (5, 10))?.number == 3 && now(true, copies: (5, 10))?.steps == 3 && now(true, scan: true, read: 1)?.isLast == false)
+}
+
+/// Muss dasselbe liefern wie `standardizedFileURL`, weil gemerkte Ordner und Auswahlen damit verglichen werden
+@Test func plainPathMatchesStandardizedPath() throws {
+    let tmp = FileManager.default.temporaryDirectory
+    let dir = tmp.appendingPathComponent("FotoSichtungTests-\(UUID().uuidString)/Müller & Söhne/.versteckt", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent().deletingLastPathComponent()) }
+    try "x".write(to: dir.appendingPathComponent("a. b.jpg"), atomically: true, encoding: .utf8)
+    var urls = [dir, dir.resolvingSymlinksInPath(), URL(fileURLWithPath: "/private" + dir.path), tmp, URL(fileURLWithPath: "/"),
+                URL(fileURLWithPath: "/private"), URL(fileURLWithPath: "/Ordner/x/../y/./z//a"), URL(fileURLWithPath: "/Volumes/Netz/A.B/..c/d.")]
+    // So kommen sie beim Einlesen an
+    urls += (FileManager.default.enumerator(at: tmp.appendingPathComponent(dir.pathComponents[dir.pathComponents.count - 3]), includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
+    #expect(urls.count >= 10)
+    for u in urls {
+        #expect(u.plainPath == u.standardizedFileURL.path)
+        #expect(u.plainComponents == u.standardizedFileURL.pathComponents)
+    }
+}
+
+/// Die Datenbank liegt nicht neben `proxies`: dann zählt der Aufbau, gewöhnliche Ordner bleiben sichtbar
+@Test func skipsPreviewStoreWithoutDatabase() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("FotoSichtungTests-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    var paths = ["Kindergarten/neben.jpg", "Kamera/proxies/100/b.jpg", "Kamera/proxies/101/c.jpg"]
+    for i in 0..<100 { paths.append("Kindergarten/proxies/\(String(format: "%03x", i * 37))/x#\(i)#01600.jpg") }
+    for path in paths {
+        let u = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "x".write(to: u, atomically: true, encoding: .utf8)
+    }
+    #expect(Set(Scanner.scan(root: root, recursive: true).map(\.displayName)) == ["neben.jpg", "b.jpg", "c.jpg"])
+    let hex = (0..<100).map { String(format: "%03x", $0 * 37) }
+    #expect(FileKinds.isPreviewStore(hex + [".DS_Store", "@eaDir"]))
+    // Eine Datei oder ein anderer Ordner darin, zu wenige oder reine Zahlen: könnten Fotos des Nutzers sein
+    #expect(!FileKinds.isPreviewStore(hex + ["Urlaub"]) && !FileKinds.isPreviewStore(hex + ["a.jpg"]))
+    #expect(!FileKinds.isPreviewStore(Array(hex.prefix(20))) && !FileKinds.isPreviewStore((100..<200).map(String.init)))
+}
+
+@Test func scanTellsHowManyFoldersItFound() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("FotoSichtungTests-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    for d in ["a", "b/c"] { try FileManager.default.createDirectory(at: root.appendingPathComponent(d), withIntermediateDirectories: true) }
+    let lock = NSLock()
+    nonisolated(unsafe) var found = 0, read = 0
+    _ = Scanner.report(root: root, recursive: true, found: { n in lock.withLock { found = n } }, progress: { n in lock.withLock { read = n } })
+    #expect(found == 4 && read == 4)
+}
+
 // MARK: - Sortierung, Filter, Speicheranzeige (reine Werte, keine Dateien)
 
 private func fakeSet(_ path: String, primary: Int64 = 100, total: Int64 = 100,
@@ -1291,6 +1376,34 @@ private func compare(_ f: (base: URL, left: URL, right: URL), mirrors: [FolderCo
     #expect(c.blocker(raw.id, .left) != nil)
     #expect(c.blocker(try #require(c.inBoth(.right).first { $0.stem == "c" }).id, .right, onDisk: true) == nil)
     #expect(c.rows.count == 2)
+}
+
+private final class StepLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var steps: [FolderComparison.Progress.Step] = []
+    func add(_ s: FolderComparison.Progress.Step) { lock.withLock { steps.append(s) } }
+    var all: [FolderComparison.Progress.Step] { lock.withLock { steps } }
+}
+
+@Test func folderComparisonReportsStepsForTheRemainingTime() async throws {
+    // Jede Seite gleichmäßig verteilt, nichts fehlt oder kommt doppelt
+    #expect(FolderComparison.mixed(["a", "b", "c", "d"], ["1", "2"]) == ["a", "1", "b", "c", "2", "d"])
+    #expect(FolderComparison.mixed([], ["1", "2"]) == ["1", "2"] && FolderComparison.mixed(["a"], []) == ["a"])
+    let many = FolderComparison.mixed((0..<1000).map { "l\($0)" }, (0..<10).map { "r\($0)" })
+    #expect(Set(many).count == 1010 && many.prefix(505).filter { $0.hasPrefix("r") }.count == 5)
+
+    let big = String(repeating: "x", count: 3 << 20)
+    let f = try makeFolders(["L/a.jpg": big, "R/a.jpg": big, "L/b.jpg": "klein", "R/b.jpg": "klein"])
+    defer { try? FileManager.default.removeItem(at: f.base) }
+    let seen = StepLog()
+    let c = try await FolderComparison.run(left: f.left, right: f.right) { p in
+        if let s = p.step { seen.add(s) }
+    }
+    #expect(c.isContained(.left) && c.isContained(.right))
+    let steps = seen.all
+    #expect(steps.filter { $0.number == 1 }.map(\.done) == [1, 2, 3, 4] && steps.first?.total == 4)
+    #expect(steps.filter { $0.number == 2 }.map(\.done) == [3 << 20, 6 << 20])
+    #expect(steps.last?.isLast == true && steps.last?.done == steps.last?.total)
 }
 
 @Test func folderComparisonLargeFilesDifferInTheMiddle() async throws {

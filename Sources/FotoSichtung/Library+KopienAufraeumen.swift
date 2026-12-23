@@ -191,8 +191,8 @@ struct CopyCleanupSheet: View {
 
     /// Pfad ab dem geöffneten Ordner
     private func relative(_ path: String) -> String {
-        let path = URL(fileURLWithPath: path).standardizedFileURL.path
-        guard let root = lib.root?.standardizedFileURL.path, path.hasPrefix(root + "/") else { return path }
+        let path = URL(filePlain: path).plainPath
+        guard let root = lib.root?.plainPath, path.hasPrefix(root + "/") else { return path }
         return String(path.dropFirst(root.count + 1))
     }
 }

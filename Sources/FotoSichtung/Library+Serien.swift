@@ -64,14 +64,14 @@ final class SeriesModel {
     private func sortIntoSessions() {
         var order: [String] = [], groups: [String: [BurstSeries]] = [:]
         for s in series {
-            let dir = URL(fileURLWithPath: s.id).deletingLastPathComponent().pathComponents
+            let dir = URL(filePlain: s.id).deletingLastPathComponent().pathComponents
             // „…/Session/Capture/24-04-11“ gehört zur Session
             let path = NSString.path(withComponents: Array(dir[..<(dir.lastIndex { ["Capture", "Selects"].contains($0) } ?? dir.count)]))
             if groups[path] == nil { order.append(path) }
             groups[path, default: []].append(s)
         }
         sessions = order.map { path in
-            let inside = path.hasPrefix(rootPath + "/") ? String(path.dropFirst(rootPath.count + 1)) : URL(fileURLWithPath: path).lastPathComponent
+            let inside = path.hasPrefix(rootPath + "/") ? String(path.dropFirst(rootPath.count + 1)) : URL(filePlain: path).lastPathComponent
             return Session(id: path, name: inside, series: groups[path] ?? [])
         }
         if let id = sessionID, groups[id] == nil { sessionID = nil }
@@ -84,9 +84,9 @@ final class SeriesModel {
 
     /// Session, in der dieser Ordner liegt
     func session(containing folder: URL) -> Session? {
-        let path = folder.standardizedFileURL.path
+        let path = folder.plainPath
         return sessions.first { session in
-            let own = URL(fileURLWithPath: session.id).standardizedFileURL.path
+            let own = URL(filePlain: session.id).plainPath
             return path == own || path.hasPrefix(own + "/")
         }
     }

@@ -2,6 +2,25 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.4.3
+
+### New
+
+- **Time remaining when comparing folders.** “Compare Two Folders” takes a while, especially with a NAS. The app now shows
+  which of the two steps it is on and roughly how long that step still needs.
+- **Faster clean-up in “Same Photo, Different Quality”.** Check several photos and keep only the best of each with a single
+  click at the bottom. You check them one by one on purpose: these pictures only look the same, so a quick glance is worth
+  it. The app checks every photo again right before rejecting it, and ⌘Z brings everything back.
+
+### Improved
+
+- **The app no longer hangs with large folders on a NAS.** With thousands of subfolders it stopped responding for minutes
+  after reading, because it kept asking the network drive while building the folder list on the left. That is gone.
+- **Faster with photo catalogs on a NAS.** The app now recognizes preview stores of other programs, with thousands of tiny
+  folders, even if the catalog database isn't next to them, and skips them.
+- **Progress in one fixed place.** Below the folder name on the left, a bar shows which step the app is on: looking for
+  folders, reading folders, reading stars (NAS only), looking for copies. If it takes longer, you also see the time remaining.
+
 ## 1.4.2
 
 ### Security

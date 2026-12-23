@@ -22,9 +22,22 @@ public struct FolderComparison: Sendable {
     public struct Progress: Sendable, Equatable {
         public var text: String
         public var fraction: Double?
-        public init(text: String, fraction: Double? = nil) {
+        /// Woraus sich die Restzeit abschätzen lässt, nil = noch unbekannt
+        public var step: Step?
+        public init(text: String, fraction: Double? = nil, step: Step? = nil) {
             self.text = text
             self.fraction = fraction
+            self.step = step
+        }
+
+        /// Teilschritt beim Vergleichen. Wie viel der letzte zu lesen hat, steht erst nach dem ersten fest - eine
+        /// Restzeit gilt deshalb immer nur für den laufenden Schritt.
+        public struct Step: Sendable, Equatable {
+            public let number: Int
+            public let isLast: Bool
+            /// Im ersten Schritt Dateien, im zweiten Bytes
+            public let done: Int
+            public let total: Int
         }
     }
 
@@ -274,23 +287,27 @@ public struct FolderComparison: Sendable {
         func onBothSides<K: Hashable>(_ key: (String) -> K?) -> [String] {
             let l = Set((paths[.left] ?? []).compactMap(key)), r = Set((paths[.right] ?? []).compactMap(key))
             let common = l.intersection(r)
-            return ((paths[.left] ?? []) + (paths[.right] ?? [])).filter { p in key(p).map(common.contains) ?? false }
+            func matching(_ side: Side) -> [String] { (paths[side] ?? []).filter { p in key(p).map(common.contains) ?? false } }
+            return mixed(matching(.left), matching(.right))
         }
 
         let sameSize = onBothSides { p in files[p].flatMap { $0.stamp.size > 0 ? $0.stamp.size : nil } }
         var quick: [String: String] = [:]
-        var percent = -1
-        func report(_ text: String, _ fraction: Double) {
-            guard Int(fraction * 100) != percent else { return }
+        var percent = -1, last = Date.distantPast
+        func report(_ text: String, _ fraction: Double, _ step: Progress.Step) {
+            // Auf dem Netzlaufwerk dauert ein Prozent oft Minuten: dann wenigstens jede Sekunde melden
+            guard Int(fraction * 100) != percent || Date().timeIntervalSince(last) >= 1 else { return }
             percent = Int(fraction * 100)
-            progress(Progress(text: text, fraction: fraction))
+            last = Date()
+            progress(Progress(text: text, fraction: fraction, step: step))
         }
         try await each(sameSize, work: { p -> String? in
             // Nur in der Cloud: Lesen würde die Datei herunterladen
             CloudStorage.isPlaceholder(URL(fileURLWithPath: p)) ? nil : try? FileIdentity.quickHash(URL(fileURLWithPath: p))
         }) { p, hash, n in
             if let hash { quick[p] = hash } else { files[p]?.unchecked = true }
-            report(String(localized: "Vergleiche Inhalt …"), 0.2 * Double(n) / Double(sameSize.count))
+            report(String(localized: "Schritt 1 von 2: Kurzer Blick in \(n) von \(sameSize.count) Dateien"), 0.2 * Double(n) / Double(sameSize.count),
+                   .init(number: 1, isLast: false, done: n, total: sameSize.count))
         }
 
         // Bis 2 MiB hat der Schnell-Hash schon die ganze Datei gelesen
@@ -307,9 +324,21 @@ public struct FolderComparison: Sendable {
         }) { p, hash, n in
             if let hash { files[p]?.key = hash } else { files[p]?.unchecked = true }
             done += files[p]?.stamp.size ?? 0
-            report(String(localized: "Vergleiche Inhalt … \(n) von \(large.count) Dateien"), 0.2 + 0.8 * Double(done) / Double(total))
+            report(String(localized: "Schritt 2 von 2: Vergleiche Inhalt … \(n) von \(large.count) Dateien"), 0.2 + 0.8 * Double(done) / Double(total),
+                   .init(number: 2, isLast: true, done: Int(done), total: Int(total)))
         }
         return files
+    }
+
+    /// Beide Seiten gleichmäßig gemischt: Liegt eine auf dem Mac und eine auf dem NAS, wäre die Restzeit sonst zuerst
+    /// viel zu kurz
+    static func mixed(_ a: [String], _ b: [String]) -> [String] {
+        var out: [String] = [], i = 0, j = 0
+        out.reserveCapacity(a.count + b.count)
+        while i < a.count || j < b.count {
+            if j == b.count || (i < a.count && i * b.count <= j * a.count) { out.append(a[i]); i += 1 } else { out.append(b[j]); j += 1 }
+        }
+        return out
     }
 
     /// Höchstens vier Dateien gleichzeitig; `result` läuft nacheinander
@@ -404,7 +433,7 @@ public struct FolderComparison: Sendable {
     public static func extraWork(_ s: PhotoSet, comparedTo other: PhotoSet, inVariants: Set<String>,
                                  missingEdits: String = String(localized: "hat Bearbeitungen, die drüben fehlen")) -> String? {
         if let r = s.rating, r >= 2, r > (other.rating ?? 0) { return String(localized: "hat mehr Sterne als das andere") }
-        if s.images.contains(where: { inVariants.contains($0.standardizedFileURL.path) }) { return String(localized: "wird in Landscape Post verwendet") }
+        if s.images.contains(where: { inVariants.contains($0.plainPath) }) { return String(localized: "wird in Landscape Post verwendet") }
         let theirs = Dictionary(edits(other).map { (suffix($0, other), $0) }, uniquingKeysWith: { a, _ in a })
         for f in edits(s) {
             guard let g = theirs[suffix(f, s)] else { return missingEdits }
