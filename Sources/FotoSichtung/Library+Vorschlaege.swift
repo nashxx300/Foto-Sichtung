@@ -231,7 +231,7 @@ extension Library {
     func rejectGroup(_ id: String) {
         guard let g = groupsByID[id], sessionCopy == nil, !isBusy, !acceptingProposals, !refusesOffline() else { return }
         guard let all = members(of: g) else {
-            notice = String(localized: "Ein Exemplar liegt außerhalb des geöffneten Ordners. Im großen Vergleich (C) kannst du trotzdem alle aussortieren.")
+            notice = String(localized: "Ein Exemplar liegt außerhalb des geöffneten Ordners. Im großen Vergleich (\(Shortcuts.label(.compare))) kannst du trotzdem alle aussortieren.")
             return
         }
         let ids = all.map(\.id)

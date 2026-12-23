@@ -1,5 +1,19 @@
 import Foundation
 
+/// Stand der Suche nach Kopien: erst werden mögliche gesucht (gleich große Dateien), dann diese Fotos genau verglichen
+public struct CopyProgress: Equatable, Sendable {
+    public var isComparing: Bool
+    public var done: Int
+    /// 0 = noch unbekannt
+    public var total: Int
+
+    public init(isComparing: Bool = false, done: Int = 0, total: Int = 0) {
+        self.isComparing = isComparing
+        self.done = done
+        self.total = total
+    }
+}
+
 /// Erkennt und verknüpft Duplikate innerhalb einer Sammlung von PhotoSets.
 /// Unterstützt insbesondere Zeitstempel-Präfix-Duplikate (z.B. durch Foto-Apps von
 /// NAS und Handy oder automatisierte Backups: `20250503_232705_IMG_2014.MOV` vs `IMG_2014.MOV`).
@@ -83,19 +97,24 @@ public enum DuplicateDetector {
     ///
     /// `anyName`: auch ganz anders benannte Kopien (`DSC_4576.NEF` und `Urlaub_0009.NEF`). Kandidaten sind dann auch
     /// gleich große Dateien mit gleichem Anfang. Weil der Name nichts bestätigt, müssen zusätzlich Stichproben aus der
-    /// Mitte übereinstimmen. `progress` = geprüfte und alle gleich großen Dateien. Bei Abbruch der Task: [].
-    public static func findCopies(in sets: [PhotoSet], anyName: Bool = false,
-                                  progress: ((_ done: Int, _ total: Int) -> Void)? = nil) -> [DuplicateMatch] {
+    /// Mitte übereinstimmen. Bei Abbruch der Task: [].
+    /// `cache`: schon bekannte Prüfwerte - nur für die Suche, nie als letzter Nachweis vor dem Löschen.
+    public static func findCopies(in sets: [PhotoSet], anyName: Bool = false, cache: HashCache? = nil,
+                                  progress: ((CopyProgress) -> Void)? = nil) -> [DuplicateMatch] {
         // In der grünen Auswahl liegen gewollte Kopien
         let usable = sets.filter { !FileKinds.isInGreenSelection($0.dir) }
         if anyName {
-            let groups = linked(usable, progress: progress).filter { $0.count > 1 }
-            return inParallel(groups) { copies(in: $0) }?.flatMap { $0 } ?? []
+            return compare(linked(usable, cache, progress: progress).filter { $0.count > 1 }, cache, progress: progress)
         }
         let groups = Dictionary(grouping: usable) { baseStem($0.stem).lowercased() }.filter { $0.value.count > 1 }
             .sorted { $0.key < $1.key }.map(\.value)
-        progress?(0, groups.count)
-        return inParallel(groups, progress: progress) { copies(in: $0) }?.flatMap { $0 } ?? []
+        return compare(groups, cache, progress: progress)
+    }
+
+    /// Der zweite Teil jeder Suche. Er liest je Foto bis zu 5 MB und dauert auf langsamen Platten am längsten
+    private static func compare(_ groups: [[PhotoSet]], _ cache: HashCache?, progress: ((CopyProgress) -> Void)?) -> [DuplicateMatch] {
+        inParallel(groups, weight: \.count, progress: progress.map { p in { p(.init(isComparing: true, done: $0, total: $1)) } }) { copies(in: $0, cache) }?
+            .flatMap { $0 } ?? []
     }
 
     /// Fotos aus `sets`, die dem Namen nach zu denen in `few` gehören könnten (samt `few`)
@@ -105,9 +124,14 @@ public enum DuplicateDetector {
     }
 
     /// Mehrere zugleich, denn auf dem NAS besteht das Lesen vor allem aus Warten (gemessen: mehr als 8 bringt nichts).
-    /// Ergebnis in der Reihenfolge von `items`; nil = Task abgebrochen.
-    private static func inParallel<T, R>(_ items: [T], progress: ((Int, Int) -> Void)? = nil, _ work: @escaping (T) -> R) -> [R]? {
+    /// Ergebnis in der Reihenfolge von `items`; nil = Task abgebrochen. `progress` zählt `weight` zusammen und kommt am Anfang,
+    /// am Ende und dazwischen höchstens zweimal pro Sekunde.
+    private static func inParallel<T, R>(_ items: [T], weight: (T) -> Int = { _ in 1 }, progress: ((Int, Int) -> Void)? = nil,
+                                         _ work: @escaping (T) -> R) -> [R]? {
         var out = [R?](repeating: nil, count: items.count)
+        let weights = progress == nil ? [] : items.map(weight), total = weights.reduce(0, +)
+        var done = 0, reported = Date()
+        progress?(0, total)
         let lock = NSLock(), workers = 8, step = 64
         for start in stride(from: 0, to: items.count, by: step) {
             // Nur hier: In den Threads von `concurrentPerform` ist die Task nicht bekannt
@@ -119,16 +143,25 @@ public enum DuplicateDetector {
                     lock.lock(); let i = next; next += 1; lock.unlock()
                     guard i < end else { return }
                     let r = autoreleasepool { work(items[i]) }
-                    lock.lock(); out[i] = r; lock.unlock()
+                    lock.lock()
+                    out[i] = r
+                    if let progress {
+                        done += weights[i]
+                        if done < total, Date().timeIntervalSince(reported) >= 0.5 {
+                            reported = Date()
+                            progress(done, total)
+                        }
+                    }
+                    lock.unlock()
                 }
             }
-            progress?(end, items.count)
         }
+        if total > 0, !Task.isCancelled { progress?(total, total) }
         return Task.isCancelled ? nil : out.compactMap { $0 }
     }
 
     /// Kopien innerhalb einer Gruppe von Kandidaten
-    private static func copies(in candidates: [PhotoSet]) -> [DuplicateMatch] {
+    private static func copies(in candidates: [PhotoSet], _ cache: HashCache?) -> [DuplicateMatch] {
         var sizes: [URL: Int64?] = [:]
         func size(_ u: URL) -> Int64? {
             if let known = sizes[u] { return known }
@@ -139,7 +172,7 @@ public enum DuplicateDetector {
         var hashes: [URL: String?] = [:]
         func hash(_ u: URL) -> String? {
             if let known = hashes[u] { return known }
-            let v = try? FileIdentity.quickHash(u)
+            let v = cache.map { $0.value(.quick, u, FileIdentity.quickHash) } ?? (try? FileIdentity.quickHash(u))
             hashes[u] = .some(v)
             return v
         }
@@ -150,7 +183,7 @@ public enum DuplicateDetector {
         var middles: [URL: String?] = [:]
         func middle(_ u: URL) -> String? {
             if let known = middles[u] { return known }
-            let v = try? FileIdentity.middleHash(u)
+            let v = cache.map { $0.value(.middle, u, FileIdentity.middleHash) } ?? (try? FileIdentity.middleHash(u))
             middles[u] = .some(v)
             return v
         }
@@ -203,7 +236,7 @@ public enum DuplicateDetector {
 
     /// Gruppen von Sets, die Kopien voneinander sein könnten: gleicher Grundname, oder irgendeine Datei ist gleich groß
     /// und beginnt gleich. Die Größe des Hauptbilds kennt schon der Scan; geöffnet werden nur gleich große Dateien.
-    private static func linked(_ sets: [PhotoSet], progress: ((Int, Int) -> Void)?) -> [[PhotoSet]] {
+    private static func linked(_ sets: [PhotoSet], _ cache: HashCache?, progress: ((CopyProgress) -> Void)?) -> [[PhotoSet]] {
         var parent = Array(sets.indices)
         func root(_ i: Int) -> Int {
             var i = i
@@ -225,8 +258,10 @@ public enum DuplicateDetector {
         // Schon über den Namen verbundene Gruppen brauchen keine Vorprüfung
         let open = bySize.values.filter { files in files.contains { root($0.set) != root(files[0].set) } }
         let files = open.flatMap { $0 }
-        progress?(0, files.count)
-        guard let heads = inParallel(files, progress: progress, { CloudStorage.isPlaceholder($0.file) ? nil : try? FileIdentity.headHash($0.file) }) else { return [] }
+        guard let heads = inParallel(files, progress: progress.map { p in { p(.init(isComparing: false, done: $0, total: $1)) } }, { item -> String? in
+            if CloudStorage.isPlaceholder(item.file) { return nil }
+            return cache.map { $0.value(.head, item.file, FileIdentity.headHash) } ?? (try? FileIdentity.headHash(item.file))
+        }) else { return [] }
         var rest = heads.makeIterator()
         for group in open {
             var byHead: [String: Int] = [:]

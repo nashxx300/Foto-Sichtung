@@ -78,6 +78,7 @@ Applications folder. Your ratings and settings are kept; you may need to allow i
 | **⇧X** | Duplicate photos: reject the original and its copies |
 | **⌘I** | Show capture details |
 | **⌘Z** / **⇧⌘Z** | Undo / Redo |
+| **⌘K** | Show all keys in a floating window, where you can also change them |
 
 Everything else is explained in the app under **Help → Foto-Sichtung Help**. What changed from version to version is in
 [What's new](CHANGELOG.en.md).

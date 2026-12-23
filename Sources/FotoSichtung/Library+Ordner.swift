@@ -227,7 +227,7 @@ extension Library {
             // Ist der Ordner selbst weg, sagt das schon die Ansicht
             partlyUnreadable = !report.unreadable.isEmpty && isCurrentRootReachable
             if partlyUnreadable {
-                notice = String(localized: "Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit ⌘R neu einlesen.")
+                notice = String(localized: "Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit \(Shortcuts.label(.rescan)) neu einlesen.")
             }
             quality?.sync(with: sets)
             if isOffline { useStoredCopies() }
@@ -248,6 +248,10 @@ extension Library {
         }
     }
 
+    /// Prüfwerte der letzten Suchen
+    nonisolated static let hashCache = HashCache(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("Foto-Sichtung/Vergleich.plist"))
+
     /// Alle Kopien suchen, auch mit ganz anderem Namen - die Fotos sind währenddessen schon zu sehen. Auf dem Mac die einzige
     /// Suche, auf dem Netzlaufwerk nur auf Wunsch.
     func searchRenamedCopies() {
@@ -256,14 +260,14 @@ extension Library {
         renamedRequested = true
         // Diese Suche findet auch alle mit ähnlichem Namen
         cancelCopySearch()
-        renamedSearch = .running(done: 0, total: 0)
+        renamedSearch = .running(CopyProgress())
         let generation = scanGeneration
         let snapshot = sets
         let task = Task.detached(priority: .utility) {
-            DuplicateDetector.findCopies(in: snapshot, anyName: true) { done, total in
+            DuplicateDetector.findCopies(in: snapshot, anyName: true, cache: Self.hashCache) { progress in
                 Task { @MainActor in
                     if generation == self.scanGeneration, case .running = self.renamedSearch {
-                        self.renamedSearch = .running(done: done, total: total)
+                        self.renamedSearch = .running(progress)
                     }
                 }
             }
@@ -271,6 +275,7 @@ extension Library {
         renamedTask = task
         Task {
             let found = await task.value
+            Task.detached(priority: .utility) { Self.hashCache.save() }
             guard generation == scanGeneration, !task.isCancelled else { return }
             let preferred = preferredOriginals
             let swapped = await Task.detached { DuplicateDetector.prefer(preferred, in: found) }.value
@@ -294,33 +299,34 @@ extension Library {
     }
 
     /// Stand der laufenden Suche nach Kopien; total 0 = noch unbekannt, nil = es läuft keine
-    var copyProgress: (done: Int, total: Int)? {
+    var copyProgress: CopyProgress? {
         if let copySearch { return copySearch }
-        if case let .running(done, total) = renamedSearch { return (done, total) }
+        if case let .running(progress) = renamedSearch { return progress }
         return nil
     }
 
     /// Gleich wird nach Kopien gesucht: bis dahin nie „keine Kopien“ anzeigen
     func expectCopies() {
         // Ohne Fotos sucht auf dem Mac niemand, dann bliebe der Hinweis stehen
-        copySearch = rootIsLocal && sets.isEmpty ? nil : (0, 0)
+        copySearch = rootIsLocal && sets.isEmpty ? nil : CopyProgress(isComparing: !rootIsLocal)
     }
 
     /// Netzlaufwerk: nur Kopien mit ähnlichem Namen, die Fotos sind währenddessen schon zu sehen
     func searchCopies() {
         cancelCopySearch()
-        copySearch = (0, 0)
+        copySearch = CopyProgress(isComparing: true)
         // Welches Exemplar das Original ist, hängt auch an den Sternen: `contentsRead` ruft wieder auf
         guard !contentPending else { return }
         let generation = scanGeneration, snapshot = sets
         let task = Task.detached(priority: .utility) {
-            DuplicateDetector.findCopies(in: snapshot) { done, total in
-                Task { @MainActor in if generation == self.scanGeneration, self.copySearch != nil { self.copySearch = (done, total) } }
+            DuplicateDetector.findCopies(in: snapshot, cache: Self.hashCache) { progress in
+                Task { @MainActor in if generation == self.scanGeneration, self.copySearch != nil { self.copySearch = progress } }
             }
         }
         copyTask = task
         Task {
             let found = await task.value
+            Task.detached(priority: .utility) { Self.hashCache.save() }
             guard generation == scanGeneration, !task.isCancelled else { return }
             let preferred = preferredOriginals
             let swapped = await Task.detached { DuplicateDetector.prefer(preferred, in: found) }.value

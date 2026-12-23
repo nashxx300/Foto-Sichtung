@@ -77,6 +77,7 @@ Danach startet sie wie jede andere App. Ob der Download unverändert ist, kannst
 | **⇧X** | Bei doppelten Fotos: Original und Kopien aussortieren |
 | **⌘I** | Aufnahmedaten zeigen |
 | **⌘Z** / **⇧⌘Z** | Rückgängig / Wiederholen |
+| **⌘K** | Alle Tasten als schwebendes Fenster zeigen. Dort kannst du sie auch ändern |
 
 Alles Weitere steht in der App unter **Hilfe → Foto-Sichtung Hilfe**. Was sich von Version zu Version geändert hat, steht in
 [Was ist neu](CHANGELOG.md).

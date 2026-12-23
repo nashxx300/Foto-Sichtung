@@ -18,13 +18,15 @@ struct Sidebar: View {
             if let root = lib.root {
                 Section {
                     if topicsOpen {
-                        FolderTitle(root: root)
-                    }
-                    // Auch bei zugeklapptem Abschnitt zu sehen
-                    LoadProgressRow()
-                    if topicsOpen {
+                        // Eine Zeile: Eine eigene für den Fortschritt ließe auch ohne ihn eine Lücke
+                        VStack(alignment: .leading, spacing: 0) {
+                            FolderTitle(root: root)
+                            LoadProgressRow()
+                        }
                         FolderHints()
                         TopicRows()
+                    } else if lib.loadPhase != nil {
+                        LoadProgressRow()
                     }
                 } header: {
                     SectionToggle(title: "Aufräumen", open: $topicsOpen)
@@ -180,7 +182,7 @@ private struct FolderTitle: View {
             Button("Wechseln …") { lib.chooseFolder() }
                 .controlSize(.small)
                 .fixedSize()
-                .help("Einen anderen Ordner öffnen (⌘O)")
+                .help("Einen anderen Ordner öffnen (\(Shortcuts.label(.openFolder)))")
                 .accessibilityLabel("Anderen Ordner öffnen")
         }
         .padding(.vertical, Theme.s1)
@@ -198,7 +200,7 @@ private struct FolderHints: View {
                 if lib.offlineConnection == .connected { Button("Neu einlesen") { lib.rescan() }.buttonStyle(.link).font(.caption) }
             }
         } else if lib.partlyUnreadable, !lib.isScanning {
-            hint("exclamationmark.triangle", .orange, String(localized: "Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit ⌘R neu einlesen."))
+            hint("exclamationmark.triangle", .orange, String(localized: "Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit \(Shortcuts.label(.rescan)) neu einlesen."))
         }
         if !lib.offlineMarks.isEmpty, !lib.isScanning {
             VStack(alignment: .leading, spacing: 2) {
@@ -260,7 +262,7 @@ private struct TopicRows: View {
         // Welche Zeilen da sind, richtet sich nach dem ganzen Ordner - sonst springt die Liste bei jedem Unterordner
         let all = lib.allTopicCounts
         SidebarRow(String(localized: "Platz schaffen"), systemImage: "house", count: nil, selected: lib.showOverview,
-                   help: String(localized: "Was im Ordner wie viel Platz belegt (⌘0)")) { lib.page = .overview }
+                   help: String(localized: "Was im Ordner wie viel Platz belegt (\(Shortcuts.label(.overview)))")) { lib.page = .overview }
         if let folder = lib.countedFolder { chosenFolder(folder) }
         SidebarRow(String(localized: "Alle Fotos und Videos"), systemImage: "square.grid.3x3", count: counts.all,
                    selected: active == .everything) { lib.show(.everything) }
@@ -575,11 +577,11 @@ private struct PlaceRows: View {
             place("_Trash_Sichtung", "trash.square", Library.review)
         }
         greenSelections
-        SidebarRow(String(localized: "Anderer Ordner …"), systemImage: "folder.badge.plus", help: String(localized: "Einen beliebigen Ordner öffnen (⌘O)")) {
+        SidebarRow(String(localized: "Anderer Ordner …"), systemImage: "folder.badge.plus", help: String(localized: "Einen beliebigen Ordner öffnen (\(Shortcuts.label(.openFolder)))")) {
             lib.chooseFolder()
         }
         SidebarRow(String(localized: "Zwei Ordner vergleichen …"), systemImage: "arrow.left.arrow.right.square",
-                   help: String(localized: "Zeigt, welche Fotos in beiden Ordnern sind und welche nur in einem (⌘3)")) { lib.openFolderCompare() }
+                   help: String(localized: "Zeigt, welche Fotos in beiden Ordnern sind und welche nur in einem (\(Shortcuts.label(.compareFolders)))")) { lib.openFolderCompare() }
             .disabled(lib.isBusy || lib.isOffline)
     }
 

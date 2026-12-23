@@ -22,7 +22,7 @@ extension Library {
         guard !open.isEmpty else { return false }
         contentReader?.prioritize(open)
         if !contentPending {
-            remind(String(localized: "Die Sterne ließen sich hier nicht lesen. Bitte mit ⌘R neu einlesen."))
+            remind(String(localized: "Die Sterne ließen sich hier nicht lesen. Bitte mit \(Shortcuts.label(.rescan)) neu einlesen."))
         } else if open.count == 1 {
             remind(String(localized: "Die Sterne dieses Fotos werden gerade gelesen. Bitte gleich noch einmal."))
         } else {
@@ -73,7 +73,7 @@ extension Library {
             if result.isLost { rescan(); return }
             if !result.unreadable.isEmpty, !partlyUnreadable {
                 partlyUnreadable = true
-                notice = String(localized: "Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit ⌘R neu einlesen.")
+                notice = String(localized: "Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit \(Shortcuts.label(.rescan)) neu einlesen.")
             }
             // Nur die Erlaubnis zum Speichern kommt dazu; das Anlegen der Vorschaubilder läuft einfach weiter
             if let state, offline?.entry.id == state.entry.id { offline = state }

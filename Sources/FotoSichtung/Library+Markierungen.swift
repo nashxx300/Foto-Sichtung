@@ -107,7 +107,7 @@ extension Library {
     func reviewMarks(asked: Bool) async {
         guard !isOffline, !isScanning, !isBusy, sessionCopy == nil, let root, let entry = offlineEntry, !offlineMarks.isEmpty else { return }
         guard offline?.canReplace == true else {
-            if asked { notice = String(localized: "Der Ordner ließ sich nicht ganz lesen. Bitte zuerst mit ⌘R neu einlesen.") }
+            if asked { notice = String(localized: "Der Ordner ließ sich nicht ganz lesen. Bitte zuerst mit \(Shortcuts.label(.rescan)) neu einlesen.") }
             return
         }
         guard !contentPending else { if asked { _ = refusesUnread() }; return }

@@ -11,17 +11,17 @@
 "%@ · im Ordner „%@“" = "%@ · in folder “%@”";
 "Nichts ausgewählt" = "Nothing selected";
 "Klicke auf ein Foto." = "Click a photo.";
-"Zeigt Originale und Kopien nebeneinander (⌘2)" = "Shows originals and copies side by side (⌘2)";
-"Kopie und Original groß nebeneinander (C)" = "Copy and original side by side, large (C)";
+"Zeigt Originale und Kopien nebeneinander (%@)" = "Shows originals and copies side by side (%@)";
+"Kopie und Original groß nebeneinander (%@)" = "Copy and original side by side, large (%@)";
 "Dieses Foto gibt es doppelt" = "You have this photo twice";
 "Das ist wohl ein Bildschirmfoto" = "This looks like a screenshot";
 "Vorschlag der KI" = "AI suggestion";
 "Original: %@ im Ordner „%@“ · %@" = "Original: %@ in folder “%@” · %@";
 "Nebeneinander" = "Side by Side";
 "Vergleichen" = "Compare";
-"Keines der ausgewählten Fotos wird aussortiert (V)" = "None of the selected photos will be rejected (V)";
-"Das Foto bleibt, weiter zum nächsten (V)" = "Keep this photo and go to the next one (V)";
-"Kann weg (X oder ⌫). Gelöscht wird erst später und nur mit Rückfrage." = "You don’t need it (X or ⌫). Nothing is deleted until later, and only after asking you.";
+"Keines der ausgewählten Fotos wird aussortiert (%@)" = "None of the selected photos will be rejected (%@)";
+"Das Foto bleibt, weiter zum nächsten (%@)" = "Keep this photo and go to the next one (%@)";
+"Kann weg (%@ oder ⌫). Gelöscht wird erst später und nur mit Rückfrage." = "You don’t need it (%@ or ⌫). Nothing is deleted until later, and only after asking you.";
 "Behalten" = "Keep";
 "Aussortieren" = "Reject";
 
@@ -60,7 +60,7 @@
 "Rollen tauschen / Auswahl umkehren: Tauscht Original und Duplikat(e) um, sodass das andere Foto behalten wird." = "Swap roles: The original becomes the copy and the other photo is kept.";
 "Alle Kopien dieser Gruppe behalten und weiter. Nur weiterblättern: →" = "Keep all copies in this group and continue. To browse only: →";
 "Alle Kopien dieser Gruppe aussortieren (1★), das Original bleibt. Gelöscht wird erst später mit Rückfrage." = "Reject all copies in this group (1★); the original stays. Nothing is deleted until later, and only after asking you.";
-"Schließen (C)" = "Close (C)";
+"Schließen (%@)" = "Close (%@)";
 "Voriges doppeltes Foto (←)" = "Previous duplicate photo (←)";
 "Nächstes doppeltes Foto (→)" = "Next duplicate photo (→)";
 "Doppeltes Foto %@" = "Duplicate photo %@";
@@ -69,9 +69,9 @@
 "Vergrößern (+)" = "Zoom in (+)";
 "Einpassen" = "Fit";
 "Ein Bildpixel des Originals = ein Bildschirmpixel" = "One image pixel of the original = one screen pixel";
-"Tauschen (T)" = "Swap (T)";
-"Alle behalten (V)" = "Keep All (V)";
-"Kopien aussortieren (A)" = "Reject Copies (A)";
+"Tauschen (%@)" = "Swap (%@)";
+"Alle behalten (%@)" = "Keep All (%@)";
+"Kopien aussortieren (%@)" = "Reject Copies (%@)";
 "Das Original ist nicht zu finden (gelöscht oder Laufwerk nicht verbunden). Die Kopie könnte das letzte Exemplar sein, deshalb ist Aussortieren gesperrt." = "The original can’t be found (deleted, or the drive isn’t connected). The copy may be the last one left, so rejecting is locked.";
 "Das ist das letzte." = "This is the last one.";
 "**Links das Original, rechts die Kopie.** %@, %@." = "**Original on the left, copy on the right.** %@, %@.";
@@ -129,12 +129,12 @@
 "Im Finder verbinden (%@)" = "Connect in Finder (%@)";
 "Anderen Ordner wählen …" = "Choose Another Folder …";
 "Darstellung" = "View";
-"Darstellung: Raster (⌘1) oder Kopien nebeneinander (⌘2)" = "View: grid (⌘1) or copies side by side (⌘2)";
+"Darstellung: Raster (%@) oder Kopien nebeneinander (%@)" = "View: grid (%@) or copies side by side (%@)";
 "Raster" = "Grid";
 "Größe der Vorschaubilder" = "Thumbnail size";
-"Kurzanleitung und Tastenkürzel (⌘?)" = "Quick guide and keyboard shortcuts (⌘?)";
+"Kurzanleitung und Tastenkürzel (%@)" = "Quick guide and keyboard shortcuts (%@)";
 "Hilfe" = "Help";
-"Informationen zum gewählten Foto ein- und ausblenden (⌘I)" = "Show or hide information about the selected photo (⌘I)";
+"Informationen zum gewählten Foto ein- und ausblenden (%@)" = "Show or hide information about the selected photo (%@)";
 "Informationen" = "Information";
 "Ordner öffnen" = "Open Folder";
 "Alle übernehmen" = "Apply All";
@@ -375,6 +375,7 @@
 "Schritt 2 von 2: Vergleiche Inhalt … %lld von %lld Dateien" = "Step 2 of 2: Comparing content … %lld of %lld files";
 "Lese Sterne … %lld von %lld" = "Reading stars … %lld of %lld";
 "Suche Kopien … %lld von %lld" = "Looking for copies … %lld of %lld";
+"Vergleiche Kopien … %lld von %lld" = "Comparing copies … %lld of %lld";
 "Suche Kopien …" = "Looking for copies …";
 "Schritt %lld von %lld" = "Step %lld of %lld";
 "Suche Ordner … %lld gefunden" = "Looking for folders … %lld found";
@@ -411,10 +412,10 @@
 "Pfadleiste einblenden" = "Show Path Bar";
 "Dateityp auf Vorschaubildern" = "File Type on Thumbnails";
 "Informationen ein-/ausblenden" = "Show/Hide Information";
-"Großansicht (Leertaste)" = "Large View (Space)";
-"Mit Kopie vergleichen (C)" = "Compare with Copy (C)";
-"Behalten (V)" = "Keep (V)";
-"Aussortieren (X)" = "Reject (X)";
+"Großansicht (%@)" = "Large View (%@)";
+"Mit Kopie vergleichen (%@)" = "Compare with Copy (%@)";
+"Behalten (%@)" = "Keep (%@)";
+"Aussortieren (%@)" = "Reject (%@)";
 "Sterne" = "Stars";
 "Teilen …" = "Share …";
 "Bewertung entfernen (0)" = "Remove Rating (0)";
@@ -444,11 +445,11 @@
 "Häufige Fragen" = "Common Questions";
 "Mit Foto-Sichtung gehst du schnell durch viele Fotos, vergibst Sterne und räumst danach die schlechten weg. Nichts wird sofort gelöscht – alles landet erst im Papierkorb." = "Foto-Sichtung helps you go through lots of photos quickly, give them stars and then clear out the bad ones. Nothing is deleted right away – everything goes to the Trash first.";
 "Ordner wählen" = "Choose a folder";
-"Links unter „Orte“ zum Beispiel „Bilder“ anklicken, oder oben beim Ordnernamen auf „Wechseln …“ (⌘O). Ein Klick auf einen Unterordner zeigt nur dessen Fotos, der kleine Pfeil davor klappt ihn auf. Ordner ohne Häkchen bleiben außen vor." = "On the left under “Places”, click “Pictures”, for example, or click “Change …” next to the folder name at the top (⌘O). Click a subfolder to show only its photos; the small arrow in front expands it. Unchecked folders are left out.";
-"Du siehst, was am meisten Platz belegt: große Videos, doppelte Fotos, Serienaufnahmen, gleiche Fotos in anderer Qualität und Bildschirmfotos. Klicke auf eine Kachel oder links auf ein Thema, das Größte steht zuerst. Zurück geht es links mit „Platz schaffen“ (⌘0)." = "You see what takes up the most space: large videos, duplicate photos, bursts, the same photo in different quality and screenshots. Click a tile, or a topic on the left; the largest items come first. To go back, click “Free Up Space” on the left (⌘0).";
+"Links unter „Orte“ zum Beispiel „Bilder“ anklicken, oder oben beim Ordnernamen auf „Wechseln …“ (%@). Ein Klick auf einen Unterordner zeigt nur dessen Fotos, der kleine Pfeil davor klappt ihn auf. Ordner ohne Häkchen bleiben außen vor." = "On the left under “Places”, click “Pictures”, for example, or click “Change …” next to the folder name at the top (%@). Click a subfolder to show only its photos; the small arrow in front expands it. Unchecked folders are left out.";
+"Du siehst, was am meisten Platz belegt: große Videos, doppelte Fotos, Serienaufnahmen, gleiche Fotos in anderer Qualität und Bildschirmfotos. Klicke auf eine Kachel oder links auf ein Thema, das Größte steht zuerst. Zurück geht es links mit „Platz schaffen“ (%@)." = "You see what takes up the most space: large videos, duplicate photos, bursts, the same photo in different quality and screenshots. Click a tile, or a topic on the left; the largest items come first. To go back, click “Free Up Space” on the left (%@).";
 "Durchblättern" = "Browse";
-"Ein Foto anklicken und mit den Pfeiltasten weitergehen. Doppelklick oder Leertaste zeigt das Foto groß." = "Click a photo and use the arrow keys to move on. Double-click or press Space to see the photo large.";
-"Kann ein Foto weg, klicke unten rechts auf „Aussortieren“ (oder Taste X oder ⌫). Soll es bleiben, klicke auf „Behalten“. Vertan? ⌘Z macht es rückgängig. Wer mag, vergibt mit 2 bis 5 Sterne." = "If you don’t need a photo, click “Reject” at the bottom right (or press X or ⌫). If it should stay, click “Keep”. Made a mistake? ⌘Z undoes it. If you like, press 2 to 5 to give stars.";
+"Ein Foto anklicken und mit den Pfeiltasten weitergehen. Doppelklick oder %@ zeigt das Foto groß." = "Click a photo and use the arrow keys to move on. Double-click or press %@ to see the photo large.";
+"Kann ein Foto weg, klicke unten rechts auf „Aussortieren“ (oder Taste %@ oder ⌫). Soll es bleiben, klicke auf „Behalten“. Vertan? ⌘Z macht es rückgängig. Wer mag, vergibt mit 2 bis 5 Sterne." = "If you don’t need a photo, click “Reject” at the bottom right (or press %@ or ⌫). If it should stay, click “Keep”. Made a mistake? ⌘Z undoes it. If you like, press 2 to 5 to give stars.";
 "Löschen" = "Delete";
 "Unten rechts auf „Aussortierte löschen …“ klicken. Du siehst vorher alle Bilder, die weg kommen." = "Click “Delete Rejected …” at the bottom right. You first see all the pictures that will go.";
 "Papierkorb leeren" = "Empty the Trash";
@@ -456,7 +457,7 @@
 "Die App ändert deine Fotos nie. Die Sterne werden in einer kleinen Begleitdatei (.xmp) neben dem Foto gespeichert – so sehen auch andere Fotoprogramme die Bewertung." = "The app never changes your photos. The stars are saved in a small companion file (.xmp) next to the photo, so other photo apps can see the rating too.";
 "Die Knöpfe „Behalten“ und „Aussortieren“ stehen immer unten rechts und in der Großansicht. Sind mehrere Fotos ausgewählt, gelten sie für alle. Noch schneller geht es mit der Tastatur. Nach jeder Bewertung springt die App automatisch zum nächsten Foto (abschaltbar im Menü „Aufräumen“)." = "The “Keep” and “Reject” buttons are always at the bottom right and in the large view. If several photos are selected, they apply to all of them. The keyboard is even faster. After each rating the app moves on to the next photo automatically (you can turn this off in the “Clean Up” menu).";
 "Sterne vergeben" = "Give stars";
-"X  oder  ⌫" = "X  or  ⌫";
+"%@  oder  ⌫" = "%@  or  ⌫";
 "Aussortieren (= 1 Stern, kommt später weg)" = "Reject (= 1 star, will be deleted later)";
 "Behalten (hebt „aussortiert“ wieder auf)" = "Keep (undoes “rejected”)";
 "Bewertung entfernen" = "Remove rating";
@@ -483,10 +484,10 @@
 "Vergrößern und verkleinern" = "Zoom in and out";
 "Video oder Live-Clip abspielen und anhalten" = "Play and stop a video or live clip";
 "Großansicht schließen" = "Close the large view";
-"I  oder  ⌘I" = "I  or  ⌘I";
+"%@  oder  %@" = "%@  or  %@";
 "Info-Spalte rechts ein- und ausblenden: Kamera, Datum, Ort, Dateigröße" = "Show or hide the info column on the right: camera, date, place, file size";
 "**Vergrößern:** mit zwei Fingern auf dem Trackpad, mit dem Mausrad oder den Lupen unter dem Foto. Zum Verschieben das Bild ziehen. Ein Doppelklick zeigt wieder das ganze Foto, noch einer schließt die Großansicht." = "**Zooming in:** use two fingers on the trackpad, the mouse wheel or the magnifiers below the photo. Drag the image to move it. Double-click to see the whole photo again, and once more to close the large view.";
-"Unten steht, wie das Foto heißt und in welchem Ordner es liegt. Den vollständigen Pfad zeigt „Darstellung → Pfadleiste einblenden“ (⌥⌘P), den Dateityp auf den Bildern „Darstellung → Dateityp auf Vorschaubildern“. Mit Rechtsklick auf ein Foto gibt es weitere Befehle, z.B. „Öffnen“ oder Bewerten. Das wirkt auf genau dieses Foto – oder auf die ganze Auswahl, wenn es dazugehört." = "At the bottom you see the photo’s name and its folder. “View → Show Path Bar” (⌥⌘P) shows the full path, “View → File Type on Thumbnails” shows the file type on the pictures. Right-click a photo for more commands, such as “Open” or rating. They apply to exactly this photo – or to the whole selection if the photo is part of it.";
+"Unten steht, wie das Foto heißt und in welchem Ordner es liegt. Den vollständigen Pfad zeigt „Darstellung → Pfadleiste einblenden“ (%@), den Dateityp auf den Bildern „Darstellung → Dateityp auf Vorschaubildern“. Mit Rechtsklick auf ein Foto gibt es weitere Befehle, z.B. „Öffnen“ oder Bewerten. Das wirkt auf genau dieses Foto – oder auf die ganze Auswahl, wenn es dazugehört." = "At the bottom you see the photo’s name and its folder. “View → Show Path Bar” (%@) shows the full path, “View → File Type on Thumbnails” shows the file type on the pictures. Right-click a photo for more commands, such as “Open” or rating. They apply to exactly this photo – or to the whole selection if the photo is part of it.";
 "**Weitergeben:** Zieh ein Foto mit der Maus in ein anderes Programm oder in einen Ordner im Finder, auch mehrere ausgewählte auf einmal. Dabei entsteht immer eine Kopie, das Foto bleibt an seinem Platz. Der Teilen-Knopf unten rechts schickt es per AirDrop, Nachrichten oder Mail. Gibt es neben dem RAW ein JPG, wird das JPG geteilt." = "**Sharing:** Drag a photo with the mouse into another app or into a folder in Finder, or several selected photos at once. This always creates a copy; the photo stays where it is. The Share button at the bottom right sends it via AirDrop, Messages or Mail. If there is a JPG next to the RAW, the JPG is shared.";
 "Die Info-Spalte (Knopf „i“ ganz rechts oben) zeigt immer das gewählte Foto und wechselt beim Blättern mit." = "The info column (“i” button at the far top right) always shows the selected photo and follows along as you browse.";
 "In der Info-Spalte gibt es bei Fotos mit Ortsangabe einen Link zu Apple Karten." = "For photos with location data, the info column has a link to Apple Maps.";
@@ -511,17 +512,17 @@
 "**Später mehr grüne Fotos?** Öffne den Dialog noch einmal und ergänze die Auswahl. Vorhandene Dateien werden nie überschrieben." = "**More green photos later?** Open the dialog again and add to the selection. Existing files are never overwritten.";
 "**Nicht kopiert** werden aussortierte Fotos und alles im Trash." = "**Not copied:** rejected photos and everything in the Trash folder.";
 "Original und Kopie sind danach getrennt: Sterne und Bearbeitungen werden nicht abgeglichen. Als doppelte Fotos schlägt die App diese Kopien nicht vor, solange sie im Ordner „_Gruen_Auswahl“ liegen." = "After that, the original and the copy are separate: stars and edits are not synchronized. The app doesn’t suggest these copies as duplicate photos as long as they are in the folder “_Gruen_Auswahl”.";
-"Wenn es dasselbe Foto mehrfach gibt, zeigt die App die Kopien nebeneinander. Umschalten oben mit „Raster“ / „Nebeneinander“ (⌘1 / ⌘2)." = "If you have the same photo more than once, the app shows the copies side by side. Switch at the top with “Grid” / “Side by Side” (⌘1 / ⌘2).";
-"Die **aktive Karte** hat einen kräftigen Rahmen. Nur auf sie wirken 1–5, X, A und V. Wechseln: Klick oder Pfeiltasten (↑ ↓ = Gruppe)." = "The **active card** has a bold frame. The keys 1–5, X, A and V only affect this one. To switch: click or use the arrow keys (↑ ↓ = group).";
+"Wenn es dasselbe Foto mehrfach gibt, zeigt die App die Kopien nebeneinander. Umschalten oben mit „Raster“ / „Nebeneinander“ (%@ / %@)." = "If you have the same photo more than once, the app shows the copies side by side. Switch at the top with “Grid” / “Side by Side” (%@ / %@).";
+"Die **aktive Karte** hat einen kräftigen Rahmen. Nur auf sie wirken 1–5, %@, %@ und %@. Wechseln: Klick oder Pfeiltasten (↑ ↓ = Gruppe)." = "The **active card** has a bold frame. The keys 1–5, %@, %@ and %@ only affect this one. To switch: click or use the arrow keys (↑ ↓ = group).";
 "Das **Original** ist blau markiert und bleibt erhalten." = "The **original** is marked blue and is kept.";
 "**Als Original** macht eine andere Kopie zum Original. Das geht nur, wenn die Kopie alles enthält, zum Beispiel auch das RAW." = "**Make Original** turns another copy into the original. This only works if the copy contains everything, for example the RAW too.";
-"**Vergleichen (C)** zeigt links das Original und rechts die Kopie des gewählten Fotos, danach die nächsten doppelten Fotos der Ansicht. Oben steht, warum sie verglichen werden und wann sie gefunden wurden. Mit dem Mausrad wird überall gleichzeitig gezoomt, so siehst du kleinste Unterschiede." = "**Compare (C)** shows the original on the left and the copy of the selected photo on the right, then the next duplicate photos in the view. At the top you see why they are being compared and when they were found. The mouse wheel zooms everywhere at once, so you can spot the smallest differences.";
+"**Vergleichen (%@)** zeigt links das Original und rechts die Kopie des gewählten Fotos, danach die nächsten doppelten Fotos der Ansicht. Oben steht, warum sie verglichen werden und wann sie gefunden wurden. Mit dem Mausrad wird überall gleichzeitig gezoomt, so siehst du kleinste Unterschiede." = "**Compare (%@)** shows the original on the left and the copy of the selected photo on the right, then the next duplicate photos in the view. At the top you see why they are being compared and when they were found. The mouse wheel zooms everywhere at once, so you can spot the smallest differences.";
 "Abweichende Werte (z.B. Größe oder Datum) sind orange hinterlegt." = "Values that differ (such as size or date) are highlighted in orange.";
-"**Serienaufnahmen** (Kachel auf „Platz schaffen“): Zeigt Fotos, die kurz hintereinander entstanden sind, als eine Kachel je Serie. Klicke eine an, blättere mit den Pfeiltasten und markiere mit V, was bleiben soll. „Rest aussortieren“ sortiert die übrigen aus und öffnet die nächste Serie. Soll alles bleiben, klicke auf „Zusammen behalten“, soll nichts bleiben, auf „Ganze Serie aussortieren“. Wie dicht die Fotos aufeinander folgen müssen, stellst du oben bei „Abstand höchstens“ ein. In großen Archiven wählst du daneben einen einzelnen Ordner oder blendest mit „Nur offene“ aus, was du schon durchgesehen hast." = "**Bursts** (tile under “Free Up Space”): Shows photos taken in quick succession as one tile per burst. Click one, browse with the arrow keys and mark what should stay with V. “Reject the Rest” rejects the others and opens the next burst. If you want to keep everything, click “Keep Together”; if you want to keep nothing, click “Reject Whole Burst”. Under “Interval up to” at the top you set how close together the photos must be. In large archives you can choose a single folder next to it, or use “Unfinished Only” to hide what you have already gone through.";
+"**Serienaufnahmen** (Kachel auf „Platz schaffen“): Zeigt Fotos, die kurz hintereinander entstanden sind, als eine Kachel je Serie. Klicke eine an, blättere mit den Pfeiltasten und markiere mit %@, was bleiben soll. „Rest aussortieren“ sortiert die übrigen aus und öffnet die nächste Serie. Soll alles bleiben, klicke auf „Zusammen behalten“, soll nichts bleiben, auf „Ganze Serie aussortieren“. Wie dicht die Fotos aufeinander folgen müssen, stellst du oben bei „Abstand höchstens“ ein. In großen Archiven wählst du daneben einen einzelnen Ordner oder blendest mit „Nur offene“ aus, was du schon durchgesehen hast." = "**Bursts** (tile under “Free Up Space”): Shows photos taken in quick succession as one tile per burst. Click one, browse with the arrow keys and mark what should stay with %@. “Reject the Rest” rejects the others and opens the next burst. If you want to keep everything, click “Keep Together”; if you want to keep nothing, click “Reject Whole Burst”. Under “Interval up to” at the top you set how close together the photos must be. In large archives you can choose a single folder next to it, or use “Unfinished Only” to hide what you have already gone through.";
 "Fotos für Fokus-Stapel, Belichtungsreihen und Zeitraffer sehen wie eine Serie aus, man braucht sie aber alle. Die App erkennt nur einen Teil davon und sperrt sie. Schau also hin, bevor du den Rest aussortierst." = "Photos for focus stacks, exposure brackets and time-lapses look like a burst, but you need all of them. The app only recognizes some of them and locks them. So take a look before you reject the rest.";
 "**Gleiches Foto, andere Qualität** (Kachel auf „Platz schaffen“): Findet verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp, und dasselbe Foto als HEIC und JPG. Die App schlägt vor, das beste zu behalten. Klicke auf ein Bild, um es groß neben dem besten zu sehen. Damit es schneller geht, hake mehrere Fotos an und klicke unten auf „Bei … angehakten Fotos nur das beste behalten“." = "**Same Photo, Different Quality** (tile under “Free Up Space”): Finds reduced or more heavily compressed photos, for example from WhatsApp, and the same photo as HEIC and JPG. The app suggests keeping the best one. Click a picture to see it large next to the best one. To go faster, check several photos and click “Keep only the best of … checked photos” at the bottom.";
 "Hier vergleicht die App, wie die Bilder aussehen. Bei Serienbildern, die fast gleich sind, kann sie sich irren. Schau deshalb kurz hin, bevor du etwas aussortierst." = "Here the app compares what the pictures look like. It can be wrong with burst photos that are almost the same. So take a quick look before you reject anything.";
-"**Zwei Ordner vergleichen** (Seitenleiste unter „Orte“, Menü „Aufräumen“ oder ⌘3): Wähle links und rechts einen Ordner oder ziehe ihn aus dem Finder hinein. Du siehst, welche Fotos in beiden sind und welche nur in einem. Verglichen wird der Inhalt, der Dateiname ist egal. Auf einem Netzlaufwerk kann das lange dauern, die App zeigt deshalb die Restzeit an." = "**Compare Two Folders** (sidebar under “Places”, “Clean Up” menu or ⌘3): Choose a folder on the left and on the right, or drag it in from Finder. You see which photos are in both and which are only in one. The content is compared; the file name doesn’t matter. On a network drive this can take a long time, so the app shows the time remaining.";
+"**Zwei Ordner vergleichen** (Seitenleiste unter „Orte“, Menü „Aufräumen“ oder %@): Wähle links und rechts einen Ordner oder ziehe ihn aus dem Finder hinein. Du siehst, welche Fotos in beiden sind und welche nur in einem. Verglichen wird der Inhalt, der Dateiname ist egal. Auf einem Netzlaufwerk kann das lange dauern, die App zeigt deshalb die Restzeit an." = "**Compare Two Folders** (sidebar under “Places”, “Clean Up” menu or %@): Choose a folder on the left and on the right, or drag it in from Finder. You see which photos are in both and which are only in one. The content is compared; the file name doesn’t matter. On a network drive this can take a long time, so the app shows the time remaining.";
 "**Ganzen Ordner löschen:** Steht in der Seitenleiste neben einem Unterordner „nur Kopien“, gibt es alle Fotos darin auch woanders. Klicke mit der rechten Maustaste darauf und wähle „Ganzen Ordner löschen …“. Die App vergleicht zuerst den Inhalt und fragt dann nach. Liegt noch etwas anderes darin, bleibt der Ordner." = "**Deleting an entire folder:** If a subfolder in the sidebar is labeled “only copies”, all photos in it also exist elsewhere. Right-click it and choose “Delete Entire Folder …”. The app first compares the content and then asks you. If there is anything else in it, the folder stays.";
 "Aussortieren kannst du dort nur, was auf der anderen Seite genau gleich vorhanden ist und dort auch bleibt. Ist einer der Ordner deine Sicherung, lass beide, wie sie sind." = "There you can only reject what has an exact match on the other side that also stays there. If one of the folders is your backup, leave both as they are.";
 "Tasten in der großen Vergleichsansicht:" = "Keys in the large comparison view:";
@@ -538,19 +539,12 @@
 "Ordner neu einlesen" = "Reload the folder";
 "Foto wechseln" = "Go to another photo";
 "Großansicht" = "Large view";
-"Sterne / aussortieren / Bewertung entfernen" = "Stars / reject / remove rating";
 "Großansicht vergrößern / verkleinern" = "Zoom in / out in the large view";
-"Alle auswählen / Auswahl aufheben" = "Select all / deselect all";
 "Info-Spalte ein/aus" = "Info column on/off";
-"Übersicht „Platz schaffen“" = "“Free Up Space” overview";
-"Raster / Duplikate nebeneinander" = "Grid / duplicates side by side";
 "Video abspielen / anhalten" = "Play / stop video";
-"Vergleichsansicht" = "Comparison view";
-"Vorschlag übernehmen / Foto behalten" = "Apply suggestion / keep photo";
 "Rückgängig / Wiederholen" = "Undo / redo";
 "Auswahl löschen (mit Rückfrage)" = "Delete the selection (asks first)";
 "Schließen bzw. Auswahl aufheben" = "Close, or deselect";
-"Diese Hilfe" = "This help";
 "Die App lässt sich nicht öffnen („nicht verifizierter Entwickler“)." = "The app won’t open (“unidentified developer”).";
 "Die Meldung schließen, dann „Systemeinstellungen → Datenschutz & Sicherheit“ öffnen, ganz nach unten gehen und bei Foto-Sichtung auf „Dennoch öffnen“ klicken. Auf älteren Macs (macOS 14) reicht im Finder Rechtsklick auf die App → „Öffnen“. Das ist nur beim ersten Mal nötig." = "Close the message, then open “System Settings → Privacy & Security”, scroll all the way down and click “Open Anyway” next to Foto-Sichtung. On older Macs (macOS 14) it’s enough to right-click the app in Finder → “Open”. You only need to do this the first time.";
 "Ich habe aus Versehen ein Foto gelöscht." = "I deleted a photo by mistake.";
@@ -607,7 +601,7 @@
 "Nicht alles konnte verschoben werden:" = "Not everything could be moved:";
 
 /* Library+Ordner.swift */
-"Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit ⌘R neu einlesen." = "Part of the folder could not be read, so some photos may be missing. Please rescan with ⌘R.";
+"Ein Teil des Ordners ließ sich nicht lesen, es fehlen vielleicht Fotos. Bitte mit %@ neu einlesen." = "Part of the folder could not be read, so some photos may be missing. Please rescan with %@.";
 "Sichten" = "Open";
 "Das ist die Mediathek der Fotos-App. Ihre Dateien darf nur die Fotos-App selbst ändern – bitte dort aufräumen." = "This is the Photos app’s library. Only the Photos app itself may change its files – please clean up there.";
 "Das Netzlaufwerk '%@' (%@) ist derzeit nicht verbunden.\n\nBitte im Finder über Menü 'Gehe zu' → 'Mit Server verbinden…' (⌘K) mit\n%@\nverbinden." = "The network drive '%@' (%@) is not connected at the moment.\n\nIn Finder, please choose 'Go' → 'Connect to Server…' (⌘K) and connect to\n%@";
@@ -633,7 +627,7 @@
 "Serie mit %lld Fotos bleibt zusammen." = "Burst of %lld photos stays together.";
 
 /* Library+Vergleich.swift */
-"Den großen Vergleich gibt es nur mit Laufwerk. „Nebeneinander“ (⌘2) geht auch so." = "The large comparison needs the drive. “Side by Side” (⌘2) works without it.";
+"Den großen Vergleich gibt es nur mit Laufwerk. „Nebeneinander“ (%@) geht auch so." = "The large comparison needs the drive. “Side by Side” (%@) works without it.";
 "Zu diesem Ordner wurden keine Originale gefunden." = "No originals were found for this folder.";
 "Zu „%@“ ist keine Kopie bekannt, es gibt also nichts zu vergleichen." = "No copy of “%@” is known, so there is nothing to compare.";
 "In dieser Ansicht gibt es keine doppelten Fotos zum Vergleichen." = "There are no duplicate photos to compare in this view.";
@@ -671,11 +665,11 @@
 "Voriges Foto" = "Previous photo";
 "Nächstes Foto" = "Next photo";
 "Zurück zu den Fotos (Leertaste oder Esc)" = "Back to the photos (Space or Esc)";
-"Anhalten (P): %@" = "Stop (P): %@";
-"Abspielen (P): %@" = "Play (P): %@";
+"Anhalten (%@): %@" = "Stop (%@): %@";
+"Abspielen (%@): %@" = "Play (%@): %@";
 "Original: %@" = "Original: %@";
 "Pfad in die Zwischenablage kopieren" = "Copy path to clipboard";
-"Informationen zum Foto (⌘I)" = "Information about the photo (⌘I)";
+"Informationen zum Foto (%@)" = "Information about the photo (%@)";
 "Anhalten" = "Stop";
 "Live-Clip" = "Live Clip";
 "Abspielen" = "Play";
@@ -786,7 +780,7 @@
 "von %@ · fast voll" = "of %@ · almost full";
 "von %@" = "of %@";
 "%@ frei" = "%@ free";
-"Abspielen (P)" = "Play (P)";
+"Abspielen (%@)" = "Play (%@)";
 "Video abspielen" = "Play video";
 "Dieses Videoformat kann die App nicht abspielen." = "The app can’t play this video format.";
 "Mit anderem Programm öffnen" = "Open with Another App";
@@ -795,27 +789,26 @@
 /* PhotoGrid.swift */
 "Keine doppelten Fotos" = "No duplicate photos";
 "In dieser Ansicht gibt es keine Kopien zum Vergleichen." = "There are no copies to compare in this view.";
-"Alle Fotos zeigen (⌘1)" = "Show All Photos (⌘1)";
+"Alle Fotos zeigen (%@)" = "Show All Photos (%@)";
 "Vollständigen Dateipfad kopieren" = "Copy the full file path";
 "Datei im macOS Finder zeigen" = "Show the file in Finder";
-"Datei-Informationen & EXIF anzeigen (⌘I)" = "Show file information & EXIF (⌘I)";
-"X aussortieren · 1–5 Sterne (auch für die Auswahl) · ⌘Z rückgängig · ⌘A Alle · ⌘I Info · C vergleichen · Leertaste Großansicht" = "X reject · 1–5 stars (also for the selection) · ⌘Z undo · ⌘A all · ⌘I info · C compare · Space large view";
+"Datei-Informationen & EXIF anzeigen (%@)" = "Show file information & EXIF (%@)";
+"%@ aussortieren · 1–5 Sterne (auch für die Auswahl) · ⌘Z rückgängig · ⌘A Alle · %@ Info · %@ vergleichen · %@ Großansicht" = "%@ reject · 1–5 stars (also for the selection) · ⌘Z undo · ⌘A all · %@ info · %@ compare · %@ large view";
 "Zeigt zuerst, was gelöscht wird. Gilt für alle aussortierten Fotos (1★) in dieser Ansicht." = "First shows what will be deleted. Applies to all rejected photos (1★) in this view.";
 "%lld mit Kopien" = "%lld with copies";
 "%lld von %@" = "%lld of %@";
 "Beendet den Filter und zeigt wieder alle Fotos" = "Ends the filter and shows all photos again";
 "aussortieren" = "reject";
 "Bilddatei: %@ · mit Begleitdateien: %@" = "Image file: %@ · with companion files: %@";
-"Kopie aussortieren (A)" = "Reject Copy (A)";
-"Aussortieren (A)" = "Reject (A)";
+"Kopie aussortieren (%@)" = "Reject Copy (%@)";
 "Screenshot" = "Screenshot";
 "KI: aussortieren" = "AI: reject";
 "KI: %@" = "AI: %@";
 "Kopie von %@" = "Copy of %@";
 "Davon gibt es 1 Kopie. Das Original bleibt, wenn du die Kopie aussortierst." = "There is 1 copy of it. The original stays when you reject the copy.";
 "Davon gibt es %lld Kopien. Das Original bleibt, wenn du die Kopien aussortierst." = "There are %lld copies of it. The original stays when you reject the copies.";
-"Informationen (⌘I)" = "Information (⌘I)";
-"Video abspielen (P)" = "Play Video (P)";
+"Informationen (%@)" = "Information (%@)";
+"Video abspielen (%@)" = "Play Video (%@)";
 "Auswahl: %lld Fotos bewerten" = "Selection: Rate %lld Photos";
 "Dieses Foto bewerten" = "Rate This Photo";
 "%lld löschen …" = "Delete %lld …";
@@ -823,7 +816,7 @@
 "3 Sterne ★★★" = "3 stars ★★★";
 "5 Sterne ★★★★★" = "5 stars ★★★★★";
 "Aussortiert (1★) – wird beim nächsten „Aussortierte löschen …“ gelöscht" = "Rejected (1★) – will be deleted with the next “Delete Rejected …”";
-"Datei-Informationen & EXIF (⌘I)" = "File information & EXIF (⌘I)";
+"Datei-Informationen & EXIF (%@)" = "File information & EXIF (%@)";
 "iPhone-Fotomodus / Live-Photo Clip" = "iPhone photo-mode / Live Photo clip";
 "Foto mit Live-Photo-Begleitvideo (.MOV)" = "Photo with Live Photo video (.MOV)";
 "Live-Photo" = "Live Photo";
@@ -938,7 +931,6 @@
 "Bei 1 angehakten Foto nur das beste behalten (%@)" = "Keep only the best of 1 checked photo (%@)";
 "Bei %lld angehakten Fotos nur das beste behalten (%@)" = "Keep only the best of %lld checked photos (%@)";
 "Sortiert die schlechteren Fassungen der angehakten Fotos aus, noch nicht gelöscht. Rückgängig mit ⌘Z." = "Rejects the lesser versions of the checked photos; nothing is deleted yet. Undo with ⌘Z.";
-"Sortiere aus … %lld von %lld" = "Rejecting … %lld of %lld";
 "Klicken: groß nebeneinander vergleichen" = "Click: compare large, side by side";
 "Beste Qualität, bleibt" = "Best quality, stays";
 "Bleibt" = "Stays";
@@ -995,7 +987,7 @@
 "Sperre für diese Serie aufheben" = "Unlock this burst";
 "Markiere, was bleiben soll" = "Mark what should stay";
 "%lld von %lld bleiben" = "%lld of %lld stay";
-"Dieses Foto behalten oder nicht (V)" = "Keep this photo or not (V)";
+"Dieses Foto behalten oder nicht (%@)" = "Keep this photo or not (%@)";
 "Wieder öffnen" = "Reopen";
 "Diese Serie gilt wieder als offen" = "This burst counts as unfinished again";
 "Zusammen behalten" = "Keep Together";
@@ -1142,13 +1134,13 @@
 "aufgeklappt" = "expanded";
 "zugeklappt" = "collapsed";
 "Wechseln …" = "Change …";
-"Einen anderen Ordner öffnen (⌘O)" = "Open another folder (⌘O)";
+"Einen anderen Ordner öffnen (%@)" = "Open another folder (%@)";
 "Anderen Ordner öffnen" = "Open Another Folder";
 "Liegt in %@. Was du hier löschst, verschwindet auf allen deinen Geräten." = "This is in %@. Anything you delete here disappears from all your devices.";
 "Die Mediathek der Fotos-App wird hier nicht mit durchsucht." = "The Photos app’s library is not searched here.";
 "Das ist eine Kopie. Was du hier änderst, ändert das Original nicht." = "This is a copy. Changes you make here don’t affect the original.";
 "Ursprüngliche Session öffnen" = "Open Original Session";
-"Was im Ordner wie viel Platz belegt (⌘0)" = "What takes up how much space in this folder (⌘0)";
+"Was im Ordner wie viel Platz belegt (%@)" = "What takes up how much space in this folder (%@)";
 "Alle Fotos und Videos" = "All Photos and Videos";
 "Kopien und ihre Originale nebeneinander. Die Zahl zählt die Kopien." = "Copies and their originals side by side. The number counts the copies.";
 "Alle Vorschläge" = "All Suggestions";
@@ -1193,8 +1185,8 @@
 "Mit anderem Ordner vergleichen …" = "Compare with Another Folder …";
 "Dokumente" = "Documents";
 "Archiv" = "Archive";
-"Einen beliebigen Ordner öffnen (⌘O)" = "Open any folder (⌘O)";
-"Zeigt, welche Fotos in beiden Ordnern sind und welche nur in einem (⌘3)" = "Shows which photos are in both folders and which are only in one (⌘3)";
+"Einen beliebigen Ordner öffnen (%@)" = "Open any folder (%@)";
+"Zeigt, welche Fotos in beiden Ordnern sind und welche nur in einem (%@)" = "Shows which photos are in both folders and which are only in one (%@)";
 "Ordner in Bilder" = "Folders in Pictures";
 "Öffnet die Kopie „%@“" = "Opens the copy “%@”";
 "Woher kommen die Vorschläge?" = "Where do the suggestions come from?";
@@ -1253,7 +1245,7 @@
 "Diesen Ordner gibt es auf „%@“ nicht mehr. Du siehst den zuletzt gespeicherten Stand." = "This folder no longer exists on “%@”. You are seeing the last saved version.";
 "Öffne zuerst einen Ordner mit Fotos." = "Open a folder with photos first.";
 "Der Ordner wird noch eingelesen." = "The folder is still being scanned.";
-"Ein Teil des Ordners ließ sich nicht lesen. Bitte zuerst mit ⌘R neu einlesen." = "Part of the folder could not be read. Please rescan with ⌘R first.";
+"Ein Teil des Ordners ließ sich nicht lesen. Bitte zuerst mit %@ neu einlesen." = "Part of the folder could not be read. Please rescan with %@ first.";
 "Dieser Ordner liegt schon auf deinem Mac. Speichern lohnt sich nur für externe Platten und Netzlaufwerke." = "This folder is already on your Mac. Saving is only useful for external and network drives.";
 "Der Ordner konnte nicht auf diesem Mac gespeichert werden." = "The folder could not be saved on this Mac.";
 "Die Offline-Daten konnten nicht entfernt werden: %@" = "The offline data could not be removed: %@";
@@ -1330,7 +1322,7 @@
 "1 Markierung noch nicht auf das Laufwerk übertragen" = "1 mark not yet transferred to the drive";
 "%lld Markierungen noch nicht auf das Laufwerk übertragen" = "%lld marks not yet transferred to the drive";
 "Die Markierungen konnten nicht gespeichert werden: %@" = "The marks could not be saved: %@";
-"Der Ordner ließ sich nicht ganz lesen. Bitte zuerst mit ⌘R neu einlesen." = "The folder could not be read completely. Please rescan with ⌘R first.";
+"Der Ordner ließ sich nicht ganz lesen. Bitte zuerst mit %@ neu einlesen." = "The folder could not be read completely. Please rescan with %@ first.";
 "Markierungen von unterwegs" = "Marks made on the go";
 "1 Markierung übernommen. Rückgängig mit ⌘Z." = "1 mark applied. Undo with ⌘Z.";
 "%lld Markierungen übernommen. Rückgängig mit ⌘Z." = "%lld marks applied. Undo with ⌘Z.";
@@ -1360,7 +1352,7 @@
 
 /* Library+Nachlesen.swift */
 "Die Sterne werden noch vom Netzlaufwerk gelesen. Das geht erst danach." = "The stars are still being read from the network drive. This will work afterwards.";
-"Die Sterne ließen sich hier nicht lesen. Bitte mit ⌘R neu einlesen." = "The stars could not be read here. Please press ⌘R to read the folder again.";
+"Die Sterne ließen sich hier nicht lesen. Bitte mit %@ neu einlesen." = "The stars could not be read here. Please press %@ to read the folder again.";
 "Die Sterne dieses Fotos werden gerade gelesen. Bitte gleich noch einmal." = "The stars of this photo are being read right now. Please try again in a moment.";
 "Bei %lld Fotos werden die Sterne gerade gelesen. Bitte gleich noch einmal." = "The stars of %lld photos are being read right now. Please try again in a moment.";
 
@@ -1374,20 +1366,20 @@
 "Dafür spricht: %@" = "Reasons to keep it: %@";
 "Beide aussortieren" = "Reject Both";
 "Alle %lld aussortieren" = "Reject All %lld";
-"Beide (⇧X)" = "Both (⇧X)";
-"Alle %lld (⇧X)" = "All %lld (⇧X)";
-"Original und Kopien aussortieren (⇧X)" = "Reject Original and Copies (⇧X)";
-"Zum Original machen (T)" = "Make Original (T)";
-"Dieses Foto zum Original machen (T). Das bisherige Original gilt dann als Kopie." = "Make this photo the original (T). The previous original then counts as a copy.";
-"Original und Kopien aussortieren, es bleibt kein Exemplar (⇧X). Gelöscht wird erst später und nur mit Rückfrage." = "Reject the original and its copies, so none remains (⇧X). Nothing is deleted until later, and only after asking.";
+"Beide (%@)" = "Both (%@)";
+"Alle %lld (%@)" = "All %lld (%@)";
+"Original und Kopien aussortieren (%@)" = "Reject Original and Copies (%@)";
+"Zum Original machen (%@)" = "Make Original (%@)";
+"Dieses Foto zum Original machen (%@). Das bisherige Original gilt dann als Kopie." = "Make this photo the original (%@). The previous original then counts as a copy.";
+"Original und Kopien aussortieren, es bleibt kein Exemplar (%@). Gelöscht wird erst später und nur mit Rückfrage." = "Reject the original and its copies, so none remains (%@). Nothing is deleted until later, and only after asking.";
 "Das ist schon das Original. Wähle die Kopie, die es werden soll." = "This is already the original. Select the copy that should become it.";
-"Ein Exemplar liegt außerhalb des geöffneten Ordners. Im großen Vergleich (C) kannst du trotzdem alle aussortieren." = "One of them is outside the open folder. You can still reject all of them in the large comparison (C).";
+"Ein Exemplar liegt außerhalb des geöffneten Ordners. Im großen Vergleich (%@) kannst du trotzdem alle aussortieren." = "One of them is outside the open folder. You can still reject all of them in the large comparison (%@).";
 "Alle Exemplare aussortiert" = "Original and Copies Rejected";
 "%@ aussortiert, davon bleibt kein Exemplar. Rückgängig mit ⌘Z." = "%@ rejected, none of them remains. Undo with ⌘Z.";
 "Auch das letzte Exemplar aussortieren?" = "Reject the last one too?";
 "Das Original ist schon aussortiert. Kommt „%@“ auch weg, bleibt von diesem Foto keines. Gelöscht wird erst später und nur mit Rückfrage." = "The original is already rejected. If “%@” goes too, nothing remains of this photo. Nothing is deleted until later, and only after asking.";
-"**Welches ist das Original?** Unter den Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der ursprüngliche Dateiname. Mit T wird das gewählte Foto zum Original, danach kannst du die Kopie gleich mit A aussortieren." = "**Which one is the original?** Below the photos you see what speaks for one of them, for example more stars or the original file name. T makes the selected photo the original; you can then reject the copy right away with A.";
-"**Beide aussortieren (⇧X)** nimmst du, wenn du das Foto gar nicht mehr brauchst. Vor dem Löschen warnt die App noch einmal, dass kein Exemplar bleibt." = "Use **Reject Both (⇧X)** if you no longer need the photo at all. Before deleting, the app warns you again that none will remain.";
+"**Welches ist das Original?** Unter den Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der ursprüngliche Dateiname. Mit %@ wird das gewählte Foto zum Original, danach kannst du die Kopie gleich mit %@ aussortieren." = "**Which one is the original?** Below the photos you see what speaks for one of them, for example more stars or the original file name. %@ makes the selected photo the original; you can then reject the copy right away with %@.";
+"**Beide aussortieren (%@)** nimmst du, wenn du das Foto gar nicht mehr brauchst. Vor dem Löschen warnt die App noch einmal, dass kein Exemplar bleibt." = "Use **Reject Both (%@)** if you no longer need the photo at all. Before deleting, the app warns you again that none will remain.";
 "Original und Kopien aussortieren, weiter zur nächsten Gruppe" = "Reject the original and its copies, go to the next group";
 
 /* Viele Kopien auf einmal aussortieren */
@@ -1410,3 +1402,26 @@
 "Alle Kopien aussortieren …" = "Reject All Copies …";
 "Alle Kopien auf einmal oder nur die aus einem bestimmten Ordner. Von jedem Foto bleibt eines." = "All copies at once or only those in one folder. One of every photo stays.";
 "Kopien nach Ordner aussortieren …" = "Reject Copies by Folder …";
+
+/* Tastenkürzel */
+"Tastenkürzel ein-/ausblenden" = "Show/Hide Keyboard Shortcuts";
+"Lass dir die Liste als kleines Fenster anzeigen, das über den Fotos schwebt. So hast du sie beim Arbeiten im Blick. Es geht auch mit %@ oder im Menü „Hilfe“." = "Show the list as a small window that floats above your photos, so you can see it while you work. You can also press %@ or use the “Help” menu.";
+"Als schwebendes Fenster zeigen" = "Show as Floating Window";
+"**Eigene Tasten:** Klicke auf eine umrandete Taste und drücke die neue. Gehört sie schon zu etwas anderem, kannst du beide tauschen. Die übrigen Tasten sind fest, zum Beispiel 1 bis 5 für die Sterne." = "**Your own keys:** Click an outlined key and press the new one. If it already belongs to something else, you can swap the two. The other keys are fixed, for example 1 to 5 for the stars.";
+"Vorschlag übernehmen" = "Apply suggestion";
+"Info-Spalte ein/aus (Menü)" = "Info column on/off (menu)";
+"Zum Original machen" = "Make original";
+"Original und Kopien aussortieren" = "Reject original and copies";
+"Auswählen" = "Select";
+"Ordner und Ansichten" = "Folders and Views";
+"Umrandete Tasten kannst du anklicken und ändern." = "Click an outlined key to change it.";
+"Alle zurücksetzen" = "Reset All";
+"Zurück zu %@" = "Back to %@";
+"Taste drücken …" = "Press a key …";
+"Abbrechen (Esc)" = "Cancel (Esc)";
+"Anklicken, um die Taste zu ändern" = "Click to change the key";
+"Tauschen" = "Swap";
+"Hier geht nur eine einzelne Taste, auch mit ⇧." = "Only a single key works here, with or without ⇧.";
+"Hier muss ⌘ dabei sein, sonst löst es beim Tippen im Suchfeld aus." = "This needs ⌘, otherwise it would be triggered while typing in the search field.";
+"%@ ist fest vergeben. Bitte eine andere Taste." = "%@ is reserved. Please choose another key.";
+"%@ gehört schon zu „%@“." = "%@ already belongs to “%@”.";

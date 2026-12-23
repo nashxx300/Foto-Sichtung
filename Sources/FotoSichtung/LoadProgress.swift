@@ -5,7 +5,7 @@ import SwiftUI
 /// da ist, steht dasselbe auch groß in der Mitte.
 extension Library {
     var loadPhase: LoadPhase? {
-        .current(isLocal: rootIsLocal, isScanning: isScanning, found: foundDirs, scanned: scannedDirs, stars: contentProgress, copies: copyProgress)
+        .current(isScanning: isScanning, found: foundDirs, scanned: scannedDirs, stars: contentProgress, copies: copyProgress)
     }
 
     /// Nach jeder Änderung am Stand: Restzeit des laufenden Schritts neu schätzen
@@ -30,16 +30,17 @@ extension Library {
         case .search: return String(localized: "Suche Ordner … \(p.done) gefunden")
         case .read: return String(localized: "Lese Ordner … \(p.done) von \(p.total)")
         case .stars: return String(localized: "Lese Sterne … \(p.done) von \(p.total)")
-        case .copies: return p.total > 0 ? String(localized: "Suche Kopien … \(p.done) von \(p.total)") : String(localized: "Suche Kopien …")
+        case .compareCopies where p.total > 0: return String(localized: "Vergleiche Kopien … \(p.done) von \(p.total)")
+        case .findCopies, .compareCopies: return p.total > 0 ? String(localized: "Suche Kopien … \(p.done) von \(p.total)") : String(localized: "Suche Kopien …")
         }
     }
 
-    /// Eine später gestartete Suche nach Kopien ist kein „Schritt 4 von 4“
+    /// Eine später gestartete Suche nach Kopien zählt keine Schritte
     var loadStep: String? { isOpening ? loadPhase.map { String(localized: "Schritt \($0.number) von \($0.steps)") } : nil }
 
     var loadTime: String? {
         guard let p = loadPhase, let seconds = loadRemaining else { return nil }
-        return p.isLast || !isOpening ? OfflineProgress.time(seconds) : FolderCompareView.stepTime(seconds)
+        return p.isLast ? OfflineProgress.time(seconds) : FolderCompareView.stepTime(seconds)
     }
 }
 
@@ -63,14 +64,14 @@ struct LoadProgressRow: View {
         Group {
             if isShown, let text = lib.loadText {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(text).foregroundStyle(.primary)
+                    Text(text).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                     LoadBar().controlSize(.small)
                     if let step = lib.loadStep { Text(step) }
-                    if let time = lib.loadTime { Text(time) }
+                    if let time = lib.loadTime { Text(time).fixedSize(horizontal: false, vertical: true) }
                 }
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, Theme.s1)
+                .padding(.vertical, Theme.s1)
                 .accessibilityElement(children: .combine)
             } else {
                 Color.clear.frame(height: 0)

@@ -84,14 +84,20 @@ private func d(_ s: String) -> Data { Data(s.utf8) }
     try withFiles(files) { base in
         let sets = Scanner.scan(root: base, recursive: true)
         var steps: [Int] = []
-        let found = DuplicateDetector.findCopies(in: sets) { done, total in
-            #expect(total == 300)
-            steps.append(done)
+        let found = DuplicateDetector.findCopies(in: sets) { p in
+            #expect(p.isComparing && p.total == 600)
+            steps.append(p.done)
         }
         #expect(Set(found.map(\.duplicate.stem)) == Set((0..<300).filter { $0 % 3 != 0 }.map { "IMG_\($0) 2" }))
         #expect(found.allSatisfy { $0.original.stem + " 2" == $0.duplicate.stem })
         #expect(found == DuplicateDetector.findCopies(in: sets.shuffled()))
-        #expect(steps == steps.sorted() && steps.first == 0 && steps.last == 300)
+        #expect(steps == steps.sorted() && steps.first == 0 && steps.last == 600)
+        // Mit beliebigem Namen meldet auch der zweite Teil seinen Stand, sonst bliebe der Balken voll stehen
+        var both: [CopyProgress] = []
+        _ = DuplicateDetector.findCopies(in: sets, anyName: true) { both.append($0) }
+        #expect(both.contains { !$0.isComparing })
+        #expect(both.filter(\.isComparing).map(\.done).first == 0 && both.last?.isComparing == true)
+        #expect(both.last?.done == both.last?.total && (both.last?.total ?? 0) >= 600)
         #expect(pairs(base) == pairs(base, anyName: false))
     }
 }

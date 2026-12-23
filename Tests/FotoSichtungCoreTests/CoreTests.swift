@@ -301,21 +301,21 @@ func writeRatingCreatesAndUpdatesSidecar() throws {
 }
 
 @Test func loadPhaseNamesTheRunningStep() {
-    func now(_ local: Bool, scan: Bool = false, found: Int = 0, read: Int = 0, stars: (Int, Int)? = nil, copies: (Int, Int)? = nil) -> LoadPhase? {
-        .current(isLocal: local, isScanning: scan, found: found, scanned: read, stars: stars, copies: copies)
+    func now(scan: Bool = false, found: Int = 0, read: Int = 0, stars: (Int, Int)? = nil, copies: CopyProgress? = nil) -> LoadPhase? {
+        .current(isScanning: scan, found: found, scanned: read, stars: stars, copies: copies)
     }
-    #expect(now(false) == nil)
+    #expect(now() == nil)
     // Solange gesucht wird, kennt niemand die Gesamtzahl
-    let search = now(false, scan: true, found: 1234)
+    let search = now(scan: true, found: 1234)
     #expect(search?.kind == .search && search?.done == 1234 && search?.fraction == nil && search?.number == 1 && search?.steps == 4)
-    let read = now(false, scan: true, found: 1500, read: 300)
+    let read = now(scan: true, found: 1500, read: 300)
     #expect(read?.kind == .read && read?.fraction == 0.2 && read?.number == 2)
     // Die Kopien sind schon angekündigt, während die Sterne kommen
-    #expect(now(false, stars: (10, 40), copies: (0, 0))?.kind == .stars)
-    let copies = now(false, copies: (0, 0))
-    #expect(copies?.kind == .copies && copies?.fraction == nil && copies?.isLast == true && copies?.number == 4)
-    // Auf dem Mac fehlt der Schritt mit den Sternen
-    #expect(now(true, copies: (5, 10))?.number == 3 && now(true, copies: (5, 10))?.steps == 3 && now(true, scan: true, read: 1)?.isLast == false)
+    #expect(now(stars: (10, 40), copies: CopyProgress(isComparing: true))?.kind == .stars)
+    let find = now(copies: CopyProgress(done: 5, total: 10))
+    #expect(find?.kind == .findCopies && find?.number == 3 && find?.isLast == false && find?.fraction == 0.5)
+    let compare = now(copies: CopyProgress(isComparing: true))
+    #expect(compare?.kind == .compareCopies && compare?.fraction == nil && compare?.number == 4 && compare?.isLast == true)
 }
 
 /// Muss dasselbe liefern wie `standardizedFileURL`, weil gemerkte Ordner und Auswahlen damit verglichen werden

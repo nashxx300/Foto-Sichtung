@@ -86,7 +86,7 @@ struct ContentView: View {
                         Label("Nebeneinander", systemImage: "square.split.2x1").tag(Library.Page?.some(.pairs))
                     }
                     .pickerStyle(.segmented)
-                    .help("Darstellung: Raster (⌘1) oder Kopien nebeneinander (⌘2)")
+                    .help("Darstellung: Raster (\(Shortcuts.label(.grid))) oder Kopien nebeneinander (\(Shortcuts.label(.pairs)))")
                     .disabled(lib.root == nil)
                 }
 
@@ -116,7 +116,7 @@ struct ContentView: View {
                     } label: {
                         Label("Hilfe", systemImage: "questionmark.circle")
                     }
-                    .help("Kurzanleitung und Tastenkürzel (⌘?)")
+                    .help("Kurzanleitung und Tastenkürzel (\(Shortcuts.label(.help)))")
                 }
 
                 // Wie in Finder und Fotos ganz rechts: blendet die Info-Spalte ein und aus
@@ -124,7 +124,7 @@ struct ContentView: View {
                     Toggle(isOn: Binding(get: { lib.infoPanelOpen }, set: { _ in lib.toggleInfo() })) {
                         Label("Informationen", systemImage: "info.circle")
                     }
-                    .help("Informationen zum gewählten Foto ein- und ausblenden (⌘I)")
+                    .help("Informationen zum gewählten Foto ein- und ausblenden (\(Shortcuts.label(.infoMenu)))")
                     .disabled(lib.root == nil || lib.showOverview)
                 }
             }
@@ -274,7 +274,12 @@ struct SearchingCopiesView: View {
                  : "Auf dem Netzlaufwerk dauert das etwas. Du kannst inzwischen schon alle Fotos durchsehen.")
         } actions: {
             if let c = lib.copyProgress, c.total > 0 {
-                ProgressView(value: Double(c.done), total: Double(c.total)).frame(width: 220)
+                VStack(spacing: Theme.s2) {
+                    ProgressView(value: Double(c.done), total: Double(c.total)).frame(width: 220)
+                    Text(lib.loadText ?? "")
+                    if let time = lib.loadTime { Text(time) }
+                }
+                .font(.callout).foregroundStyle(.secondary).monospacedDigit()
             } else {
                 ProgressView().controlSize(.small)
             }

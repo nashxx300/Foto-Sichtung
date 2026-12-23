@@ -26,7 +26,7 @@ struct PhotoGrid: View {
                         } description: {
                             Text("In dieser Ansicht gibt es keine Kopien zum Vergleichen.")
                         } actions: {
-                            Button("Alle Fotos zeigen (⌘1)") {
+                            Button("Alle Fotos zeigen (\(Shortcuts.label(.grid)))") {
                                 lib.viewMode = .grid
                             }
                             .buttonStyle(.borderedProminent)
@@ -88,10 +88,13 @@ struct PhotoGrid: View {
         // Die Vergleichsansicht hat eigene Tasten
         guard lib.comparisonID == nil, !lib.toolOpen else { return .ignored }
         if press.modifiers.contains(.command) {
-            if press.characters == "1" { lib.page = .grid; return .handled }
-            if press.characters == "2" { lib.page = .pairs; return .handled }
+            switch Shortcuts.action(press) {
+            case .grid: lib.page = .grid; return .handled
+            case .pairs: lib.page = .pairs; return .handled
+            case .deselect: lib.deselectAll(); return .handled
+            default: break
+            }
             if press.characters.lowercased() == "a" { lib.selectAll(); return .handled }
-            if press.characters.lowercased() == "d" { lib.deselectAll(); return .handled }
             if Self.isDelete(press.key), !lib.loupeOpen, !lib.isBusy, !lib.selection.isEmpty {
                 lib.prepareDelete(.systemTrash, selectionOnly: true)
                 return .handled
@@ -111,7 +114,7 @@ struct PhotoGrid: View {
         case .rightArrow: lib.move(1, extend: shift)
         case .upArrow: if !lib.loupeOpen { pairs ? lib.movePairRow(-1) : lib.move(-cols, extend: shift) }
         case .downArrow: if !lib.loupeOpen { pairs ? lib.movePairRow(1) : lib.move(cols, extend: shift) }
-        case .space, .return: lib.loupeOpen.toggle()
+        case .return: lib.loupeOpen.toggle()
         case let key where Self.isDelete(key):
             guard press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
             // Gedrückt gehalten soll nicht ein Foto nach dem anderen verschwinden
@@ -131,24 +134,23 @@ struct PhotoGrid: View {
             if lib.loupeOpen, zoomLoupe(press) { return .handled }
             if let n = c.wholeNumberValue, (0...5).contains(n) {
                 lib.rate(n)
-            } else if pairs, !lib.loupeOpen, c == "x", shift {
-                if press.phase == .down { lib.rejectSelectedGroup() }
-            } else if pairs, !lib.loupeOpen, c == "t" {
-                if press.phase == .down { Task { await lib.makeSelectedOriginal() } }
-            } else if c == "x" {
-                lib.rate(1)
-            } else if c == "a" {
-                lib.acceptProposals()
-            } else if c == "v" {
-                lib.keepSelected()
-            } else if c == "c" {
-                lib.openComparison()
-            } else if c == "i" {
-                lib.toggleInfo()
-            } else if c == "p", let s = lib.cursorSet, s.isVideo || s.companionVideo != nil {
+                return .handled
+            }
+            // Beides gibt es nur in „Nebeneinander“
+            let showsGroups = pairs && !lib.loupeOpen
+            switch Shortcuts.action(press, where: { showsGroups || ($0 != .rejectGroup && $0 != .makeOriginal) }) {
+            case .rejectGroup: if press.phase == .down { lib.rejectSelectedGroup() }
+            case .makeOriginal: if press.phase == .down { Task { await lib.makeSelectedOriginal() } }
+            case .reject: lib.rate(1)
+            case .acceptProposal: lib.acceptProposals()
+            case .keep: lib.keepSelected()
+            case .compare: lib.openComparison()
+            case .info: lib.toggleInfo()
+            case .loupe: lib.loupeOpen.toggle()
+            case .play:
+                guard let s = lib.cursorSet, s.isVideo || s.companionVideo != nil else { return .ignored }
                 if lib.loupeOpen { lib.playing.toggle() } else { lib.loupeOpen = true; lib.playing = true }
-            } else {
-                return .ignored
+            default: return .ignored
             }
         }
         return .handled
@@ -230,7 +232,7 @@ struct PhotoGrid: View {
                         .foregroundStyle(Theme.original)
                         .font(.system(size: 13))
                 }
-                .help("Datei-Informationen & EXIF anzeigen (⌘I)")
+                .help("Datei-Informationen & EXIF anzeigen (\(Shortcuts.label(.infoMenu)))")
             }
             .buttonStyle(FooterButtonStyle())
             .controlSize(.mini)
@@ -268,10 +270,10 @@ struct PhotoGrid: View {
             ViewThatFits(in: .horizontal) {
                 keyHints(full: true)
                 keyHints(full: false)
-                KeyCap(key: "Leertaste", label: "Großansicht")
+                KeyCap(.loupe, label: "Großansicht")
                 EmptyView()
             }
-            .help("X aussortieren · 1–5 Sterne (auch für die Auswahl) · ⌘Z rückgängig · ⌘A Alle · ⌘I Info · C vergleichen · Leertaste Großansicht")
+            .help("\(Shortcuts.label(.reject)) aussortieren · 1–5 Sterne (auch für die Auswahl) · ⌘Z rückgängig · ⌘A Alle · \(Shortcuts.label(.infoMenu)) Info · \(Shortcuts.label(.compare)) vergleichen · \(Shortcuts.label(.loupe)) Großansicht")
 
             let one = lib.oneStarInView
             if lib.trashOnly {
@@ -310,11 +312,11 @@ struct PhotoGrid: View {
 
     private func keyHints(full: Bool) -> some View {
         HStack(spacing: Theme.s3) {
-            KeyCap(key: "X", label: "aussortieren")
+            KeyCap(.reject, label: "aussortieren")
             if full { KeyCap(key: "1–5", label: "Sterne") }
             KeyCap(key: "⌘Z", label: "rückgängig")
-            if full { KeyCap(key: "⌘I", label: "Info") }
-            KeyCap(key: "Leertaste", label: "Großansicht")
+            if full { KeyCap(.infoMenu, label: "Info") }
+            KeyCap(.loupe, label: "Großansicht")
         }
         .fixedSize()
     }
@@ -349,10 +351,10 @@ func sizeHelp(_ set: PhotoSet) -> String {
 }
 
 extension Proposal {
-    /// Knopf zur Taste A: sagt, was passiert, statt „Übernehmen“
-    var acceptTitle: String {
-        if stars != 1 { return (stars == 0 ? String(localized: "Bewertung entfernen") : String(repeating: "★", count: stars)) + " (A)" }
-        return kind == .duplicate ? String(localized: "Kopie aussortieren (A)") : String(localized: "Aussortieren (A)")
+    /// Knopf zum Übernehmen: sagt, was passiert, statt „Übernehmen“
+    @MainActor var acceptTitle: String {
+        if stars != 1 { return (stars == 0 ? String(localized: "Bewertung entfernen") : String(repeating: "★", count: stars)) + " (\(Shortcuts.label(.acceptProposal)))" }
+        return kind == .duplicate ? String(localized: "Kopie aussortieren (\(Shortcuts.label(.acceptProposal)))") : String(localized: "Aussortieren (\(Shortcuts.label(.acceptProposal)))")
     }
 }
 
@@ -439,7 +441,7 @@ struct PhotoCell: View {
         .contentShape(Rectangle())
         .onHover { h in withAnimation(Theme.snappy) { hovering = h } }
         .contextMenu {
-            Button("Informationen (⌘I)") {
+            Button("Informationen (\(Shortcuts.label(.infoMenu)))") {
                 lib.inspect(set)
             }
             Button("Teilen …") { lib.share(lib.menuTargets(for: set.id)) }
@@ -454,7 +456,7 @@ struct PhotoCell: View {
                 lib.withFiles { NSWorkspace.shared.open(set.primary) }
             }
             if let videoURL = (set.isVideo ? set.primary : set.companionVideo) {
-                Button("Video abspielen (P)") {
+                Button("Video abspielen (\(Shortcuts.label(.play)))") {
                     lib.selection = [set.id]
                     lib.cursor = set.id
                     lib.loupeOpen = true
@@ -468,7 +470,7 @@ struct PhotoCell: View {
             // Wirkt auf das angeklickte Foto bzw. auf die Auswahl, wenn es dazugehört
             let targets = lib.menuTargets(for: set.id)
             Section(targets.count > 1 ? "Auswahl: \(targets.count) Fotos bewerten" : "Dieses Foto bewerten") {
-                Button("Aussortieren (X)") { lib.rate(1, ids: targets) }
+                Button("Aussortieren (\(Shortcuts.label(.reject)))") { lib.rate(1, ids: targets) }
                 Button("3 Sterne ★★★") { lib.rate(3, ids: targets) }
                 Button("5 Sterne ★★★★★") { lib.rate(5, ids: targets) }
                 Button("Bewertung entfernen (0)") { lib.rate(0, ids: targets) }
@@ -522,7 +524,7 @@ struct PhotoCell: View {
                                 .foregroundStyle(.white, Color.black.opacity(0.55))
                         }
                         .buttonStyle(.plain)
-                        .help("Datei-Informationen & EXIF (⌘I)")
+                        .help("Datei-Informationen & EXIF (\(Shortcuts.label(.infoMenu)))")
                         .transition(.opacity)
                     }
                     if selected {
@@ -671,7 +673,7 @@ struct DuplicatePairRow: View {
                     }
                     .controlSize(.small)
                     .disabled(lib.isBusy)
-                    .help("Original und Kopien aussortieren, es bleibt kein Exemplar (⇧X). Gelöscht wird erst später und nur mit Rückfrage.")
+                    .help("Original und Kopien aussortieren, es bleibt kein Exemplar (\(Shortcuts.label(.rejectGroup))). Gelöscht wird erst später und nur mit Rückfrage.")
                 }
             }
             // Groß vergleichen, Behalten und Aussortieren stehen in der Aktionsleiste (für die gewählte Karte)
@@ -774,7 +776,7 @@ struct DuplicateCard: View {
                         .foregroundStyle(Theme.original)
                 }
                 .buttonStyle(.plain)
-                .help("Datei-Informationen & EXIF (⌘I)")
+                .help("Datei-Informationen & EXIF (\(Shortcuts.label(.infoMenu)))")
             }
             HStack(spacing: 4) {
                 Image(systemName: "folder")
@@ -799,7 +801,7 @@ struct DuplicateCard: View {
                     .fixedSize()
                     .disabled(lib.isOffline)
                     .tint(Theme.original)
-                    .help("Dieses Foto zum Original machen (T). Das bisherige Original gilt dann als Kopie.")
+                    .help("Dieses Foto zum Original machen (\(Shortcuts.label(.makeOriginal))). Das bisherige Original gilt dann als Kopie.")
                 }
             }
             // Gleich hoch, ob mit oder ohne Knopf

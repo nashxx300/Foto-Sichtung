@@ -90,7 +90,7 @@ extension Library {
     func openComparison() {
         // Er liest beide Fotos frisch von der Platte; „Nebeneinander“ geht auch ohne Laufwerk
         guard !isOffline else {
-            notice = String(localized: "Den großen Vergleich gibt es nur mit Laufwerk. „Nebeneinander“ (⌘2) geht auch so.")
+            notice = String(localized: "Den großen Vergleich gibt es nur mit Laufwerk. „Nebeneinander“ (\(Shortcuts.label(.pairs))) geht auch so.")
             return
         }
         if let g = comparisonGroup(for: cursorSet) {

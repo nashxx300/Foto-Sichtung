@@ -2,6 +2,31 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.5.0
+
+### New
+
+- **Keyboard shortcuts in a floating window.** Press **⌘K** or use the **Help** menu to show a list of all keys. It floats above
+  your photos, and you can simply keep working.
+- **Your own keys.** Click an outlined key in the list and press the new one. If it already belongs to something else, you can
+  swap the two. Menus, hints and the help then show your keys everywhere. Some keys stay fixed, for example 1 to 5 for the
+  stars and ⌘Z.
+
+### Improved
+
+- **Finding duplicates is much faster the second time.** The app remembers which files it has already checked and only reads new
+  and changed ones the next time. A search you interrupted also continues almost where it stopped. Right before rejecting
+  several copies, the app still compares the entire content.
+- There is no longer a gap below the folder name on the left when nothing is loading.
+
+## 1.4.4
+
+### Improved
+
+- **The bar no longer gets stuck while looking for duplicates.** The search has two parts: finding possible copies and
+  comparing them closely. The second part often takes longer but did not report any progress. Now you also see there how
+  many photos have been checked and roughly how long it still takes.
+
 ## 1.4.3
 
 ### New

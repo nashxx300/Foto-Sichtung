@@ -58,11 +58,14 @@ struct SeriesView: View {
         case .return: if !isRepeat { Task { await model.rejectRest(lib: lib) } }
         default:
             switch key {
-            case "+", "=": zoom.zoom(by: 1.25)
-            case "-": zoom.zoom(by: 1 / 1.25)
-            case "v": if !isRepeat, let c = model.cursor { model.toggle(c, in: s, lib: lib) }
-            case "x": if !isRepeat, let c = model.cursor { model.toggle(c, in: s, lib: lib, keep: false) }
-            case "i": if !isRepeat, let c = model.cursor, let set = lib.loaded(c) { lib.inspect(set) }
+            case "+", "=": zoom.zoom(by: 1.25); return .handled
+            case "-": zoom.zoom(by: 1 / 1.25); return .handled
+            default: break
+            }
+            switch Shortcuts.action(press, where: { $0 == .keep || $0 == .reject || $0 == .info }) {
+            case .keep: if !isRepeat, let c = model.cursor { model.toggle(c, in: s, lib: lib) }
+            case .reject: if !isRepeat, let c = model.cursor { model.toggle(c, in: s, lib: lib, keep: false) }
+            case .info: if !isRepeat, let c = model.cursor, let set = lib.loaded(c) { lib.inspect(set) }
             default: return .ignored
             }
         }
@@ -161,7 +164,7 @@ struct SeriesView: View {
             if model.openID != nil {
                 KeyCap(key: "← →", label: "Foto")
                 KeyCap(key: "↑ ↓", label: "Serie")
-                KeyCap(key: "V", label: "behalten")
+                KeyCap(.keep, label: "behalten")
             }
             KeyCap(key: "⌘Z", label: "rückgängig")
             KeyCap(key: "Esc", label: model.openID == nil ? "schließen" : "alle Serien")
@@ -358,7 +361,7 @@ private struct SeriesDetail: View {
             Button { if let c = model.cursor { model.toggle(c, in: series, lib: lib) } } label: {
                 Label(isKept ? "Nicht behalten" : "Behalten", systemImage: isKept ? "xmark.circle" : "checkmark.circle")
             }
-            .help("Dieses Foto behalten oder nicht (V)")
+            .help("Dieses Foto behalten oder nicht (\(Shortcuts.label(.keep)))")
             if done {
                 Button("Wieder öffnen") { model.reopen(series, lib: lib) }.help("Diese Serie gilt wieder als offen")
             } else {

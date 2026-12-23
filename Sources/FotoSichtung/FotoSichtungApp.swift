@@ -30,8 +30,8 @@ struct FotoSichtungApp: App {
                 HelpMenuButton()
             }
             CommandGroup(replacing: .newItem) {
-                Button("Ordner öffnen …") { library.chooseFolder() }.keyboardShortcut("o").disabled(library.sessionCopy != nil)
-                Button("Neu einlesen") { library.rescan() }.keyboardShortcut("r").disabled(library.sessionCopy != nil)
+                Button("Ordner öffnen …") { library.chooseFolder() }.keyboardShortcut(Shortcuts.key(.openFolder)).disabled(library.sessionCopy != nil)
+                Button("Neu einlesen") { library.rescan() }.keyboardShortcut(Shortcuts.key(.rescan)).disabled(library.sessionCopy != nil)
                 Divider()
                 Button("Offline verfügbar machen …") {
                     guard library.root != nil, library.sessionCopy == nil, !library.toolOpen, library.comparisonID == nil else { NSSound.beep(); return }
@@ -52,12 +52,12 @@ struct FotoSichtungApp: App {
             }
             CommandGroup(before: .sidebar) {
                 let blocked = library.root == nil || library.comparisonID != nil || library.toolOpen || library.sessionCopy != nil
-                Button("Platz schaffen") { library.page = .overview }.keyboardShortcut("0").disabled(blocked)
-                Button("Raster") { library.page = .grid }.keyboardShortcut("1").disabled(blocked)
-                Button("Nebeneinander") { library.page = .pairs }.keyboardShortcut("2").disabled(blocked)
+                Button("Platz schaffen") { library.page = .overview }.keyboardShortcut(Shortcuts.key(.overview)).disabled(blocked)
+                Button("Raster") { library.page = .grid }.keyboardShortcut(Shortcuts.key(.grid)).disabled(blocked)
+                Button("Nebeneinander") { library.page = .pairs }.keyboardShortcut(Shortcuts.key(.pairs)).disabled(blocked)
                 Divider()
                 Toggle("Unterordner einbeziehen", isOn: $library.recursive).disabled(library.sessionCopy != nil)
-                Toggle("Pfadleiste einblenden", isOn: $showPathBar).keyboardShortcut("p", modifiers: [.command, .option])
+                Toggle("Pfadleiste einblenden", isOn: $showPathBar).keyboardShortcut(Shortcuts.key(.pathBar))
                 Toggle("Dateityp auf Vorschaubildern", isOn: $showFileTypes)
                 Divider()
             }
@@ -67,14 +67,14 @@ struct FotoSichtungApp: App {
                 // Immer anklickbar: in der Menüleiste aktualisiert SwiftUI gesperrte Einträge nicht zuverlässig.
                 // Ob es gerade ein Foto gibt, prüft `photoAction` beim Auslösen.
                 Button("Informationen ein-/ausblenden") { photoAction(needsPhoto: false) { library.toggleInfo() } }
-                    .keyboardShortcut("i")
-                Button("Großansicht (Leertaste)") { photoAction { library.loupeOpen.toggle() } }
-                Button("Mit Kopie vergleichen (C)") { photoAction { library.openComparison() } }
-                Button("Zum Original machen (T)") { photoAction { pairAction { Task { await library.makeSelectedOriginal() } } } }
-                Button("Original und Kopien aussortieren (⇧X)") { photoAction { pairAction { library.rejectSelectedGroup() } } }
+                    .keyboardShortcut(Shortcuts.key(.infoMenu))
+                Button("Großansicht (\(Shortcuts.label(.loupe)))") { photoAction { library.loupeOpen.toggle() } }
+                Button("Mit Kopie vergleichen (\(Shortcuts.label(.compare)))") { photoAction { library.openComparison() } }
+                Button("Zum Original machen (\(Shortcuts.label(.makeOriginal)))") { photoAction { pairAction { Task { await library.makeSelectedOriginal() } } } }
+                Button("Original und Kopien aussortieren (\(Shortcuts.label(.rejectGroup)))") { photoAction { pairAction { library.rejectSelectedGroup() } } }
                 Divider()
-                Button("Behalten (V)") { photoAction { library.keepSelected() } }
-                Button("Aussortieren (X)") { photoAction { library.reject() } }
+                Button("Behalten (\(Shortcuts.label(.keep)))") { photoAction { library.keepSelected() } }
+                Button("Aussortieren (\(Shortcuts.label(.reject)))") { photoAction { library.reject() } }
                 Menu("Sterne") {
                     ForEach(1...5, id: \.self) { n in
                         Button(String(repeating: "★", count: n) + " (\(n))") { photoAction { library.rate(n) } }
@@ -87,12 +87,12 @@ struct FotoSichtungApp: App {
                 Button("Im Finder zeigen") {
                     photoAction { library.withFiles { if let s = library.cursorSet { NSWorkspace.shared.activateFileViewerSelecting([s.primary]) } } }
                 }
-                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .keyboardShortcut(Shortcuts.key(.showInFinder))
                 Button("Pfad kopieren") { photoAction { if let s = library.cursorSet { library.copyPath(for: s) } } }
             }
             CommandMenu("Aufräumen") {
                 Button("Zwei Ordner vergleichen …") { library.openFolderCompare() }
-                    .keyboardShortcut("3")
+                    .keyboardShortcut(Shortcuts.key(.compareFolders))
                     .disabled(library.isBusy || library.toolOpen || library.sessionCopy != nil)
                 Divider()
                 Button("Aussortierte löschen …") { library.prepareDelete(.systemTrash, selectionOnly: false) }
@@ -115,7 +115,7 @@ struct FotoSichtungApp: App {
             }
             CommandGroup(after: .pasteboard) {
                 Button("Alle auswählen") { library.selectAll() }.keyboardShortcut("a")
-                Button("Auswahl aufheben") { library.deselectAll() }.keyboardShortcut("d")
+                Button("Auswahl aufheben") { library.deselectAll() }.keyboardShortcut(Shortcuts.key(.deselect))
             }
         }
 
@@ -194,7 +194,9 @@ private struct HelpMenuButton: View {
 
     var body: some View {
         Button("Foto-Sichtung Hilfe") { openWindow(id: HelpView.windowID) }
-            .keyboardShortcut("?", modifiers: .command)
+            .keyboardShortcut(Shortcuts.key(.help))
+        Button("Tastenkürzel ein-/ausblenden") { ShortcutPanel.toggle() }
+            .keyboardShortcut(Shortcuts.key(.shortcuts))
         // Nur in der veröffentlichten Fassung, die eigene setzt den Link auf nil
         if let link = Erweiterungen.spendenlink {
             Divider()

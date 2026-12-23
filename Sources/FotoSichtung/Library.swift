@@ -187,11 +187,11 @@ final class Library {
     /// Gefundene Kopien - gesucht wird erst nach dem Einlesen, im Hintergrund (`copiesPending`)
     var foundCopies: [DuplicateDetector.DuplicateMatch] = []
     /// Suche nach Kopien mit ganz anderem Namen: läuft nach dem Einlesen von selbst, auf Netzlaufwerken erst auf Wunsch
-    enum RenamedSearch: Equatable { case waiting, running(done: Int, total: Int), finished }
+    enum RenamedSearch: Equatable { case waiting, running(CopyProgress), finished }
     var renamedSearch = RenamedSearch.waiting { didSet { trackLoad() } }
-    /// Netzlaufwerk: Suche nach Kopien mit ähnlichem Namen. (0, 0) = kommt gleich, auch auf dem Mac (`expectCopies`); nil = fertig
+    /// Netzlaufwerk: Suche nach Kopien mit ähnlichem Namen. total 0 = kommt gleich, auch auf dem Mac (`expectCopies`); nil = fertig
     /// oder von `renamedSearch` abgelöst
-    var copySearch: (done: Int, total: Int)? { didSet { trackLoad() } }
+    var copySearch: CopyProgress? { didSet { trackLoad() } }
     /// Netzlaufwerk: Sterne, Farben und Videolängen werden noch gelesen (`Library+Nachlesen`); nil = fertig
     var contentProgress: (done: Int, total: Int)? { didSet { trackLoad() } }
     @ObservationIgnored var contentReader: ContentReader?

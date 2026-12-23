@@ -341,36 +341,42 @@ struct ComparisonView: View {
     }
 
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
-        // Mit ⌘/⌃/⌥ gilt nur ⌘I (und ⌘+/−) - ⌘V oder ⌘A dürfen hier nichts verwerfen oder bewerten
+        let action = Shortcuts.action(press)
+        // Mit ⌘/⌃/⌥ gilt nur die Info (und ⌘+/−) - ⌘V oder ⌘A dürfen hier nichts verwerfen oder bewerten
         if !press.modifiers.isDisjoint(with: [.command, .control, .option]),
-           !["i", "+", "=", "-"].contains(press.characters.lowercased()) {
+           action != .infoMenu, !["+", "=", "-"].contains(press.characters) {
             return .ignored
         }
         // Gedrückt gehaltene Tasten entscheiden nicht über mehrere Gruppen hintereinander
-        if press.phase == .repeat, ["a", "v", "t", "i"].contains(press.characters.lowercased()) { return .handled }
+        if press.phase == .repeat, let action, [.acceptProposal, .keep, .makeOriginal, .info, .infoMenu].contains(action) { return .handled }
         switch press.key {
         case .escape: close()
         case .leftArrow: go(-1)
         case .rightArrow: go(1)
         default:
-            switch press.characters.lowercased() {
-            case "+", "=": model?.zoom.zoom(by: 1.25)
-            case "-": model?.zoom.zoom(by: 1 / 1.25)
-            case "c": close()
-            case "a": if let model { acceptGroup(model) }
-            case "v": if let model { discardGroup(model) }
-            case "t": if let model, !model.busy { Task { await model.swapRoles(lib: lib) } }
-            case "i": model?.inspect(lib: lib)
-            case "x" where press.modifiers.contains(.shift):
-                if press.phase == .down, let model { rejectAll(model) }
-            case "1", "x":
-                if let model, model.original.set != nil, let col = model.proposalColumns.first {
-                    Task { await model.rateOneStar(col.id, lib: lib) }
-                }
+            switch press.characters {
+            case "+", "=": model?.zoom.zoom(by: 1.25); return .handled
+            case "-": model?.zoom.zoom(by: 1 / 1.25); return .handled
+            case "1": rejectFirst(); return .handled
+            default: break
+            }
+            switch action {
+            case .compare: close()
+            case .acceptProposal: if let model { acceptGroup(model) }
+            case .keep: if let model { discardGroup(model) }
+            case .makeOriginal: if let model, !model.busy { Task { await model.swapRoles(lib: lib) } }
+            case .info, .infoMenu: model?.inspect(lib: lib)
+            case .rejectGroup: if press.phase == .down, let model { rejectAll(model) }
+            case .reject: rejectFirst()
             default: return .ignored
             }
         }
         return .handled
+    }
+
+    private func rejectFirst() {
+        guard let model, model.original.set != nil, let col = model.proposalColumns.first else { return }
+        Task { await model.rateOneStar(col.id, lib: lib) }
     }
 
     private func header(_ m: ComparisonModel) -> some View {
@@ -422,33 +428,33 @@ struct ComparisonView: View {
             Button {
                 Task { await m.swapRoles(lib: lib) }
             } label: {
-                Label("Tauschen (T)", systemImage: "arrow.triangle.swap")
+                Label("Tauschen (\(Shortcuts.label(.makeOriginal)))", systemImage: "arrow.triangle.swap")
             }
-            .keyboardShortcut("t", modifiers: [])
+            .keyboardShortcut(Shortcuts.key(.makeOriginal))
             .disabled(m.busy || m.proposalColumns.isEmpty)
             .help("Rollen tauschen / Auswahl umkehren: Tauscht Original und Duplikat(e) um, sodass das andere Foto behalten wird.")
 
             Button { discardGroup(m) } label: {
-                Label("Alle behalten (V)", systemImage: "checkmark.circle")
+                Label("Alle behalten (\(Shortcuts.label(.keep)))", systemImage: "checkmark.circle")
             }
-            .keyboardShortcut("v", modifiers: [])
+            .keyboardShortcut(Shortcuts.key(.keep))
             .disabled(m.busy || !m.proposalColumns.contains { $0.proposalOpen || $0.set?.rating == 1 })
             .help("Alle Kopien dieser Gruppe behalten und weiter. Nur weiterblättern: →")
 
             Button { acceptGroup(m) } label: {
-                Label("Kopien aussortieren (A)", systemImage: "trash")
+                Label("Kopien aussortieren (\(Shortcuts.label(.acceptProposal)))", systemImage: "trash")
             }
-            .keyboardShortcut("a", modifiers: [])
+            .keyboardShortcut(Shortcuts.key(.acceptProposal))
             .tint(Theme.reject)
             .disabled(m.busy || m.original.set == nil || !m.proposalColumns.contains { $0.set != nil && ($0.set?.rating != 1 || $0.proposalOpen) })
             .help("Alle Kopien dieser Gruppe aussortieren (1★), das Original bleibt. Gelöscht wird erst später mit Rückfrage.")
             Button { rejectAll(m) } label: {
-                Label(m.columns.count == 2 ? "Beide (⇧X)" : "Alle \(m.columns.count) (⇧X)", systemImage: "trash.fill")
+                Label(m.columns.count == 2 ? "Beide (\(Shortcuts.label(.rejectGroup)))" : "Alle \(m.columns.count) (\(Shortcuts.label(.rejectGroup)))", systemImage: "trash.fill")
             }
             .disabled(!m.canRejectAll)
-            .help("Original und Kopien aussortieren, es bleibt kein Exemplar (⇧X). Gelöscht wird erst später und nur mit Rückfrage.")
-            Button("Schließen (C)") { close() }
-                .keyboardShortcut("c", modifiers: [])
+            .help("Original und Kopien aussortieren, es bleibt kein Exemplar (\(Shortcuts.label(.rejectGroup))). Gelöscht wird erst später und nur mit Rückfrage.")
+            Button("Schließen (\(Shortcuts.label(.compare)))") { close() }
+                .keyboardShortcut(Shortcuts.key(.compare))
                 .keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, Theme.s3)
@@ -490,7 +496,7 @@ struct ComparisonView: View {
             HStack(spacing: Theme.s3) {
                 Text("Zoom: Mausrad, Pinch, ⌘+Wischen · Ziehen verschiebt").foregroundStyle(.secondary)
                 KeyCap(key: "⌘Z", label: "zurück")
-                KeyCap(key: "⌘I", label: "Info")
+                KeyCap(.infoMenu, label: "Info")
                 KeyCap(key: "← →", label: "blättern")
                 KeyCap(key: "Esc", label: "schließen")
             }

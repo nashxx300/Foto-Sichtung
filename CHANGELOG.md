@@ -2,6 +2,31 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.5.0
+
+### Neu
+
+- **Tastenkürzel als schwebendes Fenster.** Mit **⌘K** oder im Menü **Hilfe** zeigst du eine Liste aller Tasten an. Sie schwebt
+  über den Fotos, du kannst dabei ganz normal weiterarbeiten.
+- **Eigene Tasten.** Klicke in der Liste auf eine umrandete Taste und drücke die neue. Gehört sie schon zu etwas anderem, kannst
+  du beide tauschen. Menüs, Hinweise und Hilfe zeigen danach überall deine Tasten. Fest bleiben zum Beispiel 1 bis 5 für die
+  Sterne und ⌘Z.
+
+### Verbessert
+
+- **Doppelte Fotos beim zweiten Mal viel schneller.** Die App merkt sich, welche Dateien sie schon geprüft hat, und liest beim
+  nächsten Öffnen nur neue und geänderte. Auch eine abgebrochene Suche geht fast dort weiter, wo sie war. Direkt vor dem
+  Aussortieren mehrerer Kopien vergleicht die App weiter den ganzen Inhalt.
+- Links unter dem Ordnernamen bleibt keine Lücke mehr, wenn gerade nichts geladen wird.
+
+## 1.4.4
+
+### Verbessert
+
+- **Der Balken bleibt bei der Suche nach doppelten Fotos nicht mehr stehen.** Die Suche hat zwei Teile: mögliche Kopien finden
+  und diese genau vergleichen. Der zweite Teil dauert oft länger, meldete bisher aber keinen Fortschritt. Jetzt siehst du
+  auch dort, wie viele Fotos schon geprüft sind und wie lange es noch etwa dauert.
+
 ## 1.4.3
 
 ### Neu

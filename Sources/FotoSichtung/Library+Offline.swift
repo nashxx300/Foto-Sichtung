@@ -199,7 +199,7 @@ extension Library {
         if isScanning || contentPending { return String(localized: "Der Ordner wird noch eingelesen.") }
         guard root != nil, !sets.isEmpty || !excludedSets.isEmpty else { return String(localized: "Öffne zuerst einen Ordner mit Fotos.") }
         if isOffline { return offlineHint }
-        if partlyUnreadable { return String(localized: "Ein Teil des Ordners ließ sich nicht lesen. Bitte zuerst mit ⌘R neu einlesen.") }
+        if partlyUnreadable { return String(localized: "Ein Teil des Ordners ließ sich nicht lesen. Bitte zuerst mit \(Shortcuts.label(.rescan)) neu einlesen.") }
         if !rootIsExternal {
             return String(localized: "Dieser Ordner liegt schon auf deinem Mac. Speichern lohnt sich nur für externe Platten und Netzlaufwerke.")
         }

@@ -101,11 +101,15 @@ struct OverviewView: View {
     private var renamedProgress: String? {
         // Auf dem Mac gibt es nur eine Suche für alle Kopien
         if let c = lib.rootIsLocal ? lib.copyProgress : lib.copySearch {
+            if c.isComparing, c.total > 0 { return comparing(c) }
             return c.total == 0 ? String(localized: "Suche doppelte Fotos …") : String(localized: "Suche doppelte Fotos … \(c.done) von \(c.total)")
         }
-        guard case let .running(done, total) = lib.renamedSearch else { return nil }
-        return total == 0 ? String(localized: "Suche auch anders benannte …") : String(localized: "Suche auch anders benannte … \(done) von \(total)")
+        guard case let .running(c) = lib.renamedSearch else { return nil }
+        if c.isComparing, c.total > 0 { return comparing(c) }
+        return c.total == 0 ? String(localized: "Suche auch anders benannte …") : String(localized: "Suche auch anders benannte … \(c.done) von \(c.total)")
     }
+
+    private func comparing(_ c: CopyProgress) -> String { String(localized: "Vergleiche Kopien … \(c.done) von \(c.total)") }
 
     private var needsDrive: String { String(localized: "Diese Suche braucht das Laufwerk.") }
 
@@ -251,7 +255,7 @@ struct VideoStage: View {
                             .foregroundStyle(.white, .black.opacity(0.5))
                     }
                     .buttonStyle(.plain)
-                    .help("Abspielen (P)")
+                    .help("Abspielen (\(Shortcuts.label(.play)))")
                     .accessibilityLabel("Video abspielen")
                 }
             }

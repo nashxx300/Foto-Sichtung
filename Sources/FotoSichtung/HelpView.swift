@@ -89,10 +89,10 @@ struct HelpView: View {
         case .start:
             HelpText("Mit Foto-Sichtung gehst du schnell durch viele Fotos, vergibst Sterne und räumst danach die schlechten weg. Nichts wird sofort gelöscht – alles landet erst im Papierkorb.")
             HelpSteps([
-                ("folder", "Ordner wählen", "Links unter „Orte“ zum Beispiel „Bilder“ anklicken, oder oben beim Ordnernamen auf „Wechseln …“ (⌘O). Ein Klick auf einen Unterordner zeigt nur dessen Fotos, der kleine Pfeil davor klappt ihn auf. Ordner ohne Häkchen bleiben außen vor."),
-                ("house", "Platz schaffen", "Du siehst, was am meisten Platz belegt: große Videos, doppelte Fotos, Serienaufnahmen, gleiche Fotos in anderer Qualität und Bildschirmfotos. Klicke auf eine Kachel oder links auf ein Thema, das Größte steht zuerst. Zurück geht es links mit „Platz schaffen“ (⌘0)."),
-                ("arrow.left.and.right", "Durchblättern", "Ein Foto anklicken und mit den Pfeiltasten weitergehen. Doppelklick oder Leertaste zeigt das Foto groß."),
-                ("trash.slash", "Aussortieren", "Kann ein Foto weg, klicke unten rechts auf „Aussortieren“ (oder Taste X oder ⌫). Soll es bleiben, klicke auf „Behalten“. Vertan? ⌘Z macht es rückgängig. Wer mag, vergibt mit 2 bis 5 Sterne."),
+                ("folder", "Ordner wählen", "Links unter „Orte“ zum Beispiel „Bilder“ anklicken, oder oben beim Ordnernamen auf „Wechseln …“ (\(Shortcuts.label(.openFolder))). Ein Klick auf einen Unterordner zeigt nur dessen Fotos, der kleine Pfeil davor klappt ihn auf. Ordner ohne Häkchen bleiben außen vor."),
+                ("house", "Platz schaffen", "Du siehst, was am meisten Platz belegt: große Videos, doppelte Fotos, Serienaufnahmen, gleiche Fotos in anderer Qualität und Bildschirmfotos. Klicke auf eine Kachel oder links auf ein Thema, das Größte steht zuerst. Zurück geht es links mit „Platz schaffen“ (\(Shortcuts.label(.overview)))."),
+                ("arrow.left.and.right", "Durchblättern", "Ein Foto anklicken und mit den Pfeiltasten weitergehen. Doppelklick oder \(Shortcuts.label(.loupe)) zeigt das Foto groß."),
+                ("trash.slash", "Aussortieren", "Kann ein Foto weg, klicke unten rechts auf „Aussortieren“ (oder Taste \(Shortcuts.label(.reject)) oder ⌫). Soll es bleiben, klicke auf „Behalten“. Vertan? ⌘Z macht es rückgängig. Wer mag, vergibt mit 2 bis 5 Sterne."),
                 ("trash", "Löschen", "Unten rechts auf „Aussortierte löschen …“ klicken. Du siehst vorher alle Bilder, die weg kommen."),
                 ("externaldrive", "Papierkorb leeren", "Erst wenn du den Papierkorb im Dock leerst, wird auf dem Mac wirklich Platz frei."),
             ])
@@ -101,8 +101,8 @@ struct HelpView: View {
             HelpText("Die Knöpfe „Behalten“ und „Aussortieren“ stehen immer unten rechts und in der Großansicht. Sind mehrere Fotos ausgewählt, gelten sie für alle. Noch schneller geht es mit der Tastatur. Nach jeder Bewertung springt die App automatisch zum nächsten Foto (abschaltbar im Menü „Aufräumen“).")
             HelpKeys([
                 ("1 … 5", "Sterne vergeben"),
-                ("X  oder  ⌫", "Aussortieren (= 1 Stern, kommt später weg)"),
-                ("V", "Behalten (hebt „aussortiert“ wieder auf)"),
+                ("\(Shortcuts.label(.reject))  oder  ⌫", "Aussortieren (= 1 Stern, kommt später weg)"),
+                ("\(Shortcuts.label(.keep))", "Behalten (hebt „aussortiert“ wieder auf)"),
                 ("0", "Bewertung entfernen"),
                 ("⌘Z", "Letzten Schritt rückgängig machen"),
                 ("⇧⌘Z", "Rückgängig Gemachtes wiederholen"),
@@ -127,15 +127,15 @@ struct HelpView: View {
             HelpText("Oben rechts stellst du die Sortierung (Name, Größe, Datum) und mit dem Regler die Größe der Vorschaubilder ein.")
         case .view:
             HelpKeys([
-                ("Leertaste", "Großansicht öffnen/schließen (auch Doppelklick)"),
+                ("\(Shortcuts.label(.loupe))", "Großansicht öffnen/schließen (auch Doppelklick)"),
                 ("← →", "In der Großansicht blättern (auch mit den Pfeilen am Rand)"),
                 ("+  −", "Vergrößern und verkleinern"),
-                ("P", "Video oder Live-Clip abspielen und anhalten"),
+                ("\(Shortcuts.label(.play))", "Video oder Live-Clip abspielen und anhalten"),
                 ("Esc", "Großansicht schließen"),
-                ("I  oder  ⌘I", "Info-Spalte rechts ein- und ausblenden: Kamera, Datum, Ort, Dateigröße"),
+                ("\(Shortcuts.label(.info))  oder  \(Shortcuts.label(.infoMenu))", "Info-Spalte rechts ein- und ausblenden: Kamera, Datum, Ort, Dateigröße"),
             ])
             HelpText("**Vergrößern:** mit zwei Fingern auf dem Trackpad, mit dem Mausrad oder den Lupen unter dem Foto. Zum Verschieben das Bild ziehen. Ein Doppelklick zeigt wieder das ganze Foto, noch einer schließt die Großansicht.")
-            HelpText("Unten steht, wie das Foto heißt und in welchem Ordner es liegt. Den vollständigen Pfad zeigt „Darstellung → Pfadleiste einblenden“ (⌥⌘P), den Dateityp auf den Bildern „Darstellung → Dateityp auf Vorschaubildern“. Mit Rechtsklick auf ein Foto gibt es weitere Befehle, z.B. „Öffnen“ oder Bewerten. Das wirkt auf genau dieses Foto – oder auf die ganze Auswahl, wenn es dazugehört.")
+            HelpText("Unten steht, wie das Foto heißt und in welchem Ordner es liegt. Den vollständigen Pfad zeigt „Darstellung → Pfadleiste einblenden“ (\(Shortcuts.label(.pathBar))), den Dateityp auf den Bildern „Darstellung → Dateityp auf Vorschaubildern“. Mit Rechtsklick auf ein Foto gibt es weitere Befehle, z.B. „Öffnen“ oder Bewerten. Das wirkt auf genau dieses Foto – oder auf die ganze Auswahl, wenn es dazugehört.")
             HelpText("**Weitergeben:** Zieh ein Foto mit der Maus in ein anderes Programm oder in einen Ordner im Finder, auch mehrere ausgewählte auf einmal. Dabei entsteht immer eine Kopie, das Foto bleibt an seinem Platz. Der Teilen-Knopf unten rechts schickt es per AirDrop, Nachrichten oder Mail. Gibt es neben dem RAW ein JPG, wird das JPG geteilt.")
             HelpText("Die Info-Spalte (Knopf „i“ ganz rechts oben) zeigt immer das gewählte Foto und wechselt beim Blättern mit.")
             HelpNote("In der Info-Spalte gibt es bei Fotos mit Ortsangabe einen Link zu Apple Karten.", icon: "map", tint: .blue)
@@ -168,64 +168,47 @@ struct HelpView: View {
             ])
             HelpNote("Original und Kopie sind danach getrennt: Sterne und Bearbeitungen werden nicht abgeglichen. Als doppelte Fotos schlägt die App diese Kopien nicht vor, solange sie im Ordner „_Gruen_Auswahl“ liegen.", icon: "info.circle", tint: .blue)
         case .compare:
-            HelpText("Wenn es dasselbe Foto mehrfach gibt, zeigt die App die Kopien nebeneinander. Umschalten oben mit „Raster“ / „Nebeneinander“ (⌘1 / ⌘2).")
+            HelpText("Wenn es dasselbe Foto mehrfach gibt, zeigt die App die Kopien nebeneinander. Umschalten oben mit „Raster“ / „Nebeneinander“ (\(Shortcuts.label(.grid)) / \(Shortcuts.label(.pairs))).")
             HelpBullets([
-                "Die **aktive Karte** hat einen kräftigen Rahmen. Nur auf sie wirken 1–5, X, A und V. Wechseln: Klick oder Pfeiltasten (↑ ↓ = Gruppe).",
+                "Die **aktive Karte** hat einen kräftigen Rahmen. Nur auf sie wirken 1–5, \(Shortcuts.label(.reject)), \(Shortcuts.label(.acceptProposal)) und \(Shortcuts.label(.keep)). Wechseln: Klick oder Pfeiltasten (↑ ↓ = Gruppe).",
                 "**Mehrere auf einmal:** Mit ⌘-Klick nimmst du einzelne Karten dazu, mit ⇧-Klick alle bis dorthin, mit ⌘A alle Kopien. Beim Aussortieren bleibt von jedem Foto mindestens eines, das du nicht gewählt hast.",
                 "**Alle Kopien aussortieren …** erledigt alles in einem Schritt. Du kannst auch einen Ordner wählen, zum Beispiel eine alte Sicherung: Dann geht nur weg, was es außerhalb davon genau gleich gibt.",
                 "Das **Original** ist blau markiert und bleibt erhalten.",
                 "**Als Original** macht eine andere Kopie zum Original. Das geht nur, wenn die Kopie alles enthält, zum Beispiel auch das RAW.",
-                "**Welches ist das Original?** Unter den Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der ursprüngliche Dateiname. Mit T wird das gewählte Foto zum Original, danach kannst du die Kopie gleich mit A aussortieren.",
-                "**Beide aussortieren (⇧X)** nimmst du, wenn du das Foto gar nicht mehr brauchst. Vor dem Löschen warnt die App noch einmal, dass kein Exemplar bleibt.",
-                "**Vergleichen (C)** zeigt links das Original und rechts die Kopie des gewählten Fotos, danach die nächsten doppelten Fotos der Ansicht. Oben steht, warum sie verglichen werden und wann sie gefunden wurden. Mit dem Mausrad wird überall gleichzeitig gezoomt, so siehst du kleinste Unterschiede.",
+                "**Welches ist das Original?** Unter den Fotos steht, was für eines spricht, zum Beispiel mehr Sterne oder der ursprüngliche Dateiname. Mit \(Shortcuts.label(.makeOriginal)) wird das gewählte Foto zum Original, danach kannst du die Kopie gleich mit \(Shortcuts.label(.acceptProposal)) aussortieren.",
+                "**Beide aussortieren (\(Shortcuts.label(.rejectGroup)))** nimmst du, wenn du das Foto gar nicht mehr brauchst. Vor dem Löschen warnt die App noch einmal, dass kein Exemplar bleibt.",
+                "**Vergleichen (\(Shortcuts.label(.compare)))** zeigt links das Original und rechts die Kopie des gewählten Fotos, danach die nächsten doppelten Fotos der Ansicht. Oben steht, warum sie verglichen werden und wann sie gefunden wurden. Mit dem Mausrad wird überall gleichzeitig gezoomt, so siehst du kleinste Unterschiede.",
                 "Abweichende Werte (z.B. Größe oder Datum) sind orange hinterlegt.",
             ])
-            HelpText("**Serienaufnahmen** (Kachel auf „Platz schaffen“): Zeigt Fotos, die kurz hintereinander entstanden sind, als eine Kachel je Serie. Klicke eine an, blättere mit den Pfeiltasten und markiere mit V, was bleiben soll. „Rest aussortieren“ sortiert die übrigen aus und öffnet die nächste Serie. Soll alles bleiben, klicke auf „Zusammen behalten“, soll nichts bleiben, auf „Ganze Serie aussortieren“. Wie dicht die Fotos aufeinander folgen müssen, stellst du oben bei „Abstand höchstens“ ein. In großen Archiven wählst du daneben einen einzelnen Ordner oder blendest mit „Nur offene“ aus, was du schon durchgesehen hast.")
+            HelpText("**Serienaufnahmen** (Kachel auf „Platz schaffen“): Zeigt Fotos, die kurz hintereinander entstanden sind, als eine Kachel je Serie. Klicke eine an, blättere mit den Pfeiltasten und markiere mit \(Shortcuts.label(.keep)), was bleiben soll. „Rest aussortieren“ sortiert die übrigen aus und öffnet die nächste Serie. Soll alles bleiben, klicke auf „Zusammen behalten“, soll nichts bleiben, auf „Ganze Serie aussortieren“. Wie dicht die Fotos aufeinander folgen müssen, stellst du oben bei „Abstand höchstens“ ein. In großen Archiven wählst du daneben einen einzelnen Ordner oder blendest mit „Nur offene“ aus, was du schon durchgesehen hast.")
             HelpNote("Fotos für Fokus-Stapel, Belichtungsreihen und Zeitraffer sehen wie eine Serie aus, man braucht sie aber alle. Die App erkennt nur einen Teil davon und sperrt sie. Schau also hin, bevor du den Rest aussortierst.", icon: "square.3.layers.3d", tint: .orange)
             HelpText("**Gleiches Foto, andere Qualität** (Kachel auf „Platz schaffen“): Findet verkleinerte oder stärker komprimierte Fotos, zum Beispiel aus WhatsApp, und dasselbe Foto als HEIC und JPG. Die App schlägt vor, das beste zu behalten. Klicke auf ein Bild, um es groß neben dem besten zu sehen. Damit es schneller geht, hake mehrere Fotos an und klicke unten auf „Bei … angehakten Fotos nur das beste behalten“.")
             HelpNote("Hier vergleicht die App, wie die Bilder aussehen. Bei Serienbildern, die fast gleich sind, kann sie sich irren. Schau deshalb kurz hin, bevor du etwas aussortierst.", icon: "eye", tint: .orange)
-            HelpText("**Zwei Ordner vergleichen** (Seitenleiste unter „Orte“, Menü „Aufräumen“ oder ⌘3): Wähle links und rechts einen Ordner oder ziehe ihn aus dem Finder hinein. Du siehst, welche Fotos in beiden sind und welche nur in einem. Verglichen wird der Inhalt, der Dateiname ist egal. Auf einem Netzlaufwerk kann das lange dauern, die App zeigt deshalb die Restzeit an.")
+            HelpText("**Zwei Ordner vergleichen** (Seitenleiste unter „Orte“, Menü „Aufräumen“ oder \(Shortcuts.label(.compareFolders))): Wähle links und rechts einen Ordner oder ziehe ihn aus dem Finder hinein. Du siehst, welche Fotos in beiden sind und welche nur in einem. Verglichen wird der Inhalt, der Dateiname ist egal. Auf einem Netzlaufwerk kann das lange dauern, die App zeigt deshalb die Restzeit an.")
             HelpText("**Ganzen Ordner löschen:** Steht in der Seitenleiste neben einem Unterordner „nur Kopien“, gibt es alle Fotos darin auch woanders. Klicke mit der rechten Maustaste darauf und wähle „Ganzen Ordner löschen …“. Die App vergleicht zuerst den Inhalt und fragt dann nach. Liegt noch etwas anderes darin, bleibt der Ordner.")
             HelpNote("Aussortieren kannst du dort nur, was auf der anderen Seite genau gleich vorhanden ist und dort auch bleibt. Ist einer der Ordner deine Sicherung, lass beide, wie sie sind.", icon: "externaldrive.badge.checkmark", tint: .orange)
             HelpText("Tasten in der großen Vergleichsansicht:")
             HelpKeys([
-                ("A", "Alle Kopien aussortieren, weiter zur nächsten Gruppe"),
-                ("⇧X", "Original und Kopien aussortieren, weiter zur nächsten Gruppe"),
-                ("V", "Alle Kopien behalten, weiter zur nächsten Gruppe"),
+                ("\(Shortcuts.label(.acceptProposal))", "Alle Kopien aussortieren, weiter zur nächsten Gruppe"),
+                ("\(Shortcuts.label(.rejectGroup))", "Original und Kopien aussortieren, weiter zur nächsten Gruppe"),
+                ("\(Shortcuts.label(.keep))", "Alle Kopien behalten, weiter zur nächsten Gruppe"),
                 ("← →", "Nur blättern, nichts entscheiden"),
-                ("T", "Original und Kopie tauschen"),
-                ("I  oder  ⌘I", "Infos zum Foto unter dem Mauszeiger (sonst zum Original)"),
+                ("\(Shortcuts.label(.makeOriginal))", "Original und Kopie tauschen"),
+                ("\(Shortcuts.label(.info))  oder  \(Shortcuts.label(.infoMenu))", "Infos zum Foto unter dem Mauszeiger (sonst zum Original)"),
             ])
         case .proposals:
             HelpText("Auf diesem Mac kann eine KI (Qwen) über die Fotos schauen. Sie macht nur **Vorschläge** – zum Beispiel „das ist eine Kopie“ oder „das ist ein Screenshot“. Ohne dich passiert nichts.")
             HelpKeys([
-                ("A", "Vorschlag übernehmen (setzt die vorgeschlagenen Sterne)"),
-                ("V", "Foto behalten, Vorschlag verwerfen"),
-                ("C", "Original und Kopie vergleichen"),
+                ("\(Shortcuts.label(.acceptProposal))", "Vorschlag übernehmen (setzt die vorgeschlagenen Sterne)"),
+                ("\(Shortcuts.label(.keep))", "Foto behalten, Vorschlag verwerfen"),
+                ("\(Shortcuts.label(.compare))", "Original und Kopie vergleichen"),
             ])
             HelpNote("Wenn du die KI nicht benutzt, ist dieser Bereich einfach leer – das ist normal.", icon: "info.circle", tint: .blue)
         case .keys:
-            HelpKeys([
-                ("⌘O", "Ordner öffnen"),
-                ("⌘R", "Ordner neu einlesen"),
-                ("← → ↑ ↓", "Foto wechseln"),
-                ("Leertaste", "Großansicht"),
-                ("1 … 5 / X / 0", "Sterne / aussortieren / Bewertung entfernen"),
-                ("⌫", "Aussortieren"),
-                ("+ / −", "Großansicht vergrößern / verkleinern"),
-                ("⌘A / ⌘D", "Alle auswählen / Auswahl aufheben"),
-                ("I / ⌘I", "Info-Spalte ein/aus"),
-                ("⌘0", "Übersicht „Platz schaffen“"),
-                ("⌘1 / ⌘2", "Raster / Duplikate nebeneinander"),
-                ("P", "Video abspielen / anhalten"),
-                ("C", "Vergleichsansicht"),
-                ("⌘3", "Zwei Ordner vergleichen"),
-                ("A / V", "Vorschlag übernehmen / Foto behalten"),
-                ("⌘Z / ⇧⌘Z", "Rückgängig / Wiederholen"),
-                ("⌘⌫", "Auswahl löschen (mit Rückfrage)"),
-                ("Esc", "Schließen bzw. Auswahl aufheben"),
-                ("⌘?", "Diese Hilfe"),
-            ])
+            HelpText("Lass dir die Liste als kleines Fenster anzeigen, das über den Fotos schwebt. So hast du sie beim Arbeiten im Blick. Es geht auch mit \(Shortcuts.label(.shortcuts)) oder im Menü „Hilfe“.")
+            Button { ShortcutPanel.show() } label: { Label("Als schwebendes Fenster zeigen", systemImage: "macwindow.on.rectangle") }
+            HelpText("**Eigene Tasten:** Klicke auf eine umrandete Taste und drücke die neue. Gehört sie schon zu etwas anderem, kannst du beide tauschen. Die übrigen Tasten sind fest, zum Beispiel 1 bis 5 für die Sterne.")
+            ShortcutList().padding(Theme.s3).cardStyle()
         case .faq:
             HelpFAQ("Die App lässt sich nicht öffnen („nicht verifizierter Entwickler“).",
                     "Die Meldung schließen, dann „Systemeinstellungen → Datenschutz & Sicherheit“ öffnen, ganz nach unten gehen und bei Foto-Sichtung auf „Dennoch öffnen“ klicken. Auf älteren Macs (macOS 14) reicht im Finder Rechtsklick auf die App → „Öffnen“. Das ist nur beim ersten Mal nötig.")
