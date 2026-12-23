@@ -128,6 +128,11 @@ swift test                     # Tests, arbeiten nur mit Dummy-Dateien
 **Übersetzungen:** Der deutsche Text im Code ist zugleich der Schlüssel. Die englischen Texte stehen in
 `Sprachen/en.lproj/Localizable.strings`.
 
+## Unterstützen
+
+Foto-Sichtung ist kostenlos und bleibt es. Wer sich bedanken möchte, kann mir gerne einen
+[Kaffee spendieren](https://ko-fi.com/nashxx300) ☕. Genauso freue ich mich über Wünsche und Fehlermeldungen.
+
 ## Lizenz
 
 Foto-Sichtung steht unter der [MIT-Lizenz](LICENSE).

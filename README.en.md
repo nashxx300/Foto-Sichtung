@@ -126,6 +126,11 @@ swift test                     # tests, work only with dummy files
 **Translations:** the German text in the code is also the key. The English translations are in
 `Sprachen/en.lproj/Localizable.strings`.
 
+## Support
+
+Foto-Sichtung is free and will stay free. If you would like to say thanks, you are welcome to
+[buy me a coffee](https://ko-fi.com/nashxx300) ☕. Ideas and bug reports are just as welcome.
+
 ## License
 
 Foto-Sichtung is released under the [MIT License](LICENSE).
