@@ -28,7 +28,16 @@ final class FolderCompareModel {
         var ids: [String] = []
         var skipped: [String: Int] = [:]
         var bytes: Int64 = 0
+        /// Fotos, bei denen nur eigene Bearbeitungen im Weg stehen - dafür gibt es einen eigenen Knopf
+        var edited: [String] = []
+        var editedBytes: Int64 = 0
+        /// Was mit ihnen verloren ginge (Dateiendung -> Anzahl)
+        var lost: [String: Int] = [:]
+        /// Was auch dieser Knopf überspringt
+        var stillSkipped: [String: Int] = [:]
     }
+    /// Was darf mit aussortiert werden: ein einzeln angeklicktes Foto, alle ohne eigene Arbeit oder nur die mit Bearbeitungen
+    enum Scope { case single, all, despiteEdits }
     private(set) var bulk: [Side: Bulk] = [:]
     /// Fotos, die hier aussortiert sind und deren Gegenstück bleibt
     private(set) var rejected: (ids: [(Side, String)], bytes: Int64) = ([], 0)
@@ -147,6 +156,13 @@ final class FolderCompareModel {
                     }
                 } else if let why = bulkBlocker(result, s, side) {
                     b.skipped[why, default: 0] += 1
+                    if let still = bulkBlocker(result, s, side, despiteEdits: true) {
+                        b.stillSkipped[still, default: 0] += 1
+                    } else {
+                        b.edited.append(s.id)
+                        b.editedBytes += s.totalSize
+                        for f in result.lostEdits[s.id] ?? [] { b.lost[f.pathExtension.isEmpty ? f.lastPathComponent : "." + f.pathExtension.lowercased(), default: 0] += 1 }
+                    }
                 } else {
                     b.ids.append(s.id)
                     b.bytes += s.totalSize
@@ -156,8 +172,8 @@ final class FolderCompareModel {
         }
     }
 
-    private func bulkBlocker(_ r: FolderComparison, _ s: PhotoSet, _ side: Side) -> String? {
-        versionOriginals.contains(s.primary.path) ? String(localized: "Original-RAW einer Versionsgruppe") : r.bulkBlocker(s.id, side)
+    private func bulkBlocker(_ r: FolderComparison, _ s: PhotoSet, _ side: Side, despiteEdits: Bool = false) -> String? {
+        versionOriginals.contains(s.primary.path) ? String(localized: "Original-RAW einer Versionsgruppe") : r.bulkBlocker(s.id, side, despiteEdits: despiteEdits)
     }
 
     private func removalProblem(_ r: FolderComparison, _ side: Side) -> String? {
@@ -190,10 +206,15 @@ final class FolderCompareModel {
     }
 
     func rejectAll(_ side: Side, lib: Library) async {
-        await reject(bulk[side]?.ids ?? [], side, bulk: true, lib: lib)
+        await reject(bulk[side]?.ids ?? [], side, .all, lib: lib)
     }
 
-    func reject(_ ids: [String], _ side: Side, bulk: Bool = false, lib: Library) async {
+    /// Erst nach der Rückfrage, die zeigt, was verloren geht
+    func rejectEdited(_ side: Side, lib: Library) async {
+        await reject(bulk[side]?.edited ?? [], side, .despiteEdits, lib: lib)
+    }
+
+    func reject(_ ids: [String], _ side: Side, _ scope: Scope = .single, lib: Library) async {
         guard working == nil, let snapshot = result, !ids.isEmpty else { return }
         working = String(localized: "Prüfe noch einmal …")
         defer { working = nil }
@@ -202,10 +223,20 @@ final class FolderCompareModel {
         let checked = await Task.detached { () -> FolderComparison in
             var r = snapshot
             r.reloadRatings()
+            if scope == .despiteEdits { r.reloadWork(Set(ids), side) }
             return r
         }.value
         let ok = await Task.detached {
-            ids.filter { (bulk ? checked.bulkBlocker($0, side, onDisk: true) : checked.blocker($0, side, onDisk: true)) == nil }
+            ids.filter { id in
+                switch scope {
+                case .single: return checked.blocker(id, side, onDisk: true) == nil
+                case .all: return checked.bulkBlocker(id, side, onDisk: true) == nil
+                case .despiteEdits:
+                    // Nur, was die Rückfrage genannt hat: Inzwischen neu Bearbeitetes bleibt
+                    return checked.bulkBlocker(id, side, onDisk: true, despiteEdits: true) == nil
+                        && Set(checked.lostEdits[id] ?? []).isSubset(of: snapshot.lostEdits[id] ?? [])
+                }
+            }
         }.value
         var changed: [PhotoSet] = []
         await lib.groupedAsync(String(localized: "Aussortiert")) {
@@ -307,6 +338,7 @@ struct FolderCompareView: View {
     @Environment(Library.self) private var lib
     @Bindable var model: FolderCompareModel
     @State private var confirm: FolderComparison.Side?
+    @State private var confirmEdited: FolderComparison.Side?
 
     var body: some View {
         ZStack {
@@ -341,8 +373,32 @@ struct FolderCompareView: View {
         } message: { side in
             Text((side == .left ? String(localized: "Die gleichen Fotos rechts bleiben. Gelöscht wird noch nichts, rückgängig geht mit ⌘Z.")
                   : String(localized: "Die gleichen Fotos links bleiben. Gelöscht wird noch nichts, rückgängig geht mit ⌘Z.")) + "\n\n"
-                 + String(localized: "Ist einer der beiden Ordner deine Sicherung? Dann lass besser beide, wie sie sind.") + skippedText(side))
+                 + String(localized: "Ist einer der beiden Ordner deine Sicherung? Dann lass besser beide, wie sie sind.") + skippedText(model.bulk[side]?.skipped))
         }
+        .confirmationDialog(confirmEditedTitle, isPresented: Binding(get: { confirmEdited != nil }, set: { if !$0 { confirmEdited = nil } }),
+                            titleVisibility: .visible, presenting: confirmEdited) { side in
+            Button(side == .left ? "Links aussortieren" : "Rechts aussortieren", role: .destructive) {
+                Task { await model.rejectEdited(side, lib: lib) }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { side in Text(lossText(side)) }
+    }
+
+    private var confirmEditedTitle: String {
+        guard let side = confirmEdited, let r = model.result else { return "" }
+        let sets = (model.bulk[side]?.edited ?? []).compactMap { r.sets[$0] }
+        return side == .left ? String(localized: "\(MediaCount.text(sets)) links trotz Bearbeitungen aussortieren?")
+            : String(localized: "\(MediaCount.text(sets)) rechts trotz Bearbeitungen aussortieren?")
+    }
+
+    /// Was beim späteren Löschen verloren geht
+    func lossText(_ side: FolderComparison.Side) -> String {
+        let b = model.bulk[side] ?? .init()
+        let files = b.lost.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { "\($0.value)× \($0.key)" }.joined(separator: ", ")
+        return (side == .left ? String(localized: "Die Fotos selbst liegen rechts genau gleich und bleiben dort. Diese Dateien mit Bearbeitungen fehlen rechts aber oder sind dort älter: \(files).")
+                : String(localized: "Die Fotos selbst liegen links genau gleich und bleiben dort. Diese Dateien mit Bearbeitungen fehlen links aber oder sind dort älter: \(files)."))
+            + "\n\n" + String(localized: "Darin stehen zum Beispiel Entwicklung, Stichwörter, Orte oder Farbmarkierungen. Das ist weg, wenn du die Fotos danach löschst. Noch wird nichts gelöscht, rückgängig geht mit ⌘Z.")
+            + skippedText(b.stillSkipped)
     }
 
     private var confirmTitle: String {
@@ -351,9 +407,8 @@ struct FolderCompareView: View {
         return side == .left ? String(localized: "\(MediaCount.text(sets)) links aussortieren?") : String(localized: "\(MediaCount.text(sets)) rechts aussortieren?")
     }
 
-    private func skippedText(_ side: FolderComparison.Side) -> String {
-        let skipped = model.bulk[side]?.skipped ?? [:]
-        guard !skipped.isEmpty else { return "" }
+    private func skippedText(_ skipped: [String: Int]?) -> String {
+        guard let skipped, !skipped.isEmpty else { return "" }
         return "\n\n" + String(localized: "Übersprungen werden: \(skipped.sorted { $0.key < $1.key }.map { "\($0.value)× \($0.key)" }.joined(separator: ", ")).")
     }
 
@@ -485,9 +540,9 @@ struct FolderCompareView: View {
         if r.rows.isEmpty {
             ContentUnavailableView("Kein Foto ist in beiden Ordnern", systemImage: "rectangle.on.rectangle.slash")
         } else {
-            HStack(spacing: Theme.s3) {
-                bulkButton(.left)
-                bulkButton(.right)
+            HStack(alignment: .top, spacing: Theme.s3) {
+                bulkButtons(.left)
+                bulkButtons(.right)
             }
             ScrollView {
                 LazyVStack(spacing: Theme.s2) {
@@ -515,14 +570,31 @@ struct FolderCompareView: View {
         }
     }
 
-    private func bulkButton(_ side: FolderComparison.Side) -> some View {
+    private func bulkButtons(_ side: FolderComparison.Side) -> some View {
         let b = model.bulk[side] ?? .init()
-        return Button { confirm = side } label: {
+        return VStack(spacing: Theme.s1) {
+            // „Links nichts auszusortieren“ wäre falsch, solange es der Knopf darunter kann
+            if !b.ids.isEmpty || b.edited.isEmpty { bulkButton(side, b) }
+            if !b.edited.isEmpty {
+                let size = formatBytes(b.editedBytes)
+                Button { confirmEdited = side } label: {
+                    Label(side == .left ? "\(b.edited.count) links trotz Bearbeitungen aussortieren … (\(size))"
+                          : "\(b.edited.count) rechts trotz Bearbeitungen aussortieren … (\(size))", systemImage: "exclamationmark.triangle")
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(model.working != nil || lib.isBusy)
+                .help("Die Fotos sind auf der anderen Seite genau gleich vorhanden, die Bearbeitungen aber nicht. Zeigt zuerst, was verloren geht.")
+            }
+        }
+    }
+
+    private func bulkButton(_ side: FolderComparison.Side, _ b: FolderCompareModel.Bulk) -> some View {
+        Button { confirm = side } label: {
             Label(bulkTitle(side, count: b.ids.count, size: formatBytes(b.bytes)), systemImage: "trash")
                 .frame(maxWidth: .infinity)
         }
         .disabled(b.ids.isEmpty || model.working != nil || lib.isBusy)
-        .help(String(localized: "Sortiert nur Fotos aus, die auf der anderen Seite genau gleich vorhanden sind und dort bleiben.") + skippedText(side))
+        .help(String(localized: "Sortiert nur Fotos aus, die auf der anderen Seite genau gleich vorhanden sind und dort bleiben.") + skippedText(b.skipped))
     }
 
     @ViewBuilder private func onlyGrid(_ r: FolderComparison, _ side: FolderComparison.Side) -> some View {
@@ -675,7 +747,10 @@ private struct SideCell: View {
                         } else if let r = s.rating, r >= 2 {
                             Text(String(repeating: "★", count: r)).font(.caption).foregroundStyle(Color.yellow)
                         }
-                        if let extra = result.extraWork[id] { TagCapsule(text: extra, systemImage: "exclamationmark.circle", tint: .orange) }
+                        if let extra = result.extraWork[id] {
+                            TagCapsule(text: extra, systemImage: "exclamationmark.circle", tint: .orange)
+                                .help((result.lostEdits[id] ?? []).map(\.lastPathComponent).joined(separator: "\n"))
+                        }
                     }
                 }
                 Spacer(minLength: 0)

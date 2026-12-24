@@ -137,6 +137,8 @@ final class Library {
     /// nächsten Änderung (`cached`) - die Oberfläche fragt bei jedem Tastendruck danach.
     var contentVersion = 0
     var ratingVersion = 0
+    /// Steigt nur, wenn andere Fotos in `sets` stehen - `contentVersion` auch bei jedem Filtern
+    @ObservationIgnored var setsVersion = 0
     @ObservationIgnored var cache: [String: (version: Int, value: Any)] = [:]
 
     /// Positionen in `sets` in der gewählten Sortierung - das Sortieren tausender Namen dauert, beim Filtern bleibt sie gleich
@@ -155,6 +157,7 @@ final class Library {
     func reindexSets() {
         setIndex = SetIndex(sets)
         sorted = nil
+        setsVersion += 1
         reindex()
     }
 
@@ -402,6 +405,16 @@ final class Library {
     /// Nur Fotos aus den Papierkörben der Sessions (`SessionTrash`)
     var trashOnly = false { didSet { applyFilters() } }
     /// Papierkörbe im geöffneten Ordner, in denen noch Fotos liegen
+    /// Nur TIFF und DNG aus Bearbeitungsschritten, deren RAW noch da ist (`WorkFile`), nil = Filter aus
+    enum WorkFileFilter { case all, single, composite }
+    var workFileFilter: WorkFileFilter? { didSet { applyFilters() } }
+    /// Die Zuordnung hängt nur an den Namen. Ob das RAW bleibt, fragt `workFileSource` bei jedem Mal neu.
+    var workFiles: [String: WorkFile] {
+        // Liest `contentVersion` nur, damit die Oberfläche Änderungen bemerkt
+        _ = contentVersion
+        return cached("workFiles", setsVersion) { WorkFile.all(in: sets) }
+    }
+    func workFileSource(_ id: String) -> PhotoSet? { workFiles[id]?.source { self.loaded($0) } }
     var sessionTrashes: [SessionTrash] { cached("trashes", contentVersion) { SessionTrash.all(in: sets) } }
     /// Netzlaufwerk: Farben werden gerade nachgelesen
     var isCompletingColors = false
@@ -497,7 +510,7 @@ final class Library {
     var playing = false
 
     /// Aufräum-Themen: Kacheln der Startseite und Zeilen der Seitenleiste
-    enum Topic: Hashable { case largeVideos, videos, copies, proposals, screenshots, green, sessionTrash, rejected, everything }
+    enum Topic: Hashable { case largeVideos, videos, copies, proposals, screenshots, green, sessionTrash, workFiles, rejected, everything }
 
     var overview: SpaceOverview {
         // Alle Zähler steigen nur - ihre Summe ist nach jeder Änderung neu
@@ -516,6 +529,13 @@ final class Library {
         show {
             setFilters(for: .sessionTrash)
             selectedFolderURL = folder
+        } pairs: { false }
+    }
+
+    func showWorkFiles(_ filter: WorkFileFilter) {
+        show {
+            setFilters(for: .workFiles)
+            workFileFilter = filter
         } pairs: { false }
     }
 
@@ -547,6 +567,7 @@ final class Library {
         case .screenshots: mediaKindFilter = .screenshotsOnly
         case .green: greenOnly = true
         case .sessionTrash: trashOnly = true
+        case .workFiles: workFileFilter = .all
         case .rejected: ratingFilter = .stars(1)
         case .everything: break
         }
@@ -561,6 +582,7 @@ final class Library {
         if onlyProposals { found.append(.proposals) }
         if greenOnly { found.append(.green) }
         if trashOnly { found.append(.sessionTrash) }
+        if workFileFilter != nil { found.append(.workFiles) }
         switch ratingFilter {
         case .all: break
         case .stars(1): found.append(.rejected)
@@ -585,7 +607,9 @@ final class Library {
 
     /// Zahlen der Seitenleiste. `copies` und `proposals` zählen auch, was anderswo liegt, aber hier sein Gegenstück hat -
     /// so zeigt es auch die Ansicht.
-    struct TopicCounts { var all = 0, copies = 0, proposals = 0, videos = 0, screenshots = 0, green = 0, rejected = 0 }
+    struct TopicCounts { var all = 0, copies = 0, proposals = 0, videos = 0, screenshots = 0, green = 0, rejected = 0
+        var workSingle = StorageTotal(), workComposite = StorageTotal()
+    }
 
     /// Ordner, für den die Zahlen gelten; „Platz schaffen“ zählt immer alles
     var countedFolder: URL? { showOverview ? nil : selectedFolderURL }
@@ -604,6 +628,10 @@ final class Library {
     private func countTopics(_ name: String, _ inFolder: (URL) -> Bool) -> TopicCounts {
         // Das Teure hängt nicht an den Sternen: beim Bewerten nicht jedes Mal neu
         var c = cached("topicCopies\(name)", contentVersion) { countCopies(inFolder) }
+        for (id, w) in workFiles {
+            guard let s = loaded(id), inFolder(s.dir), workFileSource(id) != nil else { continue }
+            if w.isComposite { c.workComposite.add(s) } else { c.workSingle.add(s) }
+        }
         for s in sets where inFolder(s.dir) {
             c.all += 1
             if s.isVideo || s.hasCompanionVideo { c.videos += 1 }

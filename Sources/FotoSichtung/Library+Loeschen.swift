@@ -62,11 +62,42 @@ extension Library {
         Task { await prepareDelete(candidates, target: .systemTrash, onlyRejected: false, sparesKept: true) }
     }
 
+    /// Was „Alle löschen“ bei den Arbeitsdateien erfasst: einzelne Fotos, deren RAW bleibt, außer was man wohl behalten will
+    var workFilesToDelete: [PhotoSet] {
+        guard workFileFilter != nil else { return [] }
+        return cached("workFilesToDelete", contentVersion + ratingVersion) {
+            visible.filter { s in workFileSource(s.id).map { workFiles[s.id]?.keeps(s, source: $0) == false } ?? false }
+        }
+    }
+
+    /// Direkt vor dem Dialog wird jedes RAW von der Platte geprüft; was dabei durchfällt, bleibt liegen
+    func prepareDeleteWorkFiles() {
+        let pairs = workFilesToDelete.compactMap { s in workFileSource(s.id).map { (file: s, raw: $0) } }
+        guard sessionCopy == nil, !isBusy, deletePlan == nil, !pairs.isEmpty, !refusesOffline(), !refusesUnread() else { return }
+        let startRoot = root
+        isBusy = true
+        notice = String(localized: "Prüfe, ob alle RAWs noch da sind …")
+        Task {
+            await ratingsWritten()
+            let sources = await Task.detached(priority: .userInitiated) { WorkFile.verify(pairs) }.value
+            isBusy = false
+            notice = nil
+            catchUpRescan()
+            guard root == startRoot, workFileFilter != nil else { return }
+            let safe = pairs.map(\.file).filter { sources[$0.id] != nil }
+            if !safe.isEmpty { await prepareDelete(safe, target: .systemTrash, onlyRejected: false, sources: sources) }
+            let left = pairs.count - safe.count
+            if left == 1 { notice = String(localized: "1 Datei bleibt: Ihr RAW passt nicht sicher dazu, oder sie wird noch verwendet.") }
+            if left > 1 { notice = String(localized: "\(left) Dateien bleiben: Ihr RAW passt nicht sicher dazu, oder sie werden noch verwendet.") }
+        }
+    }
+
     /// Vor dem Löschdialog: offene Bewertungen fertig schreiben und die Sterne frisch von der Platte lesen - andere
     /// Fotoprogramme oder ein anderer Mac können sie seit dem Einlesen geändert haben.
     /// `onlyRejected`: gelöscht wird nur, was dann noch 1★ hat; sonst hat der Nutzer die Fotos selbst ausgewählt.
     /// `sparesKept`: Was inzwischen Sterne bekommen hat, bleibt liegen (`SessionTrash.keeps`).
-    func prepareDelete(_ candidates: [PhotoSet], target: DeleteTarget, onlyRejected: Bool, folder: URL? = nil, sparesKept: Bool = false) async {
+    func prepareDelete(_ candidates: [PhotoSet], target: DeleteTarget, onlyRejected: Bool, folder: URL? = nil, sparesKept: Bool = false,
+                       sources: [String: URL] = [:]) async {
         guard sessionCopy == nil, !isBusy, deletePlan == nil, !candidates.isEmpty, !refusesOffline(), !refusesUnread(candidates.map(\.id)) else { return }
         isBusy = true
         defer {
@@ -87,7 +118,9 @@ extension Library {
                 s.rating = now
                 update(s.id) { $0.rating = now }
             }
-            if (onlyRejected && now != 1) || (sparesKept && SessionTrash.keeps(s)) { spared.append(s) } else { wanted.append(s) }
+            // Bei Arbeitsdateien zählt der frische Stand auch für „mehr Sterne als das RAW“
+            let kept = sources[c.id] != nil && workFileSource(c.id).map { workFiles[c.id]?.keeps(s, source: $0) == false } != true
+            if (onlyRejected && now != 1) || (sparesKept && SessionTrash.keeps(s)) || kept { spared.append(s) } else { wanted.append(s) }
         }
         if !spared.isEmpty {
             notice = String(localized: "\(MediaCount.text(spared)) nicht mehr aussortiert: Die Bewertung wurde in einem anderen Programm geändert.")
@@ -111,6 +144,11 @@ extension Library {
         guard root == startRoot, sessionCopy == nil, !isOffline else { return }
         // Im Session-Trash bleibt alles auf der Platte
         if target == .sessionTrash { plan.lastCopies = [] }
+        if !sources.isEmpty {
+            plan.sources = sources
+            // Ganz weg ist damit nichts: Das RAW bleibt
+            plan.lastCopies = []
+        }
         deletePlan = plan
     }
 
@@ -178,6 +216,7 @@ extension Library {
                 // Dieser Papierkorb ist leer: die übrigen zeigen, sonst zurück zur Startseite
                 if sessionTrashes.isEmpty { page = .overview } else { showSessionTrash(nil) }
             }
+            if workFileFilter != nil, visible.isEmpty { page = .overview }
             catchUpRescan()
             saveOfflineList()
             quality?.sync(with: sets)

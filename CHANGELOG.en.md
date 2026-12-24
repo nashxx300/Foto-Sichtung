@@ -2,6 +2,33 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.6.3
+
+### New
+
+- **Comparing two folders, rejecting despite edits:** If a photo on one side has its own edits that are missing or older on the
+  other side, “Reject All” leaves it alone. There is now a separate button for those. It first shows which files with edits would
+  be lost. Photos with more stars and Live Photos stay even then.
+
+## 1.6.2
+
+### New
+
+- **Deleting working files:** Many editing apps create large TIFF or DNG files next to the RAW. The sidebar and “Free Up Space” now
+  show all files whose RAW is still there in the same session, and you can delete them in one go. The app checks every RAW first.
+  If the RAW is rejected or missing, the file stays.
+- **Panoramas, HDR images and stacks** are listed separately and stay when you delete in one go, as do green files and files with
+  more stars than their RAW.
+
+If a TIFF has the same name as the RAW and sits right next to it, both count as one photo and are not listed there.
+
+## 1.6.1
+
+### Improved
+
+- **From duplicate photos straight to Finder:** In Side by Side or in the large comparison, click the folder shown with the photo
+  and Finder shows exactly that file. In Side by Side you can also right-click the card.
+
 ## 1.6.0
 
 ### New

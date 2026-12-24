@@ -64,6 +64,10 @@ extension Library {
         if !refusesOffline() { action() }
     }
 
+    func showInFinder(_ path: String) {
+        withFiles { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+    }
+
     // MARK: - Beim Einlesen
 
     /// Gespeicherter Stand, der statt der fehlenden Dateien gezeigt wird

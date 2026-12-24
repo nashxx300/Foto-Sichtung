@@ -1464,6 +1464,37 @@ private final class StepLog: @unchecked Sendable {
     #expect(c.inBoth(.left).allSatisfy { c.blocker($0.id, .left) == nil })
 }
 
+@Test func folderComparisonDespiteEditsOnlySkipsEdits() async throws {
+    let xmp = String(repeating: "Stichwort ", count: 300)
+    let f = try makeFolders([
+        "L/edit.NEF": "e12", "L/edit.NEF.edit": "Bearbeitung", "L/edit.xmp": xmp, "R/edit.NEF": "e12",
+        "L/neuer.NEF": "n123", "L/neuer.NEF.edit": "neu", "R/neuer.NEF": "n123", "R/neuer.NEF.edit": "alt",
+        "L/stern.NEF": "s1234", "L/stern.NEF.edit": "x", "L/stern.xmp": Metadata.minimalXMP(rating: 4), "R/stern.NEF": "s1234",
+        "L/live.HEIC": "l12345", "L/live.MOV": "v123456", "L/live.HEIC.edit": "x", "R/live.HEIC": "l12345", "R/live.MOV": "v123456",
+        "L/weg.NEF": "w1234567", "L/weg.NEF.edit": "x", "R/weg.NEF": "w1234567", "R/weg.xmp": Metadata.minimalXMP(rating: 1),
+        "L/Variants/v.landscape/project.json": #"{"relativePaths":["../lp.NEF"]}"#, "L/lp.NEF": "p12345678", "L/lp.NEF.edit": "x", "R/lp.NEF": "p12345678",
+    ])
+    defer { try? FileManager.default.removeItem(at: f.base) }
+    try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -9000)], ofItemAtPath: f.right.appendingPathComponent("neuer.NEF.edit").path)
+    var c = try await compare(f)
+    func id(_ stem: String) -> String { c.all(.left).first { $0.stem == stem }!.id }
+    func free(_ despite: Bool) -> Set<String> { Set(c.inBoth(.left).filter { c.bulkBlocker($0.id, .left, onDisk: true, despiteEdits: despite) == nil }.map(\.stem)) }
+    #expect(free(false).isEmpty && free(true) == ["edit", "neuer"])
+    #expect(Set((c.lostEdits[id("edit")] ?? []).map(\.lastPathComponent)) == ["edit.NEF.edit", "edit.xmp"])
+    #expect(c.lostEdits[id("neuer")]?.map(\.lastPathComponent) == ["neuer.NEF.edit"])
+    // Mehr Sterne wiegen schwerer als Bearbeitungen: dafür gilt der Knopf nicht
+    #expect(c.lostEdits[id("stern")] == nil && c.lostEdits[id("lp")] == nil)
+    // Der ganze Ordner bleibt weiter gesperrt
+    #expect(c.removalBlockers(.left)["hat Bearbeitungen, die drüben fehlen"] != nil)
+    // Nach dem Vergleich kommt etwas dazu: Stichwörter hier, bessere Sterne beim anderen Foto
+    try Data(xmp.utf8).write(to: f.left.appendingPathComponent("neuer.xmp"))
+    try Data(Metadata.minimalXMP(rating: 5).utf8).write(to: f.left.appendingPathComponent("edit.xmp"))
+    c.reloadRatings()
+    c.reloadWork([id("edit"), id("neuer")], .left)
+    #expect(c.lostEdits[id("neuer")]?.map(\.lastPathComponent).sorted() == ["neuer.NEF.edit", "neuer.xmp"])
+    #expect(free(true) == ["neuer"] && c.extraWork[id("edit")] == "hat mehr Sterne als das andere")
+}
+
 @Test func folderComparisonRefusesBadPairsAndBackups() async throws {
     let f = try makeFolders(["L/a.jpg": "eins", "R/a.jpg": "eins", "L/unter/b.jpg": "b"])
     defer { try? FileManager.default.removeItem(at: f.base) }

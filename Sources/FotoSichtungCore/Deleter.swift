@@ -29,6 +29,8 @@ public struct DeletePlan: Identifiable, Sendable {
     public var cloudOnlyCount = 0
     /// Fotos, von denen nach dem Löschen kein Exemplar übrig bliebe (`LastCopy`): je Gruppe die Dateinamen
     public var lastCopies: [[String]] = []
+    /// Set-id -> RAW, das dafür bleiben muss (`WorkFile`)
+    public var sources: [String: URL] = [:]
     /// Ordner, der als Ganzes in den Papierkorb soll (`FolderRemoval`); `sets` sind dann alle Fotos darin
     public var folder: URL?
     /// Was sonst noch in `folder` liegt - dann werden nur die Fotos verschoben, und der Ordner bleibt
@@ -103,6 +105,10 @@ public enum Deleter {
             let missing = s.allFiles.filter { !fm.fileExists(atPath: $0.path) }
             guard missing.isEmpty else {
                 result.errors.append(String(localized: "\(s.displayName): nicht verschoben, Datei fehlt: \(missing.map(\.lastPathComponent).joined(separator: ", ")) - bitte neu einlesen"))
+                continue
+            }
+            if let raw = plan.sources[s.id], !fm.fileExists(atPath: raw.path) {
+                result.errors.append(String(localized: "\(s.displayName): nicht verschoben, das RAW \(raw.lastPathComponent) ist nicht mehr da"))
                 continue
             }
             do {

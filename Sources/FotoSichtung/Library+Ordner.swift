@@ -49,6 +49,7 @@ extension Library {
         onlyDuplicates = false
         greenOnly = false
         trashOnly = false
+        workFileFilter = nil
         nameFilter = ""
         ratingFilter = .all
         minMB = nil

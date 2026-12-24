@@ -290,6 +290,18 @@ struct PhotoGrid: View {
                     .layoutPriority(2)
                     .help("Zeigt zuerst, was gelöscht wird. Fotos mit 2 oder mehr Sternen und grün markierte bleiben liegen.")
                 }
+            } else if lib.workFileFilter != nil, !lib.workFilesToDelete.isEmpty {
+                let work = lib.workFilesToDelete
+                Button { lib.prepareDeleteWorkFiles() } label: {
+                    let size = formatBytes(StorageStats.total(work).bytes)
+                    Label(work.count == 1 ? "1 Arbeitsdatei löschen … (\(size))" : "\(work.count) Arbeitsdateien löschen … (\(size))", systemImage: "trash").monospacedDigit()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.reject)
+                .disabled(lib.isBusy || lib.isOffline)
+                .fixedSize()
+                .layoutPriority(2)
+                .help("Prüft zuerst jedes RAW und zeigt dann, was gelöscht wird. Liegen bleiben Panoramen, HDR und Stapel, grün markierte und solche mit mehr Sternen als das RAW.")
             } else if one.count > 0 {
                 Button {
                     lib.prepareDelete(.systemTrash, selectionOnly: false)
@@ -697,6 +709,29 @@ struct DuplicatePairRow: View {
     }
 }
 
+/// Ordnerzeile unter einem Foto: ein Klick zeigt genau diese Datei im Finder
+struct FinderLink<Label: View>: View {
+    @Environment(Library.self) private var lib
+    let path: String
+    @ViewBuilder let label: Label
+    @State private var hovering = false
+
+    var body: some View {
+        Button { lib.showInFinder(path) } label: {
+            HStack(spacing: 4) {
+                label
+                Image(systemName: "arrow.up.forward").font(.system(size: 9, weight: .semibold)).opacity(hovering ? 1 : 0)
+            }
+            .foregroundStyle(hovering ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Im Finder zeigen: \(path)")
+        .accessibilityLabel("Im Finder zeigen")
+    }
+}
+
 struct DuplicateCard: View {
     @Environment(Library.self) private var lib
     let path: String
@@ -781,15 +816,10 @@ struct DuplicateCard: View {
                 .help("Datei-Informationen & EXIF (\(Shortcuts.label(.infoMenu)))")
             }
             HStack(spacing: 4) {
-                Image(systemName: "folder")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
-                Text(folderLabel)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(path)
+                FinderLink(path: path) {
+                    Image(systemName: "folder").font(.system(size: 11))
+                    Text(folderLabel).font(.subheadline).lineLimit(1).truncationMode(.middle)
+                }
                 Spacer(minLength: 4)
                 // Nur, was es bei genau dieser Karte gibt - Aussortieren, Behalten und Vergleichen in der Aktionsleiste
                 if !isOriginal {
@@ -836,6 +866,15 @@ struct DuplicateCard: View {
                 lib.notice = String(localized: "Dieses Foto liegt außerhalb der aktuellen Ansicht. Mit Doppelklick siehst du es im großen Vergleich und kannst es dort bearbeiten.")
             }
             takeFocus()
+        }
+        .contextMenu {
+            Button("Informationen (\(Shortcuts.label(.infoMenu)))") {
+                lib.inspect(set ?? Scanner.set(containing: URL(fileURLWithPath: path)))
+            }
+            if let s = set { Button("Pfad in die Zwischenablage kopieren") { lib.copyPath(for: s) } }
+            Divider()
+            Button("Im Finder zeigen") { lib.showInFinder(path) }
+            Button("Öffnen") { lib.withFiles { NSWorkspace.shared.open(URL(fileURLWithPath: path)) } }
         }
         .accessibilityAddTraits(isActive || isSelected ? .isSelected : [])
         .task {
@@ -978,6 +1017,10 @@ struct DeleteSheet: View {
                                 + plan.folderLeftovers.prefix(4).map(\.lastPathComponent).joined(separator: ", ")
                                 + (plan.folderLeftovers.count > 4 ? " " + String(localized: "und \(plan.folderLeftovers.count - 4) weitere.") : "."))
                 }
+            }
+            if !plan.sources.isEmpty {
+                HintRow(systemImage: "checkmark.seal.fill", tint: .green,
+                        text: String(localized: "Zu jeder dieser Dateien ist das RAW noch da und bleibt. Was du in den Dateien selbst weiterbearbeitet hast, ist danach weg."))
             }
             if !plan.cloudSets.isEmpty {
                 HintRow(systemImage: "icloud", tint: Theme.reject,

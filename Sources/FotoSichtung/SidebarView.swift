@@ -332,6 +332,21 @@ private struct TopicRows: View {
                 .padding(.leading, 28)
             }
         }
+        if all.workSingle.count + all.workComposite.count > 0 || active == .workFiles {
+            let one = counts.workSingle, many = counts.workComposite, open = active == .workFiles
+            SidebarRow(title: String(localized: "Arbeitsdateien"), systemImage: "wand.and.rays", tint: .brown, count: one.count + many.count, bytes: one.bytes + many.bytes,
+                       selected: open && lib.workFileFilter == .all,
+                       help: String(localized: "TIFF und DNG, die beim Bearbeiten entstanden sind. Das RAW dazu ist noch da.")) { lib.showWorkFiles(.all) } accessory: {}
+            if open {
+                Group {
+                    SidebarRow(title: String(localized: "Einzelne Fotos"), systemImage: nil, count: one.count, bytes: one.bytes, selected: lib.workFileFilter == .single,
+                               help: String(localized: "Aus einem einzigen RAW entstanden")) { lib.showWorkFiles(.single) } accessory: {}
+                    SidebarRow(title: String(localized: "Panoramen, HDR, Stapel"), systemImage: nil, count: many.count, bytes: many.bytes, selected: lib.workFileFilter == .composite,
+                               help: String(localized: "Aus mehreren Fotos zusammengesetzt. „Alle löschen“ lässt sie liegen.")) { lib.showWorkFiles(.composite) } accessory: {}
+                }
+                .padding(.leading, 28)
+            }
+        }
         if all.rejected > 0 || active == .rejected {
             SidebarRow(String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, count: counts.rejected,
                        selected: active == .rejected,

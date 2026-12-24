@@ -78,6 +78,10 @@ public struct FolderComparison: Sendable {
     let mirrors: [Mirror]
     /// Set-id -> warum dieses Exemplar mehr wert ist als sein Gegenstück (Sterne, Bearbeitungen)
     public private(set) var extraWork: [String: String] = [:]
+    /// Set-id -> Begleitdateien, die mit diesem Exemplar verloren gingen, weil sie drüben fehlen oder älter sind. Nur, wenn sonst
+    /// nichts für das Exemplar spricht (mehr Sterne, Landscape Post).
+    public private(set) var lostEdits: [String: [URL]] = [:]
+    private var inVariants: Set<String> = []
     /// Sets in Trash-Ordnern unterhalb der gewählten Ordner, die nicht mitverglichen werden
     public let ignoredInTrash: Int
 
@@ -145,15 +149,16 @@ public struct FolderComparison: Sendable {
     }
 
     /// Für „alle auf einmal“: zusätzlich nie Live-Fotos (Regel 1b) und nie Exemplare mit mehr Sternen oder
-    /// Bearbeitungen als ihr Gegenstück
-    public func bulkBlocker(_ id: String, _ side: Side, onDisk: Bool = false) -> String? {
+    /// Bearbeitungen als ihr Gegenstück. `despiteEdits`: Der Nutzer hat gesehen, welche Bearbeitungen verloren gehen, und will das -
+    /// alles andere bleibt gesperrt.
+    public func bulkBlocker(_ id: String, _ side: Side, onDisk: Bool = false, despiteEdits: Bool = false) -> String? {
         if let why = blocker(id, side, onDisk: onDisk) { return why }
         guard let s = sets[id] else { return nil }
         // Diese Kopien sind gewollt - weg damit nur einzeln
         if inGreenSelection(s, side) { return String(localized: "gewollte Kopie (grüne Auswahl)") }
         if s.images.contains(where: { FileKinds.isVideo($0.pathExtension) }),
            s.images.contains(where: { FileKinds.isImage($0.pathExtension) }) { return String(localized: "Live-Foto") }
-        return extraWork[id]
+        return despiteEdits && lostEdits[id] != nil ? nil : extraWork[id]
     }
 
     /// Warum der ganze Ordner einer Seite nicht gelöscht werden darf (Grund -> Anzahl Fotos), leer = alles darin bleibt
@@ -263,15 +268,32 @@ public struct FolderComparison: Sendable {
         for s in leftSets + rightSets { sets[s.id] = s }
         classify()
 
-        let inVariants = Deleter.imagesInVariants(of: leftSets + rightSets)
-        var extra: [String: String] = [:]
-        for row in rows {
-            guard let a = sets[row.left], let b = sets[row.right] else { continue }
-            extra[a.id] = extra[a.id] ?? Self.extraWork(a, comparedTo: b, inVariants: inVariants)
-            extra[b.id] = extra[b.id] ?? Self.extraWork(b, comparedTo: a, inVariants: inVariants)
-        }
-        extraWork = extra
+        inVariants = Deleter.imagesInVariants(of: leftSets + rightSets)
+        for side in Side.allCases { assess(side) }
     }
+
+    /// Was spricht für die Exemplare dieser Seite? `only` = nur diese
+    private mutating func assess(_ side: Side, only: Set<String>? = nil) {
+        for id in only ?? [] { (extraWork[id], lostEdits[id]) = (nil, nil) }
+        for row in rows where only?.contains(row.set(side)) != false {
+            guard let s = sets[row.set(side)], let other = sets[row.set(side.other)] else { continue }
+            // Mit mehreren gleichen Exemplaren drüben zählt der strengste Grund
+            if extraWork[s.id] != nil, lostEdits[s.id] == nil { continue }
+            if let why = Self.special(s, comparedTo: other, inVariants: inVariants) {
+                extraWork[s.id] = why
+                lostEdits[s.id] = nil
+                continue
+            }
+            let lost = Self.lost(s, comparedTo: other)
+            guard let why = Self.reason(lost) else { continue }
+            extraWork[s.id] = extraWork[s.id] ?? why
+            let known = lostEdits[s.id] ?? []
+            lostEdits[s.id] = known + (lost.missing + lost.newer).filter { !known.contains($0) }
+        }
+    }
+
+    /// Sieht direkt vor dem Aussortieren noch einmal auf der Platte nach, ob inzwischen etwas dazugekommen ist
+    public mutating func reloadWork(_ ids: Set<String>, _ side: Side) { assess(side, only: ids) }
 
     /// Bestimmt je Datei einen Inhaltsschlüssel - ganz gelesen werden nur Dateien, für die es nach Größe und
     /// Schnell-Hash drüben ein Gegenstück geben kann
@@ -437,16 +459,32 @@ public struct FolderComparison: Sendable {
 
     public static func extraWork(_ s: PhotoSet, comparedTo other: PhotoSet, inVariants: Set<String>,
                                  missingEdits: String = String(localized: "hat Bearbeitungen, die drüben fehlen")) -> String? {
+        special(s, comparedTo: other, inVariants: inVariants) ?? reason(lost(s, comparedTo: other), missingEdits: missingEdits)
+    }
+
+    /// Mehr als nur Bearbeitungen
+    private static func special(_ s: PhotoSet, comparedTo other: PhotoSet, inVariants: Set<String>) -> String? {
         if let r = s.rating, r >= 2, r > (other.rating ?? 0) { return String(localized: "hat mehr Sterne als das andere") }
         if s.images.contains(where: { inVariants.contains($0.plainPath) }) { return String(localized: "wird in Landscape Post verwendet") }
+        return nil
+    }
+
+    private static func reason(_ lost: (missing: [URL], newer: [URL]),
+                               missingEdits: String = String(localized: "hat Bearbeitungen, die drüben fehlen")) -> String? {
+        !lost.missing.isEmpty ? missingEdits : lost.newer.isEmpty ? nil : String(localized: "hat neuere Bearbeitungen als das andere")
+    }
+
+    /// Begleitdateien mit Arbeit darin, die es bei `other` nicht gibt oder nur älter
+    private static func lost(_ s: PhotoSet, comparedTo other: PhotoSet) -> (missing: [URL], newer: [URL]) {
+        var missing: [URL] = [], newer: [URL] = []
         let theirs = Dictionary(edits(other).map { (suffix($0, other), $0) }, uniquingKeysWith: { a, _ in a })
         for f in edits(s) {
-            guard let g = theirs[suffix(f, s)] else { return missingEdits }
+            guard let g = theirs[suffix(f, s)] else { missing.append(f); continue }
             if FileManager.default.contentsEqual(atPath: f.path, andPath: g.path) { continue }
             func date(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantFuture }
-            if date(f) > date(g) || date(f) == .distantFuture { return String(localized: "hat neuere Bearbeitungen als das andere") }
+            if date(f) > date(g) || date(f) == .distantFuture { newer.append(f) }
         }
-        return nil
+        return (missing, newer)
     }
 
     /// Begleitdateien mit möglicher Arbeit darin - ohne Vorschauen aus Begleitordnern und ohne die winzigen Sidecars,

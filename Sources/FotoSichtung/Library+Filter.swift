@@ -34,6 +34,7 @@ extension Library {
         onlyDuplicates = false
         greenOnly = false
         trashOnly = false
+        workFileFilter = nil
         if !keepFolder { selectedFolderURL = nil }
         nameFilter = ""
         ratingFilter = .all
@@ -123,7 +124,7 @@ extension Library {
 
     func applyFilters() {
         guard filterBatch.runsNow() else { return }
-        let state = FilterState(flags: [onlyProposals, onlyDuplicates, greenOnly, trashOnly], folder: selectedFolderURL, name: nameFilter, rating: ratingFilter,
+        let state = FilterState(flags: [onlyProposals, onlyDuplicates, greenOnly, trashOnly, workFileFilter == .all, workFileFilter == .single, workFileFilter == .composite], folder: selectedFolderURL, name: nameFilter, rating: ratingFilter,
                                 sizes: [minMB, maxMB], kind: mediaKindFilter, types: enabledTypes)
         // In der Seitenleiste gefiltert: dann will man die Fotos sehen, nicht die Übersicht
         if let lastFilter, lastFilter != state, !settingUp { showOverview = false }
@@ -169,12 +170,17 @@ extension Library {
         let inFolder = folderCheck()
         var inTrash: [URL: Bool] = [:]
 
+        let work = workFileFilter == nil ? [:] : workFiles
+
         for s in sortedSets() where filter.matches(s, ignoringType: true) {
             guard inFolder(s.dir) else { continue }
             if trashOnly {
                 let hit = inTrash[s.dir] ?? (SessionTrash.folder(of: s.dir) != nil)
                 inTrash[s.dir] = hit
                 guard hit else { continue }
+            }
+            if let workFileFilter {
+                guard let w = work[s.id], workFileFilter == .all || w.isComposite == (workFileFilter == .composite), workFileSource(s.id) != nil else { continue }
             }
             base.insert(s.id)
             if enabledTypes.contains(s.typeLabel) { v.append(s) }

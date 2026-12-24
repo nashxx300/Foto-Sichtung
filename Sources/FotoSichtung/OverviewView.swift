@@ -56,6 +56,7 @@ struct OverviewView: View {
                 qualityTile
             }
             screenshotTile(o)
+            workFileTile
             SpaceTile(title: String(localized: "Aussortiert"), systemImage: "trash.fill", tint: Theme.reject, total: o.rejected, unit: (String(localized: "1 Foto oder Video"), { String(localized: "\($0) Fotos und Videos") }),
                       detail: String(localized: "Schon aussortiert, aber noch nicht gelöscht."),
                       empty: String(localized: "Noch nichts aussortiert."), button: lib.isOffline ? String(localized: "Ansehen") : String(localized: "Ansehen und löschen"), progress: lib.contentPending ? lib.loadText : nil) { lib.show(.rejected) }
@@ -142,6 +143,18 @@ struct OverviewView: View {
                   enabledWhenEmpty: !lib.isScanning && !lib.isBusy && !lib.isOffline,
                   progress: progress.map { String(localized: "Vergleiche … \($0.done) von \($0.total)") }) {
             if progress != nil { m?.cancel() } else if hasGroups { lib.openQuality() } else { lib.searchQuality() }
+        }
+    }
+
+    @ViewBuilder private var workFileTile: some View {
+        let c = lib.allTopicCounts
+        let sum = StorageTotal(count: c.workSingle.count + c.workComposite.count, bytes: c.workSingle.bytes + c.workComposite.bytes)
+        // Wer keine RAWs bearbeitet, braucht die Kachel nicht
+        if sum.count > 0 {
+            SpaceTile(title: String(localized: "Arbeitsdateien"), systemImage: "wand.and.rays", tint: .brown, total: sum,
+                      unit: (String(localized: "1 TIFF oder DNG"), { String(localized: "\($0) TIFF und DNG") }),
+                      detail: String(localized: "Beim Bearbeiten entstanden und oft sehr groß. Das RAW dazu ist noch da."), empty: "",
+                      button: String(localized: "Ansehen")) { lib.showWorkFiles(.all) }
         }
     }
 

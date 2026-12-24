@@ -91,6 +91,7 @@ Everything else is explained in the app under **Help → Foto-Sichtung Help**. W
 - **Recognize the same photo in a different quality**, for example a picture that was sent through a messenger.
 - **Deselect subfolders:** folders without a checkmark are skipped everywhere.
 - **Empty Session Trashes:** review and delete photos in the “Trash” folders of photo apps.
+- **Delete working files:** large TIFF and DNG files from editing, as long as their RAW is still there.
 - **Compare two folders** and delete redundant copies of entire folders.
 - **Share photos:** drag them into other apps or share them.
 - **Work offline:** make folders on an external drive or a NAS available offline. Without the drive you can then view

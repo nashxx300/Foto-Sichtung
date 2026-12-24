@@ -2,6 +2,33 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.6.3
+
+### Neu
+
+- **Zwei Ordner vergleichen, trotz Bearbeitungen aussortieren:** Hat ein Foto auf einer Seite eigene Bearbeitungen, die drüben
+  fehlen oder älter sind, lässt „Alle aussortieren“ es liegen. Dafür gibt es jetzt einen eigenen Knopf. Er zeigt vorher, welche
+  Dateien mit Bearbeitungen verloren gehen. Fotos mit mehr Sternen und Live-Fotos bleiben auch dann liegen.
+
+## 1.6.2
+
+### Neu
+
+- **Arbeitsdateien löschen:** Viele Bearbeitungsprogramme legen neben dem RAW große TIFF- oder DNG-Dateien an. Links und auf
+  „Platz schaffen“ siehst du jetzt alle, zu denen das RAW in derselben Session noch da ist, und kannst sie auf einmal löschen.
+  Vorher prüft die App jedes RAW. Ist es aussortiert oder fehlt es, bleibt die Datei liegen.
+- **Panoramen, HDR und Stapel** stehen dabei getrennt und bleiben beim Löschen auf einmal liegen, ebenso grün markierte Dateien
+  und solche mit mehr Sternen als das RAW.
+
+Heißt ein TIFF genauso wie das RAW und liegt direkt daneben, zählt beides als ein Foto und erscheint dort nicht.
+
+## 1.6.1
+
+### Verbessert
+
+- **Von doppelten Fotos direkt in den Finder:** Klicke in „Nebeneinander“ oder im großen Vergleich auf den Ordner beim Foto, dann
+  zeigt der Finder genau diese Datei. In „Nebeneinander“ geht es auch mit der rechten Maustaste auf die Karte.
+
 ## 1.6.0
 
 ### Neu

@@ -572,11 +572,10 @@ private struct ComparisonColumn: View {
                     .font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                 let dir = { (p: String) in URL(filePlain: p).deletingLastPathComponent().plainPath }
                 let folderName = FolderLabel.texts(for: model.columns.map { dir($0.path) })[dir(column.path)] ?? dir(column.path)
-                Text("📁 \(folderName)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                FinderLink(path: column.path) {
+                    Image(systemName: "folder").font(.system(size: 9))
+                    Text(folderName).font(.caption2).lineLimit(1).truncationMode(.middle)
+                }
             }
             .help(column.path)
         }

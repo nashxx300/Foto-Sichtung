@@ -91,6 +91,7 @@ Alles Weitere steht in der App unter **Hilfe → Foto-Sichtung Hilfe**. Was sich
 - **Gleiches Foto in anderer Qualität** erkennen, zum Beispiel ein per Messenger verschicktes Bild.
 - **Unterordner abwählen:** Ordner ohne Häkchen lässt die App überall aus.
 - **Session-Papierkörbe leeren:** Fotos in den „Trash“-Ordnern von Fotoprogrammen sichten und löschen.
+- **Arbeitsdateien löschen:** große TIFF- und DNG-Dateien vom Bearbeiten, solange das RAW dazu noch da ist.
 - **Zwei Ordner vergleichen** und überflüssige Kopien ganzer Ordner löschen.
 - **Fotos weitergeben:** in andere Programme ziehen oder teilen.
 - **Offline arbeiten:** Ordner auf einer externen Platte oder einem NAS offline verfügbar machen. Ohne das Laufwerk
