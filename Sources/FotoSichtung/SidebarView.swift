@@ -53,6 +53,9 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        // Beim Klappen neu aufbauen: macOS zeigte die Zeilen eines aufgeklappten Abschnitts sonst manchmal gar nicht mehr,
+        // und kein weiterer Klick half. „Orte“ und „Offline“ stehen weit unten, dort spränge die Liste dadurch nach oben.
+        .id([topicsOpen, subfoldersOpen])
     }
 }
 
@@ -64,7 +67,8 @@ private struct SectionToggle: View {
 
     var body: some View {
         Button {
-            withAnimation(Theme.snappy) { open.toggle() }
+            // Ohne Animation: Kommen währenddessen Zeilen dazu, gerät die Liste durcheinander
+            open.toggle()
         } label: {
             HStack {
                 Text(title)
@@ -347,6 +351,7 @@ private struct TopicRows: View {
                 .padding(.leading, 28)
             }
         }
+        orphanRow
         if all.rejected > 0 || active == .rejected {
             SidebarRow(String(localized: "Aussortiert"), systemImage: "trash", tint: Theme.reject, count: counts.rejected,
                        selected: active == .rejected,
@@ -389,6 +394,19 @@ private struct TopicRows: View {
             }
             .controlSize(.small)
             .padding(.leading, 34)
+        }
+    }
+
+    /// Keine Fotos, deshalb ein eigenes Fenster statt einer Ansicht im Raster. Gilt immer für den ganzen geöffneten Ordner.
+    @ViewBuilder private var orphanRow: some View {
+        let files = lib.orphans.result?.files
+        if !lib.isOffline, lib.root != nil, files?.isEmpty == false || (files == nil && !lib.rootIsLocal) {
+            let sum = files.map { OrphanFiles.total($0) }
+            SidebarRow(title: String(localized: "Verwaiste Begleitdateien"), systemImage: "doc.badge.ellipsis", tint: .gray, count: sum?.count, bytes: sum?.bytes,
+                       selected: lib.orphanSheet, busy: lib.orphans.searching,
+                       help: files == nil ? String(localized: "Sucht Dateien mit Bearbeitungen und Vorschauen, deren Foto nicht mehr da ist")
+                           : String(localized: "Dateien mit Bearbeitungen und Vorschauen, deren Foto nicht mehr da ist")) { lib.openOrphans() } accessory: {}
+            .disabled(lib.isScanning || lib.isBusy)
         }
     }
 

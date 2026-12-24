@@ -45,6 +45,8 @@ extension Library {
         toggledFolders = []
         seriesOpen = false
         series.reset()
+        orphanSheet = false
+        orphans.reset()
         onlyProposals = false
         onlyDuplicates = false
         greenOnly = false
@@ -243,6 +245,8 @@ extension Library {
             analyzeScreenshotsIfNeeded()
             completeColorsIfNeeded()
             guard !isOffline else { return }
+            // Auf dem Netzlaufwerk nur auf Wunsch, ein altes Ergebnis gilt aber nicht weiter
+            if isLocal { searchOrphans() } else { orphans.reset() }
             guard isLocal else { readContents(report); return }
             searchRenamedCopies()
             searchSeries()

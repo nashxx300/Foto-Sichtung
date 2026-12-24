@@ -165,6 +165,7 @@ struct ContentView: View {
         .sheet(item: $lib.sessionCopy) { SessionCopySheet(model: $0) }
         .sheet(item: $lib.pipelineStep) { PipelineSheet(step: $0) }
         .sheet(isPresented: $lib.copyCleanupOpen) { CopyCleanupSheet() }
+        .sheet(isPresented: $lib.orphanSheet) { OrphanSheet() }
         .sheet(isPresented: $lib.offlineSheet) { OfflineSheet() }
         .sheet(item: $lib.marksReview, onDismiss: nil) { MarksSheet(check: $0) }
         .sheet(isPresented: $lib.offlineManager) { OfflineManager() }

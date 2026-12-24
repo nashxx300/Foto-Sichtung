@@ -2,6 +2,18 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.6.4
+
+### New
+
+- **Orphaned companion files:** When a photo was deleted or moved in Finder or in another app, the XMP file with its stars and
+  edits often stays behind. The new item in the sidebar shows such files, separated by kind, and moves them to the Trash if you want. If a photo with
+  that name exists in another folder, the file stays.
+
+### Fixed
+
+- **Sidebar:** “Clean Up” and “Subfolders” could stay empty after expanding them.
+
 ## 1.6.3
 
 ### New

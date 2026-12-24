@@ -691,7 +691,11 @@ final class Library {
     /// Ansicht dazu ist offen
     var qualityOpen = false
     /// Ein eigenes Werkzeug verdeckt die Fotoansicht - deren Tasten und Menüs dürfen dann nicht wirken
-    var toolOpen: Bool { folderCompare != nil || qualityOpen || seriesOpen }
+    var toolOpen: Bool { folderCompare != nil || qualityOpen || seriesOpen || orphanSheet }
+
+    /// „Verwaiste Begleitdateien“
+    let orphans = OrphanModel()
+    var orphanSheet = false
 
     /// „Serienaufnahmen“ im geöffneten Ordner; `seriesOpen` = Ansicht dazu ist offen
     let series = SeriesModel()

@@ -57,6 +57,7 @@ struct OverviewView: View {
             }
             screenshotTile(o)
             workFileTile
+            orphanTile
             SpaceTile(title: String(localized: "Aussortiert"), systemImage: "trash.fill", tint: Theme.reject, total: o.rejected, unit: (String(localized: "1 Foto oder Video"), { String(localized: "\($0) Fotos und Videos") }),
                       detail: String(localized: "Schon aussortiert, aber noch nicht gelöscht."),
                       empty: String(localized: "Noch nichts aussortiert."), button: lib.isOffline ? String(localized: "Ansehen") : String(localized: "Ansehen und löschen"), progress: lib.contentPending ? lib.loadText : nil) { lib.show(.rejected) }
@@ -155,6 +156,15 @@ struct OverviewView: View {
                       unit: (String(localized: "1 TIFF oder DNG"), { String(localized: "\($0) TIFF und DNG") }),
                       detail: String(localized: "Beim Bearbeiten entstanden und oft sehr groß. Das RAW dazu ist noch da."), empty: "",
                       button: String(localized: "Ansehen")) { lib.showWorkFiles(.all) }
+        }
+    }
+
+    @ViewBuilder private var orphanTile: some View {
+        if let files = lib.orphans.result?.files, !files.isEmpty, !lib.isOffline {
+            SpaceTile(title: String(localized: "Verwaiste Begleitdateien"), systemImage: "doc.badge.ellipsis", tint: .gray, total: OrphanFiles.total(files),
+                      unit: (String(localized: "1 Datei"), { String(localized: "\($0) Dateien") }),
+                      detail: String(localized: "Vorschauen und Bearbeitungen, deren Foto nicht mehr da ist."), empty: "",
+                      button: String(localized: "Prüfen")) { lib.openOrphans() }
         }
     }
 

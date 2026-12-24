@@ -219,6 +219,7 @@ extension Library {
             if workFileFilter != nil, visible.isEmpty { page = .overview }
             catchUpRescan()
             saveOfflineList()
+            if orphans.result != nil { searchOrphans() }
             quality?.sync(with: sets)
             series.sync(with: self)
             lastDeleted = removed

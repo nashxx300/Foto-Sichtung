@@ -105,6 +105,7 @@ extension Library {
             guard generation == scanGeneration else { return }
             saveOfflineList()
             fillPreviews()
+            if rootIsLocal || orphans.result != nil { searchOrphans() }
             // Werden die Sterne noch gelesen, laufen die Suchen danach
             guard !contentPending else { return }
             if rootIsLocal || series.requested { searchSeries() }

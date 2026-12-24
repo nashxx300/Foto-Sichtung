@@ -2,6 +2,18 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.6.4
+
+### Neu
+
+- **Verwaiste Begleitdateien:** Wurde ein Foto im Finder oder in einem anderen Programm gelöscht oder verschoben, bleibt
+  die XMP-Datei mit Sternen und Bearbeitungen oft liegen. Der neue Punkt links zeigt sie, getrennt nach Art, und löscht sie auf
+  Wunsch in den Papierkorb. Gibt es ein Foto mit dem Namen in einem anderen Ordner, bleibt die Datei liegen.
+
+### Behoben
+
+- **Seitenleiste:** „Aufräumen“ und „Unterordner“ konnten nach dem Aufklappen leer bleiben.
+
 ## 1.6.3
 
 ### Neu

@@ -7,6 +7,8 @@ public enum Erweiterungen {
     nonisolated(unsafe) public static var farbquellen: [Farbquelle] = []
     /// Unterordner neben den Fotos, deren Dateien zum Foto gehören (`PhotoSet.subfolderFiles`)
     nonisolated(unsafe) public static var begleitordner: [Begleitordner] = []
+    /// Endungen von Dateien, die Programme neben ein Foto legen (außer XMP) - für `OrphanFiles`
+    nonisolated(unsafe) public static var begleitendungen: Set<String> = []
     /// Namensteile (klein geschrieben), an denen man ein aus einer Bearbeitung entstandenes DNG erkennt.
     /// Ohne Einträge gilt jedes DNG als mögliches Original und ist im Zweifel geschützt.
     nonisolated(unsafe) public static var bearbeiteteDNGKennungen: [String] = []
