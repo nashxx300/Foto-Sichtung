@@ -110,7 +110,7 @@ public struct OfflineIndex: Codable, Equatable, Sendable {
             folders[p.dir] = dir
             func urls(_ names: [String]) -> [URL] { names.map { dir.appendingPathComponent($0, isDirectory: false) } }
             var s = PhotoSet(dir: dir, stem: p.stem, images: urls(p.images), sidecars: urls(p.sidecars), subfolderFiles: urls(p.companions),
-                             rating: p.rating, primarySize: p.primarySize, totalSize: p.totalSize, modified: p.modified)
+                             rating: p.rating.map { max(-1, min(5, $0)) }, primarySize: p.primarySize, totalSize: p.totalSize, modified: p.modified)
             s.color = p.color
             s.isLivePhoto = p.isLivePhoto
             s.videoDuration = p.videoDuration

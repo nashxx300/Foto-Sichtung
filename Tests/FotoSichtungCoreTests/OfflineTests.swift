@@ -136,7 +136,7 @@ private func gray(_ image: CGImage) throws -> Int {
     for i in 0..<5 { try f.write("S\(i)/a.jpg") }
     let away = f.base.appendingPathComponent("weg")
     // Nach dem ersten fertigen Ordner verschwindet die Platte
-    let r = Scanner.report(root: f.photos, recursive: true) { n in if n == 1 { try? FileManager.default.moveItem(at: f.photos, to: away) } }
+    let r = Scanner.report(root: f.photos, recursive: true, progress: { n in if n == 1 { try? FileManager.default.moveItem(at: f.photos, to: away) } })
     #expect(!r.unreadable.isEmpty)
 }
 
@@ -273,7 +273,7 @@ private func gray(_ image: CGImage) throws -> Int {
     try FileManager.default.moveItem(at: away, to: f.photos)
 
     // Abgebrochen und fortgesetzt
-    let task = Task { await previews.fill(sets, root: f.photos, parallel: 1) { p in if p.done == 2 { withUnsafeCurrentTask { $0?.cancel() } } } }
+    let task = Task { await previews.fill(sets, root: f.photos, parallel: 1, progress: { p in if p.done == 2 { withUnsafeCurrentTask { $0?.cancel() } } }) }
     let part = await task.value
     #expect(part.stop == .cancelled && part.made + part.withoutPreview < 7)
     let rest = await previews.fill(sets, root: f.photos)
@@ -507,9 +507,9 @@ private func makeMovie(_ url: URL, frames: Int = 45, fps: Int32 = 30) async thro
     let previews = try #require(f.store.previews(String(repeating: "c", count: 24)))
 
     // Angehalten, sobald alle Bilder da sind: das Bild ist da, die Angaben noch nicht
-    let stopped = await Task { await previews.fill(sets, root: f.photos, parallel: 1) { p in
+    let stopped = await Task { await previews.fill(sets, root: f.photos, parallel: 1, progress: { p in
         if p.step == .images, p.done == p.total { withUnsafeCurrentTask { $0?.cancel() } }
-    } }.value
+    }) }.value
     #expect(stopped == .init(made: 1, stop: .cancelled))
     #expect(previews.image(key, edge: 480) != nil && previews.info(key) == nil)
 

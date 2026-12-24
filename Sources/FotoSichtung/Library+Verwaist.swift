@@ -73,7 +73,6 @@ extension Library {
         isBusy = false
         isDeleting = false
         m.working = nil
-        m.result = await Task.detached { OrphanFiles.find(root: root, recursive: recursive) { choice.includes($0.plainPath) } }.value
         let kept = wanted.count - done.done.count
         m.notice = (done.done.count == 1 ? String(localized: "1 Datei liegt jetzt im Papierkorb.") : String(localized: "\(done.done.count) Dateien liegen jetzt im Papierkorb."))
             + (kept > 0 ? " " + String(localized: "\(kept) blieben, weil sich etwas geändert hat oder sie sich nicht verschieben ließen.") : "")
@@ -81,5 +80,7 @@ extension Library {
             errorMessage = String(localized: "Nicht alles konnte verschoben werden:") + "\n" + done.errors.prefix(10).joined(separator: "\n")
         }
         catchUpRescan()
+        // Zählt mit: Öffnet der Nutzer inzwischen einen anderen Ordner, gilt dieses Ergebnis nicht mehr
+        searchOrphans()
     }
 }

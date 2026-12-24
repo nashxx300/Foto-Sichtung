@@ -67,7 +67,7 @@ public final class HashCache: @unchecked Sendable {
         lock.unlock()
         let today = Self.today
         var plist: [String: Any] = ["version": Self.version]
-        plist["dateien"] = all.filter { today < $0.value.day + Self.keepDays }.mapValues { e -> Data in
+        plist["dateien"] = all.filter { Int(today) < Int($0.value.day) + Int(Self.keepDays) }.mapValues { e -> Data in
             var d = e.stamp
             withUnsafeBytes(of: e.day.littleEndian) { d.append(contentsOf: $0) }
             for h in e.hashes { d.append(h == nil ? 0 : 1); d.append(h ?? Data(count: 16)) }

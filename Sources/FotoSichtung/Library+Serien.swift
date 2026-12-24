@@ -530,14 +530,11 @@ final class SeriesModel {
     // MARK: Merken
 
     /// Aufnahmedaten: darf jederzeit gelöscht werden, dann liest die App sie neu
-    private nonisolated static let store = BurstSeries.Store(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Foto-Sichtung/aufnahmedaten.plist"))
+    private nonisolated static let store = BurstSeries.Store(AppFolders.caches.appendingPathComponent("aufnahmedaten.plist"))
 
-    private nonisolated static let lookStore = SeriesLook.Store(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Foto-Sichtung/serienart.plist"))
+    private nonisolated static let lookStore = SeriesLook.Store(AppFolders.caches.appendingPathComponent("serienart.plist"))
 
-    private static let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Foto-Sichtung/serien.json")
+    private static let file = AppFolders.support.appendingPathComponent("serien.json")
 
     private static func loadDecided() -> Set<String> {
         (try? JSONDecoder().decode(Set<String>.self, from: Data(contentsOf: file))) ?? []

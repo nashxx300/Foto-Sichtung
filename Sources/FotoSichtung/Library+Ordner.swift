@@ -255,8 +255,7 @@ extension Library {
     }
 
     /// Prüfwerte der letzten Suchen
-    nonisolated static let hashCache = HashCache(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Foto-Sichtung/Vergleich.plist"))
+    nonisolated static let hashCache = HashCache(AppFolders.caches.appendingPathComponent("Vergleich.plist"))
 
     /// Alle Kopien suchen, auch mit ganz anderem Namen - die Fotos sind währenddessen schon zu sehen. Auf dem Mac die einzige
     /// Suche, auf dem Netzlaufwerk nur auf Wunsch.

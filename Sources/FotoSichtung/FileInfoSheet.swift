@@ -525,8 +525,8 @@ struct FileInfoSheet: View {
                         }
                     }
                 }
-                if let dpi = meta.dpi {
-                    InfoRow("Auflösung", "\(String(Int(round(dpi)))) DPI")
+                if let dpi = meta.dpi.flatMap({ Int(whole: $0.rounded()) }) {
+                    InfoRow("Auflösung", "\(String(dpi)) DPI")
                 }
                 if let prof = meta.colorProfile {
                     InfoRow("Farbprofil", prof)

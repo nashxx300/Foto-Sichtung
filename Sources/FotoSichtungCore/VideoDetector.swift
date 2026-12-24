@@ -1,6 +1,21 @@
 import AVFoundation
 import Foundation
 
+/// Apple empfiehlt für diese Angaben die asynchrone Fassung `load(…)`. Hier wird bewusst gewartet: Der Aufruf läuft immer schon im
+/// Hintergrund, mitten im parallelen Einlesen, und nur für Videos, die `quickTimeInfo` nicht selbst lesen kann (AVI, MKV …).
+protocol SynchronousAsset {
+    var duration: CMTime { get }
+    func tracks(withMediaType mediaType: AVMediaType) -> [AVAssetTrack]
+}
+protocol SynchronousTrack {
+    var naturalSize: CGSize { get }
+    var preferredTransform: CGAffineTransform { get }
+    var nominalFrameRate: Float { get }
+    var formatDescriptions: [Any] { get }
+}
+extension AVURLAsset: SynchronousAsset {}
+extension AVAssetTrack: SynchronousTrack {}
+
 /// Erkennt Videoformate, liest Videolaufzeiten und identifiziert iPhone-Live-Photo-Clips
 /// (kurze Begleitvideos, die die Kamera im Fotomodus aufnimmt).
 public enum VideoDetector {
@@ -181,7 +196,7 @@ public enum VideoDetector {
                     : (be(moov, body + 12, 4), be(moov, body + 16, 4))
                 guard scale > 0 else { return nil }
                 let seconds = Double(dur) / Double(scale)
-                return seconds.isFinite && seconds > 0 ? seconds : nil
+                return plausible(seconds)
             }
             i += length
         }
@@ -197,13 +212,16 @@ public enum VideoDetector {
     public static func duration(_ url: URL) -> Double? {
         guard isVideoFile(url) else { return nil }
         let asset = AVURLAsset(url: url)
-        let seconds = CMTimeGetSeconds(asset.duration)
-        return seconds.isFinite && seconds > 0 ? seconds : nil
+        let seconds = CMTimeGetSeconds((asset as SynchronousAsset).duration)
+        return plausible(seconds)
     }
+
+    /// Beschädigte Dateien nennen auch negative oder Milliarden Jahre lange Spieldauern
+    private static func plausible(_ seconds: Double) -> Double? { seconds.isFinite && seconds > 0 && seconds < 1e8 ? seconds : nil }
 
     /// Formatiert eine Dauer in Sekunden als String, z.B. "0:02" oder "1:15".
     public static func formatDuration(_ seconds: Double) -> String {
-        let total = Int(seconds.rounded())
+        guard let total = Int(whole: seconds.rounded()) else { return "-" }
         let m = total / 60
         let s = total % 60
         return String(format: "%d:%02d", m, s)

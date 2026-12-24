@@ -2,6 +2,15 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.6.6
+
+### Behoben
+
+- **Beschädigte Dateien:** Unsinnige Angaben in einem Foto oder Video (Sterne, Spieldauer, Codec, Aufnahmedaten) konnten die App zum
+  Absturz bringen. Solche Werte lässt sie jetzt weg oder begrenzt sie.
+- **Löschen:** Lässt sich eine Datei eines Fotos nicht verschieben, zum Beispiel weil sie im Finder geschützt ist, bleibt jetzt das
+  ganze Foto an seinem Platz. Bisher konnten RAW und JPG dabei getrennt werden.
+
 ## 1.6.5
 
 ### Verbessert

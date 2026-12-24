@@ -12,6 +12,8 @@ var targets: [Target] = [
     .executableTarget(name: "FotoSichtung",
                       dependencies: ["FotoSichtungCore"] + (erweitert ? ["FotoSichtungErweiterungen"] : [])),
     .testTarget(name: "FotoSichtungCoreTests", dependencies: ["FotoSichtungCore"]),
+    // Die App ohne sichtbares Fenster: `Library` und die Ansichten mit Dummy-Fotos
+    .testTarget(name: "FotoSichtungTests", dependencies: ["FotoSichtung", "FotoSichtungCore"]),
 ]
 if erweitert {
     targets += [

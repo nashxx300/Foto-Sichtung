@@ -27,7 +27,7 @@ public struct ImagePrint: Sendable {
     /// Streuung der Helligkeit: fast einfarbige Bilder sehen alle gleich aus
     let contrast: Double
 
-    public var pixels: Int { width * height }
+    public var pixels: Int { Int.product(width, height) }
 
     /// Liest das Bild (verkleinert, mit angewandter Ausrichtung, Farben nach sRGB). nil = nicht lesbar, zu klein,
     /// fast einfarbig oder nur in der Cloud (Lesen würde es herunterladen).

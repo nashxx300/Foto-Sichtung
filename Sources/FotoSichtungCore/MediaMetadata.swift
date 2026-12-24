@@ -280,7 +280,7 @@ public enum MediaMetadataReader {
                 // GPS Dictionary
                 if let gps = props[kCGImagePropertyGPSDictionary] as? [CFString: Any] {
                     if let lat = gps[kCGImagePropertyGPSLatitude] as? Double,
-                       let lon = gps[kCGImagePropertyGPSLongitude] as? Double {
+                       let lon = gps[kCGImagePropertyGPSLongitude] as? Double, abs(lat) <= 90, abs(lon) <= 180 {
                         let latRef = gps[kCGImagePropertyGPSLatitudeRef] as? String
                         let lonRef = gps[kCGImagePropertyGPSLongitudeRef] as? String
                         let signedLat = (latRef?.uppercased() == "S") ? -lat : lat
@@ -323,7 +323,7 @@ public enum MediaMetadataReader {
         }
 
         // Berechnete Formatierungen
-        let mp: Double? = (width != nil && height != nil) ? Double(width! * height!) / 1_000_000.0 : nil
+        let mp: Double? = (width != nil && height != nil) ? Double(width!) * Double(height!) / 1_000_000.0 : nil
         let expTimeStr = exposureTime.map { formatExposureTime($0) }
         let fnStr = fNumber.map { formatFNumber($0) }
         let isoStr = iso.map { "ISO \($0)" }
@@ -419,17 +419,15 @@ public enum MediaMetadataReader {
     }
 
     static func readWithAVFoundation(url: URL) -> (duration: Double?, dimensions: String?, frameRate: Float?, codec: String?, audioChannels: Int?) {
-        let asset = AVURLAsset(url: url)
+        let asset: SynchronousAsset = AVURLAsset(url: url)
         let dur = CMTimeGetSeconds(asset.duration)
         var dimStr: String?
         var fps: Float?
         var codecStr: String?
 
-        if let vTrack = asset.tracks(withMediaType: .video).first {
+        if let vTrack: SynchronousTrack = asset.tracks(withMediaType: .video).first {
             let size = vTrack.naturalSize.applying(vTrack.preferredTransform)
-            let w = abs(Int(round(size.width)))
-            let h = abs(Int(round(size.height)))
-            if w > 0 && h > 0 {
+            if let w = Int(whole: abs(size.width).rounded()), let h = Int(whole: abs(size.height).rounded()), w > 0, h > 0 {
                 dimStr = "\(w) × \(h)"
             }
             if vTrack.nominalFrameRate > 0 {
@@ -450,15 +448,9 @@ public enum MediaMetadataReader {
     }
 
     private static func fourCCToCodecName(_ code: FourCharCode) -> String {
-        let n = Int(code)
-        let chars: [CChar] = [
-            CChar((n >> 24) & 0xff),
-            CChar((n >> 16) & 0xff),
-            CChar((n >> 8) & 0xff),
-            CChar(n & 0xff),
-            0
-        ]
-        let s = String(cString: chars).trimmingCharacters(in: .whitespaces)
+        // In einer fremden Datei kann hier alles stehen: nur druckbare Zeichen übernehmen
+        let bytes = [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: code >> UInt32($0)) }.filter { (0x20..<0x7F).contains($0) }
+        let s = String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespaces)
         switch s.lowercased() {
         case "hvc1", "hev1": return "HEVC (H.265)"
         case "avc1": return "H.264 (AVC)"
@@ -475,14 +467,13 @@ public enum MediaMetadataReader {
     public static func formatExposureTime(_ seconds: Double) -> String {
         guard seconds > 0 else { return "-" }
         if seconds >= 1.0 {
-            if seconds.truncatingRemainder(dividingBy: 1.0) == 0 {
-                return "\(Int(seconds)) s"
+            if seconds.truncatingRemainder(dividingBy: 1.0) == 0, let whole = Int(whole: seconds) {
+                return "\(whole) s"
             } else {
                 return String(format: "%.1f s", seconds)
             }
         } else {
-            let denominator = Int(round(1.0 / seconds))
-            if denominator > 1 {
+            if let denominator = Int(whole: round(1.0 / seconds)), denominator > 1 {
                 return "1/\(denominator) s"
             } else {
                 return String(format: "%.2f s", seconds)
@@ -492,8 +483,8 @@ public enum MediaMetadataReader {
 
     public static func formatFNumber(_ f: Double) -> String {
         guard f > 0 else { return "-" }
-        if f.truncatingRemainder(dividingBy: 1.0) == 0 {
-            return "f/\(Int(f))"
+        if f.truncatingRemainder(dividingBy: 1.0) == 0, let whole = Int(whole: f) {
+            return "f/\(whole)"
         } else {
             return String(format: "f/%.1f", f)
         }
@@ -512,8 +503,8 @@ public enum MediaMetadataReader {
     public static func formatFocalLength(actual: Double?, kb: Int?) -> String {
         var parts: [String] = []
         if let actual, actual > 0 {
-            if actual.truncatingRemainder(dividingBy: 1.0) == 0 {
-                parts.append("\(Int(actual)) mm")
+            if actual.truncatingRemainder(dividingBy: 1.0) == 0, let whole = Int(whole: actual) {
+                parts.append("\(whole) mm")
             } else {
                 parts.append(String(format: "%.1f mm", actual))
             }
@@ -569,9 +560,9 @@ public enum MediaMetadataReader {
     public static func formatGPS(lat: Double, latRef: String?, lon: Double, lonRef: String?) -> String {
         func degMinSec(_ val: Double) -> (deg: Int, min: Int, sec: Double) {
             let absVal = abs(val)
-            let deg = Int(absVal)
+            let deg = Int(whole: absVal) ?? 0
             let minPart = (absVal - Double(deg)) * 60.0
-            let min = Int(minPart)
+            let min = Int(whole: minPart) ?? 0
             let sec = (minPart - Double(min)) * 60.0
             return (deg, min, sec)
         }

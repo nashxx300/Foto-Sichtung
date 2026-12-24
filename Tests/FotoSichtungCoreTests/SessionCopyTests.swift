@@ -311,8 +311,9 @@ private func stems(_ items: [SessionCopyPlan.Item]) -> [String] { items.map(\.se
     // Mitten im Kopieren abbrechen
     final class Box: @unchecked Sendable { var task: Task<SessionCopyResult, Error>?; var count = 0 }
     let box = Box(), gate = DispatchSemaphore(value: 0)
+    func waitForStart() { gate.wait() }
     box.task = Task.detached {
-        gate.wait()
+        waitForStart()
         return try SessionCopy.execute(p) { _ in box.count += 1; if box.count == 20 { box.task?.cancel() } }
     }
     gate.signal()

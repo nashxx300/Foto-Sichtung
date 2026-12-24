@@ -16,7 +16,7 @@ public struct Reading: Codable, Equatable, Sendable {
     }
 
     public func apply(to s: inout PhotoSet) {
-        s.rating = rating
+        s.rating = rating.map { max(-1, min(5, $0)) }
         s.color = color
         s.isLivePhoto = isLivePhoto
         s.videoDuration = videoDuration

@@ -172,6 +172,9 @@
 /* Deleter.swift */
 "kein gültiger Session-Trash" = "not a valid session Trash";
 "%@: Hauptbild liegt noch am Ursprung" = "%@: main image is still in its original place";
+"„%@“ ist im Finder geschützt" = "“%@” is locked in Finder";
+"%@. Schon verschoben und nicht zurückgelegt: %@" = "%@. Already moved and not put back: %@";
+"%@. Das Foto bleibt vollständig an seinem Platz." = "%@. The photo stays complete in its place.";
 "%@: nicht verschoben, Datei fehlt: %@ - bitte neu einlesen" = "%@: not moved, file is missing: %@ - please reload";
 "%@: behalten, Quellbild wurde nicht verschoben" = "%@: kept because the source image was not moved";
 "Ordner „%@“: %@" = "Folder “%@”: %@";

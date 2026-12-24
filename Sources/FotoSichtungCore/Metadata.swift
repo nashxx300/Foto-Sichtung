@@ -36,7 +36,14 @@ public enum Shell {
 
 public enum Metadata {
     private static let ratingRegex = try! NSRegularExpression(
-        pattern: #"(?:xmp|xap):Rating\s*(?:=\s*["']|>)\s*(-?\d+)"#)
+        pattern: #"(?:xmp|xap):Rating\s*(?:=\s*["']|>)\s*(-?\d[\d.]*(?:[eE][+-]?\d+)?)"#)
+
+    /// Sterne aus einer fremden Datei: ganze Zahl von -1 (abgelehnt) bis 5. Zu große Werte gelten als 5 Sterne, denn ein Foto mit
+    /// Sternen löscht die App nie von sich aus.
+    static func stars(_ text: String) -> Int? {
+        guard let value = Double(text), !value.isNaN else { return nil }
+        return Int(max(-1, min(5, value)))
+    }
 
     /// xmp:Rating aus einer XMP-Sidecar (Fotoprogramme / Landscape Post / exiftool).
     /// 0 = ausdrücklich unbewertet, nil = kein Rating-Feld.
@@ -58,7 +65,7 @@ public enum Metadata {
             guard let m = regex.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
             return (1..<m.numberOfRanges).lazy.compactMap { Range(m.range(at: $0), in: s) }.first.map { String(s[$0]) }
         }
-        return (first(ratingRegex).flatMap { Int($0) }, first(labelRegex))
+        return (first(ratingRegex).flatMap(stars), first(labelRegex))
     }
 
     /// Im Bild eingebettete Bewertung (z.B. In-Kamera-Bewertung, JPGs aus Fotoprogrammen) und Farbe
@@ -70,7 +77,7 @@ public enum Metadata {
         guard let src = CGImageSourceCreateWithURL(image as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let md = CGImageSourceCopyMetadataAtIndex(src, 0, nil) else { return nil }
         func value(_ path: String) -> String? { CGImageMetadataCopyStringValueWithPath(md, nil, path as CFString) as String? }
-        let n = value("xmp:Rating").flatMap { v in Int(v) ?? Double(v).map { Int($0) } }
+        let n = value("xmp:Rating").flatMap(stars)
         return (n == 0 ? nil : n, value("xmp:Label"))
     }
 

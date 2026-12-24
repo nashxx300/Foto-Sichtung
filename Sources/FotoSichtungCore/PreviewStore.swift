@@ -325,11 +325,11 @@ public struct PreviewStore: Sendable {
         guard isRaw, let image = CGImageSourceCreateThumbnailAtIndex(src, 0, [
             kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: edge,
-        ] as CFDictionary) else { return (nil, w * h) }
+        ] as CFDictionary) else { return (nil, Int.product(w, h)) }
         let ratio = Double(max(w, h)) / Double(min(w, h))
         let own = Double(max(image.width, image.height)) / Double(max(min(image.width, image.height), 1))
         let isBigEnough = max(image.width, image.height) >= min(edge, max(w, h)) * 95 / 100
-        return (isBigEnough && abs(own / ratio - 1) < 0.02 ? image : nil, w * h)
+        return (isBigEnough && abs(own / ratio - 1) < 0.02 ? image : nil, Int.product(w, h))
     }
 
     private static func thumbnail(_ src: CGImageSource) -> CGImage? {

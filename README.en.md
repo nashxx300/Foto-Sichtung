@@ -7,6 +7,8 @@
 
 <p align="center"><b>English</b> · <a href="README.md">Deutsch</a></p>
 
+<p align="center"><a href="https://github.com/nashxx300/Foto-Sichtung/actions/workflows/tests.yml"><img src="https://github.com/nashxx300/Foto-Sichtung/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a></p>
+
 A small Mac app for reviewing and cleaning up large photo collections: find duplicate photos, burst shots, large videos and
 screenshots, then rate them and reject what you don't need. The app works directly with your folders. There is no import
 and no library of its own.
@@ -140,11 +142,15 @@ swift test                     # tests, work only with dummy files
 ```
 
 > **Important: exiftool.** `./build_app.sh` without an option builds the app **without** exiftool. exiftool must then be
-> installed on the Mac, otherwise the app cannot change ratings in existing XMP files, and four tests are skipped. Install it
+> installed on the Mac, otherwise the app cannot change ratings in existing XMP files, and some tests are skipped. Install it
 > with `brew install exiftool` or with the macOS package from [exiftool.org](https://exiftool.org). The app looks for it in
 > `/usr/local/bin` and `/opt/homebrew/bin`.
 >
 > `./build_app.sh --weitergeben` downloads exiftool itself (with checksum) and builds it in, like the app from the Releases page.
+
+**Tests:** `FotoSichtungCoreTests` covers the file logic, `FotoSichtungTests` the app itself with its views. Both only use generated
+dummy photos in temporary folders and touch neither your photos nor the app’s settings. On GitHub they run automatically on
+every change.
 
 **Translations:** the German text in the code is also the key. The English translations are in
 `Sprachen/en.lproj/Localizable.strings`.

@@ -4,8 +4,7 @@ import SwiftUI
 /// Netzlaufwerk: Die Fotos sind gleich nach dem Auflisten zu sehen, Sterne, Farben und Videolängen kommen im Hintergrund nach.
 /// Bis dahin gilt für ein Foto `isRead == false`: nicht bewerten und nicht löschen, weil es schon Sterne haben kann.
 extension Library {
-    nonisolated static let readCache = ReadCache(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("Foto-Sichtung/Eingelesen", isDirectory: true))
+    nonisolated static let readCache = ReadCache(AppFolders.caches.appendingPathComponent("Eingelesen", isDirectory: true))
 
     var contentPending: Bool { contentProgress != nil }
 

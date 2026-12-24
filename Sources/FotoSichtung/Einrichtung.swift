@@ -21,11 +21,13 @@ let repoDirectory: URL = {
         return URL(fileURLWithPath: path)
     }
     #if DEBUG
+    // Tests sehen weder `privat.json` noch die echten Vorschläge
+    if let test = AppFolders.testFolder { return test }
     // Nur bei `swift run`: im fertigen Programm stünde sonst der Ordner, in dem es gebaut wurde
     return URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
     #else
-    return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Foto-Sichtung")
+    return AppFolders.support
     #endif
 }()

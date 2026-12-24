@@ -56,7 +56,7 @@ public struct OrphanFiles: Sendable {
     public static func find(root: URL, recursive: Bool = true, includes: (URL) -> Bool = { _ in true }) -> OrphanFiles {
         var result = OrphanFiles()
         result.isIncomplete = !recursive
-        let dirs = Scanner.directories(root: root, recursive: recursive) { _, _ in result.isIncomplete = true }
+        let dirs = Scanner.directories(root: root, recursive: recursive, failed: { _, _ in result.isIncomplete = true })
         var folders: [Folder] = []
         var photos: [String: URL] = [:]
         for dir in dirs {

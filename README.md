@@ -7,6 +7,8 @@
 
 <p align="center"><a href="README.en.md">English</a> · <b>Deutsch</b></p>
 
+<p align="center"><a href="https://github.com/nashxx300/Foto-Sichtung/actions/workflows/tests.yml"><img src="https://github.com/nashxx300/Foto-Sichtung/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a></p>
+
 Eine kleine Mac-App zum Durchsehen und Aufräumen großer Fotosammlungen: doppelte Fotos, Serienaufnahmen, große Videos und
 Bildschirmfotos finden, bewerten und aussortieren. Die App arbeitet direkt mit deinen Ordnern, es gibt keinen Import und
 keine eigene Bibliothek.
@@ -143,11 +145,15 @@ swift test                     # Tests, arbeiten nur mit Dummy-Dateien
 ```
 
 > **Wichtig: exiftool.** `./build_app.sh` ohne Zusatz baut die App **ohne** exiftool. Dann muss exiftool auf dem Mac
-> installiert sein, sonst kann die App Bewertungen in vorhandenen XMP-Dateien nicht ändern, und vier Tests werden
+> installiert sein, sonst kann die App Bewertungen in vorhandenen XMP-Dateien nicht ändern, und einige Tests werden
 > übersprungen. Installieren mit `brew install exiftool` oder mit dem macOS-Paket von [exiftool.org](https://exiftool.org).
 > Die App sucht es unter `/usr/local/bin` und `/opt/homebrew/bin`.
 >
 > `./build_app.sh --weitergeben` lädt exiftool selbst (mit Prüfsumme) und baut es ein, wie in der App aus den Releases.
+
+**Tests:** `FotoSichtungCoreTests` prüft die Dateilogik, `FotoSichtungTests` die App selbst mit ihren Ansichten. Beide arbeiten nur mit
+erzeugten Dummy-Fotos in Temp-Ordnern und rühren weder deine Fotos noch die Einstellungen der App an. Auf GitHub laufen sie bei
+jeder Änderung automatisch.
 
 **Übersetzungen:** Der deutsche Text im Code ist zugleich der Schlüssel. Die englischen Texte stehen in
 `Sprachen/en.lproj/Localizable.strings`.

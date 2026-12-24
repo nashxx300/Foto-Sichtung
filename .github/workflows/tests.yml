@@ -1,0 +1,36 @@
+# Baut die App bei jeder Änderung und führt alle Tests aus. Veröffentlicht nichts und braucht keine Geheimnisse.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Bauen und testen
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      # Feste Fassung statt „v7“: So kann niemand nachträglich anderen Code unterschieben
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: exiftool installieren
+        run: brew install exiftool
+      - name: Tests bauen
+        run: swift --version && swift build --build-tests
+      - name: Tests ausführen
+        run: swift test --skip-build
+      - name: Übersetzungen prüfen
+        run: ./sprachen_pruefen.sh
+      - name: App bauen
+        run: ./build_app.sh && codesign --verify --deep --strict Foto-Sichtung.app

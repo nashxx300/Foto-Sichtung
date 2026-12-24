@@ -94,9 +94,7 @@ final class FolderCompareModel {
         task = Task {
             do {
                 let r = try await FolderComparison.run(left: left, right: right, mirrors: mirrors) { p in
-                    Task { @MainActor [weak self] in
-                        if let self, self.generation == mine, self.progress != nil { self.show(p) }
-                    }
+                    Task { @MainActor in if self.generation == mine, self.progress != nil { self.show(p) } }
                 }
                 guard generation == mine else { return }
                 progress = nil
@@ -119,7 +117,7 @@ final class FolderCompareModel {
         }
     }
 
-    private func show(_ p: FolderComparison.Progress) {
+    func show(_ p: FolderComparison.Progress) {
         if progress?.step?.number != p.step?.number {
             pace = Pace()
             remaining = nil

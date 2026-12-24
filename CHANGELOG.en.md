@@ -2,6 +2,15 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.6.6
+
+### Fixed
+
+- **Damaged files:** Nonsensical values in a photo or video (stars, duration, codec, shooting data) could crash the app. It now
+  ignores or limits them.
+- **Deleting:** If one file of a photo can’t be moved, for example because it is locked in Finder, the whole photo now stays in its
+  place. Previously, RAW and JPG could be separated.
+
 ## 1.6.5
 
 ### Improved

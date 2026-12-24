@@ -118,7 +118,7 @@ public enum Deleter {
                         let moves = try s.allFiles.map { ($0, try mirroredDir(for: $0, in: trash)) }
                         try moveSet(moves, base: trash)
                     } else {
-                        for f in s.allFiles { try fm.trashItem(at: f, resultingItemURL: nil) }
+                        try trashSet(s.allFiles)
                     }
                 case .sessionTrash:
                     guard let trash = sessionTrashDir(for: s.dir) else {
@@ -215,9 +215,44 @@ public enum Deleter {
         }
         let prefix = collisionPrefix(for: moves.map { $0.dir.appendingPathComponent($0.file.lastPathComponent) },
                                      now: Int(Date().timeIntervalSince1970))
-        for (file, dir) in moves {
-            try fm.moveItem(at: file, to: dir.appendingPathComponent(prefix + file.lastPathComponent))
+        try allOrNothing(moves.map(\.file)) { i in
+            let to = moves[i].dir.appendingPathComponent(prefix + moves[i].file.lastPathComponent)
+            try fm.moveItem(at: moves[i].file, to: to)
+            return to
         }
+    }
+
+    /// Alle Dateien eines Fotos in den macOS-Papierkorb. `trash` liefert, wo die Datei dort liegt, und ist nur für Tests austauschbar.
+    static func trashSet(_ files: [URL], trash: (URL) throws -> URL? = systemTrash) throws {
+        try allOrNothing(files) { try trash(files[$0]) }
+    }
+
+    private static func systemTrash(_ file: URL) throws -> URL? {
+        var there: NSURL?
+        try FileManager.default.trashItem(at: file, resultingItemURL: &there)
+        return there as URL?
+    }
+
+    /// Ein Foto gehört zusammen: Lässt sich eine seiner Dateien nicht verschieben (geschützt, Laufwerk weg), kommen die schon
+    /// verschobenen zurück. `move` verschiebt die Datei mit dieser Nummer und liefert ihren neuen Ort.
+    private static func allOrNothing(_ files: [URL], move: (Int) throws -> URL?) throws {
+        var moved: [(from: URL, to: URL?)] = []
+        for i in files.indices {
+            do { moved.append((files[i], try move(i))) } catch {
+                let why = isLocked(files[i]) ? String(localized: "„\(files[i].lastPathComponent)“ ist im Finder geschützt") : error.localizedDescription
+                // `moveItem` überschreibt nie: Liegt am alten Platz inzwischen etwas, bleibt die Datei, wo sie ist
+                let stuck = moved.reversed().filter { m in m.to.map { (try? FileManager.default.moveItem(at: $0, to: m.from)) == nil } ?? true }
+                guard stuck.isEmpty else {
+                    throw failure(String(localized: "\(why). Schon verschoben und nicht zurückgelegt: \(stuck.map { $0.to?.path ?? $0.from.lastPathComponent }.joined(separator: ", "))"))
+                }
+                throw failure(String(localized: "\(why). Das Foto bleibt vollständig an seinem Platz."))
+            }
+        }
+    }
+
+    private static func isLocked(_ file: URL) -> Bool {
+        var st = stat()
+        return lstat(file.path, &st) == 0 && st.st_flags & UInt32(UF_IMMUTABLE | SF_IMMUTABLE) != 0
     }
 
     /// "" wenn keines der Ziele existiert, sonst das erste Präfix `<now>_`, `<now>_2_`, `<now>_3_` …,

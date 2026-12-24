@@ -17,7 +17,7 @@ public struct QualityGroups: Sendable {
         let files: [String: FolderComparison.Stamp]
         /// Warum eine weitere Datei des Sets nicht mit weg darf, sonst nil
         let otherFile: String?
-        public var pixels: Int { width * height }
+        public var pixels: Int { Int.product(width, height) }
     }
 
     /// Fassungen eines Fotos, die beste zuerst

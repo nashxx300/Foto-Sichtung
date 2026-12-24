@@ -4,8 +4,7 @@ import SwiftUI
 /// Ordner, die auf diesem Mac gespeichert sind (Liste, Vorschaubilder, Aufnahmedaten): speichern, aktuell halten und ohne
 /// Laufwerk ansehen. Ohne Laufwerk ist alles gesperrt, was Dateien braucht oder ändert (`refusesOffline`).
 extension Library {
-    nonisolated static let standardOfflineStore = OfflineStore(
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Foto-Sichtung/Offline"))
+    nonisolated static let standardOfflineStore = OfflineStore(AppFolders.support.appendingPathComponent("Offline"))
     nonisolated private static let offlinePlaceKey = "offlineOrt"
 
     /// Auf diesem Mac, oder dort, wo der Nutzer es gewählt hat
