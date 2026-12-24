@@ -1372,6 +1372,14 @@ private func compare(_ f: (base: URL, left: URL, right: URL), mirrors: [FolderCo
     let raw = try #require(c.only(.left).first { $0.stem == "c" })
     #expect(c.partlyMissing(raw, .left).map(\.lastPathComponent) == ["c.NEF"])
     #expect(!c.isContained(.left) && !c.isContained(.right))
+    // „c“ steht mit Gegenstück unter „In beiden“ und zählt deshalb nicht als „nur links“, bleibt aber gesperrt
+    #expect(c.more(.left).map(\.stem) == ["c"] && c.alone(.left).map(\.stem) == ["b"])
+    #expect(c.more(.right).isEmpty && Set(c.alone(.right).map(\.stem)) == ["b", "nur"])
+    #expect(c.blocker(raw.id, .left) != nil && c.bulkBlocker(raw.id, .left) != nil)
+    #expect(FolderComparison.kinds(["a.NEF", "a.jpeg", "a.JPG", "a.mov"].map { URL(fileURLWithPath: "/" + $0) }) == ["RAW", "JPG", "MOV"])
+    var after = c
+    after.remove([try #require(c.inBoth(.right).first { $0.stem == "c" }).id])
+    #expect(after.more(.left).isEmpty && Set(after.alone(.left).map(\.stem)) == ["b", "c"])
     // Links mit RAW darf nicht weg, das JPG rechts schon
     #expect(c.blocker(raw.id, .left) != nil)
     #expect(c.blocker(try #require(c.inBoth(.right).first { $0.stem == "c" }).id, .right, onDisk: true) == nil)

@@ -101,13 +101,13 @@ final class FolderCompareModel {
                 guard generation == mine else { return }
                 progress = nil
                 result = r
-                tab = r.rows.isEmpty ? (r.only(.left).isEmpty ? .right : .left) : .both
+                tab = r.rows.isEmpty ? (r.alone(.left).isEmpty ? .right : .left) : .both
                 if removeLeft {
                     removeLeft = false
                     if let left = removal[.left], left.blocked == nil {
                         await prepareRemoval(.left, lib: lib)
                     } else if removal[.left] == nil {
-                        if !r.only(.left).isEmpty { tab = .left }
+                        if !r.alone(.left).isEmpty { tab = .left }
                         notice = String(localized: "Der Ordner bleibt: Nicht alles darin liegt auch in \(name(.right)).")
                     }
                 }
@@ -320,10 +320,19 @@ final class FolderCompareModel {
             return (String(localized: "Beide Ordner enthalten dieselben Fotos und Videos."), String(localized: "Es fehlt auf keiner Seite etwas. Eine Seite genügt."), true)
         }
         for side in Side.allCases where r.isContained(side) {
+            if r.alone(side.other).isEmpty, r.unchecked(side.other).isEmpty {
+                return (String(localized: "Alles aus \(name(side)) ist auch in \(name(side.other)) vorhanden."),
+                        String(localized: "\(MediaCount.text(r.all(side))) geprüft, der Inhalt ist genau gleich. In \(name(side.other)) gibt es dazu noch mehr Dateien, zum Beispiel RAWs."), true)
+            }
             return (String(localized: "Alles aus \(name(side)) ist auch in \(name(side.other)) vorhanden."),
                     String(localized: "\(MediaCount.text(r.all(side))) geprüft, der Inhalt ist genau gleich. In \(name(side.other)) gibt es noch weitere."), true)
         }
-        let detail = String(localized: "Nur links: \(r.only(.left).count) · Nur rechts: \(r.only(.right).count)") + (open > 0 ? " · " + String(localized: "Nicht prüfbar: \(open)") : "")
+        var parts = [String(localized: "Nur links: \(r.alone(.left).count) · Nur rechts: \(r.alone(.right).count)")]
+        let more = (left: r.more(.left).count, right: r.more(.right).count)
+        if more.left > 0 { parts.append(String(localized: "Links mehr vorhanden: \(more.left)")) }
+        if more.right > 0 { parts.append(String(localized: "Rechts mehr vorhanden: \(more.right)")) }
+        if open > 0 { parts.append(String(localized: "Nicht prüfbar: \(open)")) }
+        let detail = parts.joined(separator: " · ")
         if r.rows.isEmpty {
             return (open > 0 ? String(localized: "Bisher kein gemeinsames Foto gefunden.") : String(localized: "Die beiden Ordner haben kein Foto gemeinsam."), detail, false)
         }
@@ -501,8 +510,8 @@ struct FolderCompareView: View {
 
             Picker("Gruppe", selection: $model.tab) {
                 Text("In beiden (\(r.rows.count))").tag(FolderCompareModel.Tab.both)
-                Text("Nur links (\(r.only(.left).count))").tag(FolderCompareModel.Tab.left)
-                Text("Nur rechts (\(r.only(.right).count))").tag(FolderCompareModel.Tab.right)
+                Text("Nur links (\(r.alone(.left).count))").tag(FolderCompareModel.Tab.left)
+                Text("Nur rechts (\(r.alone(.right).count))").tag(FolderCompareModel.Tab.right)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -598,7 +607,7 @@ struct FolderCompareView: View {
     }
 
     @ViewBuilder private func onlyGrid(_ r: FolderComparison, _ side: FolderComparison.Side) -> some View {
-        let sets = r.only(side)
+        let sets = r.alone(side)
         if sets.isEmpty {
             ContentUnavailableView(r.all(side).isEmpty ? "Hier sind keine Fotos" : side == .left ? "Nichts gibt es nur links" : "Nichts gibt es nur rechts",
                                    systemImage: "checkmark.circle")
@@ -612,11 +621,11 @@ struct FolderCompareView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             ThumbnailView(url: s.primary).frame(maxWidth: .infinity).frame(height: 120)
                                 .clipShape(RoundedRectangle(cornerRadius: Theme.radiusS, style: .continuous))
-                            Text(s.displayName).font(.caption).lineLimit(1).truncationMode(.middle)
+                            Text(compareName(s)).font(.caption).lineLimit(1).truncationMode(.middle)
                             Text("\(formatBytes(s.totalSize)) · \(relativeFolder(s, r.root(side)))")
                                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                             if !missing.isEmpty {
-                                TagCapsule(text: String(localized: "drüben fehlt nur \(missing.map { $0.pathExtension.uppercased() }.joined(separator: ", "))"), tint: .orange)
+                                TagCapsule(text: String(localized: "drüben fehlt nur \(FolderComparison.kinds(missing).joined(separator: ", "))"), tint: .orange)
                             }
                         }
                         .help(s.primary.path)
@@ -657,6 +666,20 @@ struct FolderCompareView: View {
         .padding(.vertical, Theme.s2)
         .hudStyle()
     }
+}
+
+/// Mit allen Dateien, sonst sähe es aus, als wäre ein JPG drüben gleich einem RAW
+private func compareName(_ s: PhotoSet) -> String {
+    s.images.count > 1 ? "\(s.stem) · \(FolderComparison.kinds(s.images).joined(separator: " + "))" : s.displayName
+}
+
+/// Was der anderen Seite fehlt, sonst nil
+private func missingText(_ missing: [URL], _ side: FolderComparison.Side) -> String? {
+    guard !missing.isEmpty else { return nil }
+    let kinds = FolderComparison.kinds(missing)
+    if kinds == ["RAW"] { return side == .left ? String(localized: "rechts fehlt das RAW") : String(localized: "links fehlt das RAW") }
+    let list = kinds.joined(separator: ", ")
+    return side == .left ? String(localized: "rechts fehlt: \(list)") : String(localized: "links fehlt: \(list)")
 }
 
 private func relativeFolder(_ s: PhotoSet, _ root: URL) -> String {
@@ -731,6 +754,7 @@ private struct SideCell: View {
     var body: some View {
         if let s = result.sets[id] {
             let isRejected = s.rating == 1
+            let missing = missingText(result.partlyMissing(s, side), side)
             let blocker = result.blocker(id, side)
             HStack(spacing: Theme.s3) {
                 ThumbnailView(url: s.primary)
@@ -738,7 +762,7 @@ private struct SideCell: View {
                     .clipShape(RoundedRectangle(cornerRadius: Theme.radiusS, style: .continuous))
                     .opacity(isRejected ? 0.5 : 1)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(s.displayName).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                    Text(compareName(s)).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                     Text("\(formatBytes(s.totalSize)) · \(relativeFolder(s, result.root(side)))")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     HStack(spacing: 4) {
@@ -747,6 +771,7 @@ private struct SideCell: View {
                         } else if let r = s.rating, r >= 2 {
                             Text(String(repeating: "★", count: r)).font(.caption).foregroundStyle(Color.yellow)
                         }
+                        if let missing { TagCapsule(text: missing, systemImage: "plus.circle", tint: .blue) }
                         if let extra = result.extraWork[id] {
                             TagCapsule(text: extra, systemImage: "exclamationmark.circle", tint: .orange)
                                 .help((result.lostEdits[id] ?? []).map(\.lastPathComponent).joined(separator: "\n"))
@@ -760,14 +785,14 @@ private struct SideCell: View {
                 } else {
                     Button("Aussortieren") { Task { await model.reject([id], side, lib: lib) } }
                         .disabled(blocker != nil || model.working != nil)
-                        .help(blocker.map { "Gesperrt: \($0)" } ?? "Dieses Exemplar aussortieren, das andere bleibt")
+                        .help(blocker.map { "Gesperrt: \(missing ?? $0)" } ?? "Dieses Exemplar aussortieren, das andere bleibt")
                 }
             }
             .controlSize(.small)
             .padding(Theme.s2)
             .frame(maxWidth: .infinity)
             .cardStyle(tint: isRejected ? Theme.reject : nil)
-            .help(s.primary.path)
+            .help(s.images.map(\.path).joined(separator: "\n"))
             .contextMenu { fileMenu(s, lib: lib) }
         }
     }

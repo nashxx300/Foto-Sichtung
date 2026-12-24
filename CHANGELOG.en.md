@@ -2,6 +2,13 @@
 
 All changes to Foto-Sichtung, newest version first. [Deutsche Fassung](CHANGELOG.md)
 
+## 1.6.5
+
+### Improved
+
+- **Compare two folders:** If a photo also has its RAW on one side, this is now shown (“RAW + JPG”, “RAW missing on the left”).
+  Such photos no longer count under “Only Left” or “Only Right”, but as “More on the left” or “More on the right”.
+
 ## 1.6.4
 
 ### New

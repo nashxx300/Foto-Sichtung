@@ -94,6 +94,8 @@ public struct FolderComparison: Sendable {
     private var holders: [Side: [String: [String]]] = [:]
 
     public private(set) var rows: [Row] = []
+    /// Alle Sets, die in `rows` vorkommen
+    private var paired: Set<String> = []
     private var only: [Side: [String]] = [:]
     private var open: [Side: [String]] = [:]
     private var covered: [Side: [String]] = [:]
@@ -106,6 +108,11 @@ public struct FolderComparison: Sendable {
     public func inBoth(_ side: Side) -> [PhotoSet] { (covered[side] ?? []).compactMap { sets[$0] } }
     /// Mindestens eine Bild-/Videodatei fehlt auf der anderen Seite
     public func only(_ side: Side) -> [PhotoSet] { (only[side] ?? []).compactMap { sets[$0] } }
+    /// Steht unter „In beiden“ neben seinem Gegenstück, hat aber mehr Dateien, z.B. zusätzlich das RAW. Nur zum Anzeigen: Das
+    /// Set gehört weiter zu `only` und bleibt damit gesperrt.
+    public func more(_ side: Side) -> [PhotoSet] { only(side).filter { paired.contains($0.id) } }
+    /// `only` ohne die Sets, die schon unter „In beiden“ stehen
+    public func alone(_ side: Side) -> [PhotoSet] { only(side).filter { !paired.contains($0.id) } }
     /// Nicht prüfbar (nicht lesbar oder nur in der Cloud) - es ist offen, ob es drüben vorhanden ist
     public func unchecked(_ side: Side) -> [PhotoSet] { (open[side] ?? []).compactMap { sets[$0] } }
     /// Alles von dieser Seite liegt nachgewiesen auch auf der anderen
@@ -117,6 +124,17 @@ public struct FolderComparison: Sendable {
     public func partlyMissing(_ s: PhotoSet, _ side: Side) -> [URL] {
         let missing = s.images.filter { !exists($0, on: side.other) }
         return missing.count < s.images.count ? missing : []
+    }
+
+    /// Art der Dateien zum Anzeigen, jede nur einmal: „RAW“, „JPG“, „MOV“
+    public static func kinds(_ files: [URL]) -> [String] {
+        var out: [String] = []
+        for f in files {
+            let ext = f.pathExtension.uppercased()
+            let kind = FileKinds.isRaw(ext) ? "RAW" : ext == "JPEG" ? "JPG" : ext
+            if !out.contains(kind) { out.append(kind) }
+        }
+        return out
     }
 
     // MARK: Aussortieren
@@ -434,6 +452,7 @@ public struct FolderComparison: Sendable {
             }
         }
         rows = result
+        paired = Set(result.flatMap { [$0.left, $0.right] })
     }
 
     /// Passendstes Gegenstück: gleiche Dateien, dann nicht aussortiert, dann gleicher Name

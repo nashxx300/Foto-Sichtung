@@ -290,6 +290,13 @@
 "Alles aus %@ ist auch in %@ vorhanden." = "Everything in %@ is also in %@.";
 "%@ geprüft, der Inhalt ist genau gleich. In %@ gibt es noch weitere." = "%@ checked, the content is exactly the same. There are more in %@.";
 "Nur links: %lld · Nur rechts: %lld" = "Only left: %lld · Only right: %lld";
+"%@ geprüft, der Inhalt ist genau gleich. In %@ gibt es dazu noch mehr Dateien, zum Beispiel RAWs." = "%@ checked, the content is exactly the same. %@ has additional files for them, such as RAWs.";
+"Links mehr vorhanden: %lld" = "More on the left: %lld";
+"Rechts mehr vorhanden: %lld" = "More on the right: %lld";
+"links fehlt das RAW" = "RAW missing on the left";
+"rechts fehlt das RAW" = "RAW missing on the right";
+"links fehlt: %@" = "missing on the left: %@";
+"rechts fehlt: %@" = "missing on the right: %@";
 "Nicht prüfbar: %lld" = "Can’t be checked: %lld";
 "Bisher kein gemeinsames Foto gefunden." = "No photos in common found so far.";
 "Die beiden Ordner haben kein Foto gemeinsam." = "The two folders have no photos in common.";

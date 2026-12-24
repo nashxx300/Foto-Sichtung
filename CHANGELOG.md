@@ -2,6 +2,13 @@
 
 Alle Änderungen an Foto-Sichtung, die neueste Version oben. [English version](CHANGELOG.en.md)
 
+## 1.6.5
+
+### Verbessert
+
+- **Zwei Ordner vergleichen:** Hat ein Foto auf einer Seite zusätzlich das RAW, steht das jetzt dabei („RAW + JPG“, „links fehlt
+  das RAW“). Solche Fotos zählen nicht mehr unter „Nur links“ oder „Nur rechts“, sondern als „mehr vorhanden“.
+
 ## 1.6.4
 
 ### Neu
