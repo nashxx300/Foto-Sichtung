@@ -31,8 +31,10 @@ extension AppTests {
                 try photo(folder, "Capture/schwenk_\(i).jpg", cut(wide, i * 300), second: 100 + i)
             }
             let library = try await Library.opened(folder.url)
-            library.openSeriesView()
+            // Erst suchen lassen: Vorher öffnet sich das Fenster nicht, und ohne Fenster wird nichts aussortiert
             try #require(await waitUntil { library.series.searched && library.series.lookProgress == nil && library.series.series.count == 2 })
+            library.openSeriesView()
+            #expect(library.seriesOpen)
             return (library, folder)
         }
 
@@ -55,7 +57,7 @@ extension AppTests {
             model.toggle(series.shots[1].id, in: series, lib: library)
             await model.rejectRest(lib: library)
             await library.ratingsWritten()
-            #expect(library.rejected.count == 3 && folder.onDisk(stars: 1).count == 3)
+            #expect(library.rejected.count == 3 && folder.onDisk(stars: 1).count == 3, "\(model.notice ?? "-")")
             await library.undo()
             await library.ratingsWritten()
             #expect(library.rejected.isEmpty)
@@ -76,7 +78,7 @@ extension AppTests {
             model.unlock(pan)
             await model.rejectRest(lib: library)
             await library.ratingsWritten()
-            #expect(library.rejected.count == 3)
+            #expect(library.rejected.count == 3, "\(model.notice ?? "-")")
         }
     }
 }
